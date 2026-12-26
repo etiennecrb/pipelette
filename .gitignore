@@ -1,0 +1,27 @@
+node_modules/
+dist/
+data/
+backups/
+public/vendor/
+public/vendor.*/
+public/app.css
+evals/out/
+.DS_Store
+
+# What scripts/browser-check.mjs writes.
+screenshots/
+
+# A deployment's own configuration, which belongs in that deployment's repository.
+fly.toml
+
+# Never a credential: the app reads its keys from the environment.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal

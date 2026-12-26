@@ -1,0 +1,52 @@
+{
+  "name": "pipelette",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "npm run build:assets && tsx watch src/server/index.ts",
+    "build": "npm run build:assets && tsc -p tsconfig.build.json",
+    "build:assets": "node scripts/copy-vendor.mjs && tailwindcss -i styles/app.css -o public/app.css --minify",
+    "start": "node dist/server/index.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "format": "biome format --write .",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "lint:scripts": "shellcheck scripts/*.sh",
+    "check": "biome check . && npm run typecheck && npm test",
+    "check:ci": "biome ci . && npm run typecheck && npm test && npm run build",
+    "check:browser": "node scripts/browser-check.mjs",
+    "prepare": "simple-git-hooks",
+    "test": "node --test --import tsx test/*.test.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "hono": "5.0.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@fontsource-variable/inter": "5.3.2",
+    "@tailwindcss/cli": "4.3.5",
+    "@types/node": "26.6.12",
+    "basecoat-css": "1.4.7",
+    "htmx.org": "2.0.11",
+    "lint-staged": "17.7.0",
+    "playwright": "1.66.0",
+    "simple-git-hooks": "2.14.0",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged",
+    "commit-msg": "node scripts/commit-msg.mjs \"$1\"",
+    "pre-push": "npm run lint && npm run typecheck"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,json,css}": "biome check --write --no-errors-on-unmatched"
+  }
+}

@@ -1,0 +1,22 @@
+.git
+.github
+**/.DS_Store
+data
+backups
+dist
+docs
+evals
+node_modules
+public/app.css
+public/vendor
+screenshots
+test
+*.md
+# Never in the build context, at any depth: a credential or a database.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.sqlite
+**/*.sqlite-*

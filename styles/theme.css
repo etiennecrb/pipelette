@@ -1,0 +1,37 @@
+/*
+ * Pipelette's palette, as Basecoat's tokens: white paper, so that a picture looks here as it does in front of the
+ * child, and one blue for what can be pressed. Light only: a card's own background is white.
+ */
+:root {
+	--radius: 0.625rem;
+	--background: #ffffff;
+	--foreground: #1d2226;
+	--card: #ffffff;
+	--card-foreground: #1d2226;
+	--popover: #ffffff;
+	--popover-foreground: #1d2226;
+	--primary: #235f80;
+	--primary-foreground: #ffffff;
+	--secondary: #f0f3f5;
+	--secondary-foreground: #1d2226;
+	--muted: #f5f7f8;
+	--muted-foreground: #59646c;
+	--accent: #eaf0f3;
+	--accent-foreground: #1d2226;
+	--destructive: #b42318;
+	--border: #dde3e7;
+	--input: #c9d2d8;
+	--ring: #5b9bbd;
+	--attention: #92400e;
+	--attention-soft: #fef3c7;
+	--success: #1c7247;
+	--success-soft: #e4f4ea;
+}
+
+@theme inline {
+	--color-attention: var(--attention);
+	--color-attention-soft: var(--attention-soft);
+	--color-success: var(--success);
+	--color-success-soft: var(--success-soft);
+	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
