@@ -359,6 +359,10 @@ export function changeCrop(db: Database, id: number, crop: Crop | undefined): vo
 	db.run("UPDATE cards SET crop = :crop WHERE id = :id", { id, crop: cropText(crop, changed) });
 }
 
+/** What a person chose the concept to be, or `undefined` when nobody did. */
+export const chosenKind = (db: Database, id: number): Kind | undefined =>
+	db.get<{ kind: Kind }>("SELECT kind FROM concepts WHERE id = :id AND kind_chosen = 1", { id })?.kind;
+
 /** Sets what a concept is, as a person chose it. */
 export function changeKind(db: Database, conceptId: number, kind: Kind): void {
 	db.run("UPDATE concepts SET kind = :kind, kind_chosen = 1 WHERE id = :conceptId", { conceptId, kind });

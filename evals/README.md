@@ -1,6 +1,6 @@
 # The evals
 
-They call paid models, so they run by hand only. Two parts of Pipelette depend on how good a model is: [the reviewer](#the-reviewer) and [the matcher](#the-matcher).
+They call paid models, so they run by hand only. Two parts of Pipelette depend on how good a model is: [the reviewer](#the-reviewer) and [the matcher](#the-matcher). [The framings](#the-framings) the writer starts from were chosen by looking at pictures.
 
 ## The reviewer
 
@@ -33,7 +33,35 @@ On 2026-12-26, each picture looked at 5 times. A picture is flagged when at leas
 
 **Eight pictures prove little.** Only two of them are rejected ones, both of a coat being put on, so "10 of 10" is two pictures looked at five times. One more, a jumper, is in doubt: no person has decided, so it is not scored. A reviewer that does well here can still miss an extra finger, or a hand in another pose. No result here lets a model approve a picture.
 
+On 2026-12-27 its questions changed, for places with people in them. `mistral-5-flash`, without `reasoning` set, still flagged the two rejected pictures 6 times out of 6, for their hands, and none of the approved ones in 10 looks.
+
 Add the pictures you reject to make it say more: only ones of an invented child, never a photo.
+
+## The framings
+
+`src/generate/framings.ts` holds the poses, angles and distances the writer starts from. They come from two rounds.
+
+**On 2026-12-27, twenty concepts were each drawn twice** with the same image model, once from one plain sentence and once by the harness, and a person marked them without knowing which was which:
+
+| | Harness | Plain sentence |
+| --- | --- | --- |
+| 15 actions | 14 approved | 12 approved |
+| 5 places and objects | 2 approved | 5 approved |
+
+The harness drew every place and object with nobody. The plain sentence put the child there, with a loaf in front of the bakery or on the bicycle, and was approved each time. The approved pictures of both sides gave the first framings.
+
+**Then the new rules were tried, in 46 pictures** of 16 concepts, with the framings corrected twice on the way:
+
+![Nineteen pictures: places with the child and an adult, a school yard full of children, places and objects alone, and actions](framings.jpg)
+
+What was learned by looking:
+
+- **A child "much smaller than the shop" ends in a corner**, and what they hold cannot be seen. A size said against the picture, "half as tall as the picture", works.
+- **A building says nothing of a doctor.** Inside, with the stethoscope, it is seen at once.
+- **A reviewer that wants only the objects of the scene** flags the plant by a door, and has the picture drawn again for nothing.
+- **Many people behind cost little**: a school yard with six children came out well both times.
+
+No person has marked these pictures yet, and each concept was drawn only once or twice in its last form. A picture cost $0.050 on average, what the model reads and thinks included.
 
 ## The matcher
 

@@ -102,7 +102,12 @@ test("only the faulty idea is drawn again, and the new picture takes its place",
 
 test("a writer that repeats itself, says what may not be drawn, or fails, leaves fewer ideas, never twice the same", async () => {
 	for (const others of [
-		async () => ({ value: ["The child jumps, seen from the side, in {their} {top}.", "The child sits in the bath."] }),
+		async () => ({
+			value: ["The child jumps, seen from the side, in {their} {top}.", "The child sits in the bath."].map((scene) => ({
+				scene,
+				withCharacter: true,
+			})),
+		}),
 		async () => Promise.reject(new ProviderFailed("api.example.org", "busy", "HTTP 503", 503)),
 	]) {
 		const draw = images();
@@ -289,6 +294,46 @@ test("a stop of the app never asks again for a picture it received, and finishes
 	assert.equal(batchOf(db, id)?.state, "done");
 	assert.ok(Math.abs(spending.today() - 0.0405) < 1e-9, "the one cut short stays counted");
 	db.close();
+});
+
+test("a place may be drawn alone in one idea and with the child in another, and each is held to its own rules", async () => {
+	const [draw, look] = [images(), reviewer()];
+	const { db, harness } = bench({
+		images: draw.provider,
+		reviewer: look.provider,
+		writer: {
+			...writer({ kind: "place", scene: "A bakery, and the child beside it with a loaf." }).provider,
+			others: async (told, scenes) => {
+				assert.deepEqual(told.kind, "place", "what the writer has just said of the concept");
+				assert.deepEqual(scenes, [{ scene: "A bakery, and the child beside it with a loaf.", withCharacter: true }]);
+				return { value: [{ scene: "A bakery, seen from the front.", withCharacter: false }] };
+			},
+		},
+	});
+	const id = harness.order({ label: "la boulangerie", by: BY });
+	await harness.settled(id);
+	const [beside, alone] = candidatesOf(db, id).map(({ prompt }) => prompt ?? "");
+	assert.match(beside ?? "", /The place is the main subject/);
+	assert.doesNotMatch(beside ?? "", /The child is the main subject/);
+	assert.match(alone ?? "", /There is nobody in the picture/);
+	assert.deepEqual(
+		look.asked.map(({ kind, reference }) => [kind, reference !== undefined]),
+		[
+			["place", true],
+			["place", false],
+		],
+	);
+});
+
+test("the writer is told the kind a person chose, and nothing when nobody did", async () => {
+	const write = writer();
+	const { harness } = bench({ images: images().provider, writer: write.provider });
+	await harness.settled(harness.order({ label: "le marché", by: BY, kind: "place" }));
+	await harness.settled(harness.order({ label: "sauter", by: BY }));
+	assert.deepEqual(write.asked, [
+		{ label: "le marché", kind: "place" },
+		{ label: "sauter", kind: undefined },
+	]);
 });
 
 test("another try brings ideas the concept has not had, and a scene a person edits is drawn once, as it is", async () => {

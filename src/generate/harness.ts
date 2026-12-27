@@ -9,6 +9,7 @@ import {
 	type Concept,
 	changeConceptAliases,
 	changeKind,
+	chosenKind,
 	conceptOf,
 	describeConcept,
 	findConcept,
@@ -57,7 +58,7 @@ import {
 import { type Checks, type Defect, defectsOf, failed, repairOf } from "./checks.ts";
 import type { ImageProvider } from "./images/provider.ts";
 import type { Reviewer, ToReview } from "./reviewer.ts";
-import type { Writer, Written } from "./writer.ts";
+import type { Told, Writer, Written } from "./writer.ts";
 
 /** How many ideas a person chooses from, each with a scene of its own and one picture. */
 export const WANTED = 3;
@@ -196,23 +197,23 @@ export class Harness {
 
 	/** What the writer would draw for `label`, for a person who wants to change it before anything is drawn. */
 	async write(label: string): Promise<Written> {
-		return await this.#written(label, false).catch((error: unknown) => {
+		return await this.#written({ label, kind: undefined }, false).catch((error: unknown) => {
 			throw error instanceof ProviderFailed ? new Refused(problemOf(error)) : error;
 		});
 	}
 
 	/** What the writer says of `label`, its scene checked. `withPhoto`: a photo of the place goes with it. */
-	async #written(label: string, withPhoto: boolean): Promise<Written> {
+	async #written(told: Told, withPhoto: boolean): Promise<Written> {
 		const { writer } = this;
 		if (writer === undefined) {
 			throw new Refused("sceneNeeded");
 		}
 		const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-			this.#gate(() => writer.write(label, this.#language(), withPhoto)),
+			this.#gate(() => writer.write(told, this.#language(), withPhoto)),
 		);
 		// A bath has nobody in it, whatever the writer says of its kind.
-		const withCharacter = value.withCharacter && !neverWithAChild(label) && !withPhoto;
-		return { ...value, withCharacter, scene: sceneOf(label, value.scene, withCharacter).text };
+		const withCharacter = value.withCharacter && !neverWithAChild(told.label) && !withPhoto;
+		return { ...value, withCharacter, scene: sceneOf(told.label, value.scene, withCharacter).text };
 	}
 
 	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
@@ -505,7 +506,10 @@ export class Harness {
 	/** Has the writer make the concept's first scene, or that of its photo, and say what the concept is. */
 	async #firstScene(batch: Batch, concept: Concept): Promise<number> {
 		const db = this.#db;
-		const { kind, aliases, scene, withCharacter } = await this.#written(concept.label, batch.photoId !== null);
+		const { kind, aliases, scene, withCharacter } = await this.#written(
+			{ label: concept.label, kind: chosenKind(db, concept.id) },
+			batch.photoId !== null,
+		);
 		return db.transaction(() => {
 			describeConcept(db, concept, { kind, aliases }, this.#language());
 			const sceneId = keepScene(db, concept.id, { text: scene, withCharacter }, "writer");
@@ -515,22 +519,28 @@ export class Harness {
 	}
 
 	/** At most `count` scenes the concept has not had. One that may not be drawn is left out, and so are all if it fails. */
-	async #others({ id, label }: Concept, count: number): Promise<number[]> {
+	async #others({ id }: Concept, count: number): Promise<number[]> {
 		const db = this.#db;
 		const { writer } = this;
 		const known = scenesOf(db, id);
-		const withCharacter = (currentScene(db, id) ?? known[0])?.withCharacter ?? true;
-		if (writer === undefined) {
+		// Read again: the writer may have just said what the concept is.
+		const concept = conceptOf(db, id);
+		if (writer === undefined || concept === undefined) {
 			return [];
 		}
 		try {
-			const shown = known.slice(0, SCENES_SHOWN).map(({ text }) => text);
+			const shown = known.slice(0, SCENES_SHOWN).map(({ text, withCharacter }) => ({ scene: text, withCharacter }));
 			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-				this.#gate(() => writer.others(label, shown, count)),
+				this.#gate(() => writer.others(concept, shown, count)),
 			);
-			const kept = value.flatMap((text) => {
+			const kept = value.flatMap(({ scene, withCharacter }) => {
 				try {
-					return keepScene(db, id, sceneOf(label, text, withCharacter), "writer");
+					return keepScene(
+						db,
+						id,
+						sceneOf(concept.label, scene, withCharacter && !neverWithAChild(concept.label)),
+						"writer",
+					);
 				} catch (error) {
 					this.#log(`a scene of concept ${id} was left out`, error);
 					return [];
@@ -629,6 +639,7 @@ export class Harness {
 				referenceId: drawing,
 				reference: undefined,
 				label: character.description,
+				kind: "action",
 				scene: `The child stands facing us, in a ${character.top}, ${character.bottom} and ${character.shoes}.`,
 				guard: undefined,
 			};
@@ -650,6 +661,7 @@ export class Harness {
 			referenceId: scene.withCharacter ? recipe.referenceId : null,
 			reference,
 			label: concept.label,
+			kind: concept.kind,
 			scene: fillScene(scene.text, dressedFor(scene, recipe.character)),
 			guard: scene.guard,
 		};
@@ -666,7 +678,7 @@ export class Harness {
 		}
 		return {
 			...common,
-			prompt: picturePrompt(recipe, scene, photo !== undefined),
+			prompt: picturePrompt(recipe, scene, concept.kind, photo !== undefined),
 			pictures: [reference, photo].filter((picture) => picture !== undefined),
 		};
 	}
@@ -720,7 +732,7 @@ export class Harness {
 	async #check(
 		batch: Batch,
 		{ id }: Candidate,
-		{ reference, label, scene, guard }: Request,
+		{ reference, label, kind, scene, guard }: Request,
 		picture: Picture,
 	): Promise<void> {
 		const db = this.#db;
@@ -731,7 +743,7 @@ export class Harness {
 		if (reviewer !== undefined) {
 			try {
 				const answer = await this.#spending.pay("reviewer", reviewer.model, reviewer.highest, () =>
-					reviewer.review({ picture, reference, label, scene, guard }),
+					reviewer.review({ picture, reference, label, kind, scene, guard }),
 				);
 				({ checks, cost } = answer);
 			} catch (error) {

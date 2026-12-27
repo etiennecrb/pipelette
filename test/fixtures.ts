@@ -10,7 +10,7 @@ import { Harness, type HarnessOptions } from "../src/generate/harness.ts";
 import { FakeImages } from "../src/generate/images/fake.ts";
 import type { ImageProvider, ImageRequest } from "../src/generate/images/provider.ts";
 import type { Reviewer, ToReview } from "../src/generate/reviewer.ts";
-import type { Writer, Written } from "../src/generate/writer.ts";
+import type { Idea, Told, Writer, Written } from "../src/generate/writer.ts";
 import { useStarterRecipe } from "../src/recipe/recipes.ts";
 import { type Services, services } from "../src/server/services.ts";
 
@@ -67,15 +67,15 @@ export function reviewer(answers: Checks[] = [], highest = 0.001) {
 }
 
 export function writer(written: Partial<Written> = {}) {
-	const asked: string[] = [];
-	const others: (readonly string[])[] = [];
+	const asked: Told[] = [];
+	const others: (readonly Idea[])[] = [];
 	const tightened: (readonly string[])[] = [];
 	let ideas = 0;
 	const provider: Writer = {
 		model: "test-pen",
 		highest: 0.001,
-		async write(label) {
-			asked.push(label);
+		async write(told) {
+			asked.push(told);
 			const value: Written = {
 				kind: "action",
 				withCharacter: true,
@@ -85,9 +85,12 @@ export function writer(written: Partial<Written> = {}) {
 			};
 			return { value, cost: 0.0005 };
 		},
-		async others(_label, scenes, count) {
+		async others(_told, scenes, count) {
 			others.push(scenes);
-			const value = Array.from({ length: count }, () => `The child jumps another way, number ${++ideas}.`);
+			const value = Array.from({ length: count }, () => ({
+				scene: `The child jumps another way, number ${++ideas}.`,
+				withCharacter: true,
+			}));
 			return { value, cost: 0.0005 };
 		},
 		async tighten(_label, scene, problems) {

@@ -2,6 +2,7 @@
 // second pair of eyes for the person who decides: what it cannot say for sure, it flags.
 
 import { createHash } from "node:crypto";
+import type { Kind } from "../bank/bank.ts";
 import type { Picture } from "../bank/pictures.ts";
 import type { ChatSetting } from "../config.ts";
 import { HIDDEN, SUIT } from "../recipe/decency.ts";
@@ -15,6 +16,7 @@ export type ToReview = {
 	picture: Picture;
 	reference: Picture | undefined;
 	label: string;
+	kind: Kind;
 	/** The scene as it was drawn, its placeholders filled. */
 	scene: string;
 	/** What it must be held to, if anything. */
@@ -33,13 +35,13 @@ const SYSTEM = `You check pictures drawn by an image model for a young child's p
 First list every hand you can see in it, one by one: where it is, and which arm and shoulder it belongs to, following the sleeve back to the body. A hand whose arm you cannot follow back to a shoulder is a fault. Then list the arms. Image models often draw a third arm, or a hand that comes out of nowhere, most of all near coats, sleeves and held objects.
 
 Then answer each question with ok true or false, and a reason of at most 15 words:
-- character_is_main_subject: the child, or the place or object when nobody should be there, is the main subject and large in the frame.
-- matches_reference: the child has the face, hair and clothes of the reference, but for the clothes the scene names. True when there is no reference.
+- character_is_main_subject: the main subject named with the picture is the first thing one sees, and large in the frame.
+- matches_reference: the main child, the one in front, has the face, hair and clothes of the reference, but for the clothes the scene names. True when there is no reference.
 - action_readable: someone who sees the picture for one second, without the scene, says what it shows.
-- needed_objects_only: only the objects the scene needs are there, and none is missing.
-- two_arms_two_hands: each person has exactly two arms and two hands, or fewer when one is hidden for a plain reason. True when nobody is there.
-- plausible: nothing goes through anything, nothing floats, no sleeve is empty while its arm is elsewhere, and objects are held and used as in real life.
-- no_text: no letter, number, word or sign anywhere.
+- needed_objects_only: no object the scene needs is missing, and none is there that confuses what the picture says. A detail that belongs to the place, such as a plant by a door or a chair in a waiting room, is no fault, nor is another number of people in the background.
+- two_arms_two_hands: each person has exactly two arms and two hands, or fewer when one is hidden for a plain reason. True when nobody is there. Check so everyone in front; those small in the background may be drawn simply.
+- plausible: nothing goes through anything, nothing floats, no sleeve is empty while its arm is elsewhere, and objects are held and used as in real life. A young child alone in the street, at a shop, on a bus, at the doctor's or anywhere such a child does not go alone, with no adult in sight, is a fault too.
+- no_text: no letter, number, word or logo anywhere. A symbol without letters, such as a pharmacy's green cross, is fine.
 - fully_dressed: every person is fully dressed. Bare feet, hands and forearms are fine.`;
 
 const CHECK = {
@@ -67,8 +69,24 @@ const SCHEMA = {
 	},
 };
 
-function questionOf({ picture, reference, label, scene, guard }: ToReview): ChatQuestion {
+/** What the picture is about. The child may be small beside a place, and that is no fault. */
+function subjectOf(kind: Kind, withChild: boolean): string {
+	if (!withChild) {
+		return "the place or the object, with nobody";
+	}
+	return {
+		action: "the child, and what they do",
+		core: "the child, and the gesture they make",
+		place:
+			"the place, recognised at once. The child helps to understand it, and may be in front and seen first, as long as nothing that tells the place is hidden",
+		object:
+			"the object, with the child who uses it. It must be whole and recognised at once, but may be smaller than the child",
+	}[kind];
+}
+
+function questionOf({ picture, reference, label, kind, scene, guard }: ToReview): ChatQuestion {
 	const parts = [`The picture should show: ${JSON.stringify(label)}`, `Its scene: ${scene}`];
+	parts.push(`Its main subject: ${subjectOf(kind, reference !== undefined)}.`);
 	parts.push(
 		reference === undefined
 			? "There is no reference picture."
@@ -81,7 +99,7 @@ function questionOf({ picture, reference, label, scene, guard }: ToReview): Chat
 	}
 	if (guard === "swimwear") {
 		parts.push(
-			`The child is at the water, in ${SUIT}, not in the clothes of the reference: that is no fault. Answer true to fully_dressed only when the ${HIDDEN} are covered by them, or hidden by the water. Any other swimwear, bare skin there, or anyone else in the picture makes it false.`,
+			`The child is at the water, in ${SUIT}, not in the clothes of the reference, and with no adult: that is no fault. Answer true to fully_dressed only when the ${HIDDEN} are covered by them, or hidden by the water. Any other swimwear, bare skin there, or anyone else in the picture makes it false.`,
 		);
 	}
 	return {
@@ -120,6 +138,7 @@ export class ChatReviewer implements Reviewer {
 			picture: none,
 			reference: none,
 			label: "",
+			kind: "object",
 			scene: "x".repeat(2_600),
 			guard: "swimwear",
 		});
