@@ -3,7 +3,7 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { activeCard, activeCards, conceptOf } from "../src/bank/bank.ts";
+import { activeCard, activeCards, conceptOf, findConcept } from "../src/bank/bank.ts";
 import { pictureOf } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import { Database } from "../src/db/database.ts";
@@ -22,7 +22,9 @@ import {
 } from "../src/generate/batches.ts";
 import type { Company } from "../src/generate/harness.ts";
 import { pastPictures } from "../src/generate/history.ts";
+import type { Written } from "../src/generate/writer.ts";
 import type { Text } from "../src/i18n.ts";
+import { changePlaces, placed, places } from "../src/recipe/places.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
 import { ADULTS, BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
@@ -334,7 +336,8 @@ test("the writer is told the kind a person chose, and nothing when nobody did", 
 	const { harness } = bench({ images: images().provider, writer: write.provider });
 	await harness.settled(harness.order({ label: "le marché", by: BY, kind: "place" }));
 	await harness.settled(harness.order({ label: "sauter", by: BY }));
-	assert.deepEqual(write.asked, [
+	const told = write.asked.map(({ places: _, ...rest }) => rest);
+	assert.deepEqual(told, [
 		{ label: "le marché", kind: "place", namesAdult: false, withSibling: false },
 		{ label: "sauter", kind: undefined, namesAdult: false, withSibling: false },
 	]);
@@ -494,6 +497,56 @@ test("another child of the family is there when the words name them or a person 
 	assert.match(await drawn("manger", { sibling: 1 }), /Another child \(un garçon/, "nor the starter's");
 	assert.doesNotMatch(await drawn("nager avec ton grand frère", { sibling: 1 }), /nother child/);
 	assert.doesNotMatch(draw.asked.map(({ prompt }) => prompt).join(), /Grand frère|Bébé/);
+});
+
+test("a place is described once, and is the same in every scene that happens there", async () => {
+	const [draw, write] = [images(), writer()];
+	const forest = { name: "forêt", description: "a forest, with tall green trees and a wide brown path" };
+	const answers: Partial<Written>[] = [
+		{ kind: "place", withCharacter: false, scene: "{Place} fills the picture.", place: forest },
+		{ scene: "The child walks in {place}.", place: { name: "La forêt", description: "a wood with a stream" } },
+		{ scene: "The child slides in {place}.", place: { name: "parc", description: "" } },
+		{ scene: "The child runs in {place}.", place: { name: "pré", description: "" } },
+	];
+	const { db, harness } = bench({
+		images: draw.provider,
+		writer: {
+			...write.provider,
+			write: async (...asked) => {
+				const { value } = await write.provider.write(...asked);
+				return { value: { ...value, ...answers.shift() } };
+			},
+		},
+	});
+	const drawn = async (label: string) => {
+		const id = harness.order({ label, by: BY, wanted: 1 });
+		await harness.settled(id);
+		return candidatesOf(db, id)[0]?.prompt ?? "";
+	};
+	assert.match(await drawn("la forêt"), /Scene: A forest, with tall green trees and a wide brown path fills/);
+	assert.match(await drawn("se balader en forêt"), /walks in a forest, with tall green trees and a wide brown path/);
+	const names = write.asked.map(({ places = [] }) => places.map(({ name }) => name));
+	assert.ok(!names[0]?.includes("forêt") && names[1]?.includes("forêt"), "the writer is told it from then on");
+	assert.match(await drawn("glisser au parc"), /slides in a playground in a park/, "one of the starter's");
+	assert.match(await drawn("courir dans le pré"), /runs in the place\./, "named, and never described");
+	assert.deepEqual(
+		places(db).map(({ name }) => name),
+		["forêt", "parc"],
+	);
+
+	const [kept] = places(db);
+	changePlaces(db, [{ id: kept?.id, name: "Forêt", description: "une forêt de sapins" }]);
+	const walk = findConcept(db, "se balader en forêt", "fr")?.id ?? 0;
+	const again = harness.redraw(walk, BY, scenesOf(db, walk)[0]?.text ?? "", true);
+	await harness.settled(again);
+	assert.match(candidatesOf(db, again)[0]?.prompt ?? "", /une forêt de sapins/, "changed for the next pictures");
+	assert.deepEqual(
+		places(db).map(({ description }) => description),
+		["une forêt de sapins"],
+	);
+	changePlaces(db, []);
+	assert.equal(placed(db, `In {place_${kept?.id}}.`), "In une forêt de sapins.", "an old scene keeps it");
+	assert.throws(() => changePlaces(db, [{ id: undefined, name: "Forêt", description: " " }]), /placesMissing/);
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;

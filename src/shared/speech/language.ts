@@ -34,6 +34,8 @@ export type SpeechRules = {
 	words(text: string): Word[];
 	/** Words that may stand inside an alias without changing it: "mets vite tes chaussures". */
 	fillers: ReadonlySet<string>;
+	/** The forms of the articles, which say nothing at the start of a name: "la forêt" is "forêt". */
+	articles: ReadonlySet<string>;
 	/** The aliases, in their compared form, whose card always wins and shows alone. */
 	urgent: ReadonlySet<string>;
 	/** The words that turn the very next one into its contrary: "n'attends pas". */

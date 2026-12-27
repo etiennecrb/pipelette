@@ -31,6 +31,7 @@ export const PLACEHOLDERS = [
 	"{sunsuit}",
 	"{adult}",
 	"{sibling}",
+	"{place}",
 ] as const;
 
 /** Who stands beside the child for the command line, before a family has said who they are. */

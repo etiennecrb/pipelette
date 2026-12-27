@@ -240,10 +240,14 @@ test("a chat model's JSON is read as a text or as chunks after its reasoning, an
 });
 
 test("the writer's answer is checked before it is used", async () => {
-	const good = { kind: "place", shows_child: false, scene: "A park.", aliases: ["parc", 3, " "] };
+	const place = { name: "parc", looks: "a park, with a slide" };
+	const good = { kind: "place", shows_child: false, place, scene: "{Place}.", aliases: ["parc", 3, " "] };
 	const { send, sent } = sender(says(JSON.stringify(good)));
 	const written = await new ChatWriter(CHAT, send).write({ label: "parc", kind: undefined }, "fr", false);
-	assert.deepEqual(written.value, { kind: "place", withCharacter: false, scene: "A park.", aliases: ["parc"] });
+	assert.deepEqual(written.value, {
+		...{ kind: "place", withCharacter: false, scene: "{Place}.", aliases: ["parc"] },
+		place: { name: "parc", description: "a park, with a slide" },
+	});
 	const [system, user] = bodyOf<{ messages: { content: string }[] }>(sent).messages;
 	assert.match(system?.content ?? "", /Describe the pose, not the result/);
 	assert.match(user?.content ?? "", /in French: "parc"/);

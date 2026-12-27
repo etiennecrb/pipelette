@@ -26,3 +26,10 @@ export function compared(alias: string, language: SpokenLanguage): string {
 		.map((word) => word.form)
 		.join(" ");
 }
+
+/** What two names of one thing share: `compared`, without the article a name starts with. */
+export function comparedName(name: string, language: SpokenLanguage): string {
+	const { words, articles } = speech(language);
+	const [first, ...rest] = words(name).map(({ form }) => form);
+	return (rest.length > 0 && articles.has(first ?? "") ? rest : [first, ...rest]).join(" ");
+}

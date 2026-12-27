@@ -176,6 +176,16 @@ try {
 	await page.locator("#saved").waitFor();
 	await shoot("05-card");
 
+	// A place, described once for every picture.
+	await page.goto("/studio/recipe");
+	await page.getByText("Lieux", { exact: true }).first().click();
+	await button("Ajouter un lieu").click();
+	await page.locator("[name=placeName]").last().fill("Jardin");
+	await page.locator("[name=placeLooks]").last().fill("un petit jardin avec une clôture blanche et un pommier");
+	await shoot("10-recipe-places");
+	await button("Enregistrer les lieux").click();
+	await page.waitForFunction(() => document.querySelector("[name=placeId]")?.value !== "");
+
 	// The rest of the studio.
 	await page.goto("/studio");
 	await shoot("06-bank");
