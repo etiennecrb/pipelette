@@ -33,7 +33,7 @@ On 2026-12-26, each picture looked at 5 times. A picture is flagged when at leas
 
 **Eight pictures prove little.** Only two of them are rejected ones, both of a coat being put on, so "10 of 10" is two pictures looked at five times. One more, a jumper, is in doubt: no person has decided, so it is not scored. A reviewer that does well here can still miss an extra finger, or a hand in another pose. No result here lets a model approve a picture.
 
-On 2026-12-27 its questions changed, for places with people in them. `mistral-5-flash`, without `reasoning` set, still flagged the two rejected pictures 6 times out of 6, for their hands, and none of the approved ones in 10 looks.
+On 2026-12-27 its questions changed, for places with people in them. `mistral-5-flash`, without `reasoning` set, still flagged the two rejected pictures 6 times out of 6, for their hands, and none of the approved ones in 10 looks. One allowance made after that, for a child on the way to a larger place, was not measured.
 
 Add the pictures you reject to make it say more: only ones of an invented child, never a photo.
 
@@ -50,18 +50,20 @@ Add the pictures you reject to make it say more: only ones of an invented child,
 
 The harness drew every place and object with nobody. The plain sentence put the child there, with a loaf in front of the bakery or on the bicycle, and was approved each time. The approved pictures of both sides gave the first framings.
 
-**Then the new rules were tried, in 46 pictures** of 16 concepts, with the framings corrected twice on the way:
+**Then the new rules were tried, in 49 pictures** of 17 concepts, with the framings corrected on the way:
 
-![Nineteen pictures: places with the child and an adult, a school yard full of children, places and objects alone, and actions](framings.jpg)
+![Twenty pictures: places with the child and an adult, a classroom full of children, places and objects alone, and actions](framings.jpg)
 
 What was learned by looking:
 
 - **A child "much smaller than the shop" ends in a corner**, and what they hold cannot be seen. A size said against the picture, "half as tall as the picture", works.
 - **A building says nothing of a doctor.** Inside, with the stethoscope, it is seen at once.
 - **A reviewer that wants only the objects of the scene** flags the plant by a door, and has the picture drawn again for nothing.
-- **Many people behind cost little**: a school yard with six children came out well both times.
+- **A place is understood from the inside.** A school yard with the school behind it was taken for a park. A classroom is not.
+- **To go somewhere is to see where.** A child and an adult walking, with a small shop far behind, says only "walking". The shop is now near, and the child points at it.
+- **Many people behind cost little**: a yard and a classroom with six other children came out well each time.
 
-No person has marked these pictures yet, and each concept was drawn only once or twice in its last form. A picture cost $0.050 on average, what the model reads and thinks included.
+A person marked nineteen of the pictures and approved 17. The two rejected, the school yard and the walk to the bakery, were drawn again in the last form: those two (5 and 14) and the library (20) are not marked yet. It was not blind, and each concept was drawn only once or twice in its last form. A picture cost $0.050 on average, what the model reads and thinks included.
 
 ## The matcher
 

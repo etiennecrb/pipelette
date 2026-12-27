@@ -75,7 +75,7 @@ function subjectOf(kind: Kind, withChild: boolean): string {
 		return "the place or the object, with nobody";
 	}
 	return {
-		action: "the child, and what they do",
+		action: "the child, and what they do. When they go somewhere, the place may be larger than the child",
 		core: "the child, and the gesture they make",
 		place:
 			"the place, recognised at once. The child helps to understand it, and may be in front and seen first, as long as nothing that tells the place is hidden",
