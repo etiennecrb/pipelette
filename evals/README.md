@@ -96,3 +96,5 @@ On 2026-12-26, each phrase asked twice:
 | `mistral-5-flash` | `low` | 114 of 118 | 0 | 2 | 2 | 0.7 s | $0.03 |
 
 One phrase, "le déjeuner est prêt", was missed both times. A miss and a late answer show nothing, which costs little. **A wrong card is what to look for**, and none here does not mean none ever: the phrases are few, and were written by the one who wrote the instructions. Add those that go wrong at home.
+
+**A house is not its rooms.** With the starter's house among the known places, a roof and a front door, the writer set 7 of 14 indoor scenes "in" it, and a sofa was drawn beside the façade. Told that a room is a place of its own, it did so in none of 28.
