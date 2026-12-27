@@ -1,0 +1,83 @@
+# Settings
+
+They are in two places. What belongs to the machine and the providers is in the environment, which `.env` fills with Docker Compose. What belongs to the family is on the **Settings** page of the studio, for the owner alone.
+
+A setting that is wrong stops the start, with its name. No error ever quotes a key.
+
+## The environment
+
+| Setting | What it is |
+| --- | --- |
+| `OWNER_EMAIL` | The owner's address, as the way in gives it. Needed as soon as there is a sign-in. |
+| `TZ` | The family's time zone, which says when a day's spending starts again. `Europe/Paris` unless set. |
+| `COMPOSE_PROFILES` | The way in: `tailscale` or `cloudflare`. |
+| `IMAGES`, `WRITER`, `REVIEWER`, `TRANSCRIPTION`, `MATCHER` | [The providers](#the-providers). |
+| `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENAI_API_KEY` | Their keys. |
+| `TS_AUTHKEY`, `TS_HOSTNAME` | Tailscale's auth key, needed once, and the app's name on the tailnet. |
+| `FAMILY` | With a proxy's header, such as Tailscale's: the other people let in, comma-separated. |
+| `CLOUDFLARE_TUNNEL_TOKEN`, `ACCESS_TEAM`, `ACCESS_AUD` | The Cloudflare Tunnel, and the Access application in front of it. |
+
+`compose.yaml` sets the rest itself:
+
+| Setting | What it is |
+| --- | --- |
+| `SIGN_IN` | `access` for Cloudflare Access, `header` for a proxy. Unset, the app is local: it listens on `127.0.0.1` only, and every request is the owner's. |
+| `IDENTITY_HEADER`, `TRUSTED_PROXIES` | With `header`: the header that names the person, and the addresses the proxy connects from. |
+| `HOST`, `PORT`, `DATA_DIR` | Where the app listens, `127.0.0.1` and `8080` unless set, and where its database is, `data/` unless set. |
+
+### With a proxy of your own
+
+Set `SIGN_IN=header`, `IDENTITY_HEADER` and `TRUSTED_PROXIES`. The app believes the header only on a connection from an address you listed, and only for the owner and `FAMILY`. The proxy must remove a header of that name that a visitor sent, and nothing else may connect from its address: whoever can, can pass for anyone.
+
+## The providers
+
+Each is JSON on one line. **Each one may be left out**, and the app still works:
+
+| | What it does | Without it |
+| --- | --- | --- |
+| `IMAGES` | Draws the pictures | You upload pictures |
+| `WRITER` | Turns a concept into a scene and spoken words | You write the scene |
+| `REVIEWER` | Looks at each picture and flags what is wrong | There are no flags |
+| `TRANSCRIPTION` | Writes down what is said to the live display | No microphone: the buttons and the search stay |
+| `MATCHER` | Finds the card that means what was said, when none has the words | A card shows for its own words only |
+
+With none of them set, a local app starts on fakes, and says so. The word `fake` as a value does the same for one provider.
+
+```ini
+IMAGES='{"provider":"gemini","model":"gemini-nano-banana-3","keyVariable":"GEMINI_API_KEY","pricePerImage":0.0336}'
+WRITER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVariable":"MISTRAL_API_KEY","reasoning":"low","pricePerMillionInput":0.21,"pricePerMillionOutput":0.60}'
+REVIEWER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVariable":"MISTRAL_API_KEY","reasoning":"low","pricePerMillionInput":0.21,"pricePerMillionOutput":0.60}'
+TRANSCRIPTION='{"baseUrl":"https://api.mistral.ai/v1","model":"voxtral-mini-transcribe-3-1","keyVariable":"MISTRAL_API_KEY","vocabularyField":"context_bias","pricePerMinute":0.0035}'
+MATCHER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVariable":"MISTRAL_API_KEY","reasoning":"low","pricePerMillionInput":0.21,"pricePerMillionOutput":0.60}'
+```
+
+| Field | For | What it is |
+| --- | --- | --- |
+| `provider` | `IMAGES` | `gemini`, or `openai` for OpenAI's image API and the servers that copy it |
+| `baseUrl` | all | The API's address. Optional for `IMAGES`. `http://` only on your own network |
+| `model` | all | The model's name, as the provider writes it |
+| `keyVariable` | all, optional | The name of the variable that holds the key, never the key itself |
+| `quality` | `IMAGES`, optional | OpenAI's `quality` |
+| `reasoning` | `WRITER`, `REVIEWER`, `MATCHER`, optional | Sent as `reasoning_effort`. Each model has its own levels |
+| `vocabularyField` | `TRANSCRIPTION`, optional | The field that takes words to expect, such as Mistral's `context_bias`. The bank's words go there |
+| `pricePerImage`, `pricePerMillionInput`, `pricePerMillionOutput`, `pricePerMinute` | all | The price in US dollars. The daily limit counts with it, so check it on the provider's page. `0` for a server of your own |
+
+`WRITER`, `REVIEWER`, `TRANSCRIPTION` and `MATCHER` take any OpenAI-compatible endpoint, one on your own network included. Such a server on the machine that runs Docker is not at `127.0.0.1`: inside the container, that is the container itself.
+
+With Docker Compose, only the variables that `compose.yaml` names reach the app. For the key of another provider, add its line there, or in a `compose.override.yaml` of your own.
+
+`npm run doctor` tries each provider and says what is wrong. The reviewer and the matcher matter most: [the evals](../evals/README.md) say how `mistral-5-flash` was chosen, and measure another model.
+
+## The Settings page
+
+| Setting | At first |
+| --- | --- |
+| The app's name | Pipelette |
+| The language of the pages: French, English, or each browser's own | Each browser's own |
+| The language you speak to the child. French is the only one for now | French |
+| The quick buttons of the live display, eight at most | stop, attends, encore, fini |
+| The word under the picture | Written |
+| Continuous listening | Not allowed |
+| The most to spend in a day | $2 |
+
+The page also says which address the sound and the words go to, and what was spent. The character and the style are on the **Character** page.

@@ -1,0 +1,70 @@
+# Making your bank
+
+A picture helps when it is **always the same one for the same thing**. A small bank that never changes is worth more than a large one that does.
+
+## 1. Choose the character
+
+The first time, the studio asks who is in the pictures:
+
+- **The starter character**, an invented child, comes with five pictures. Look at each one, and keep those you like.
+- **Your own**: describe an invented child, or start from a drawing, get four proposals, and choose one. Give a drawing, never a photo of a child.
+
+The picture you choose goes with every request that shows the child, and keeps it the same from one picture to the next. Choose well: a new one, on the **Character** page, is for the next pictures only, and the cards you have keep theirs.
+
+## 2. Start from the ideas
+
+**Ideas**, a tab of **New picture**, has everyday concepts whose scenes are already written, for any character. Tick those your child needs now, look at the total cost, and generate. A dozen is a good start.
+
+## 3. Make a picture
+
+**New picture**: write what you say to the child, such as "se brosser les dents", and click **Generate**. The scenes, the spoken words and the checks are taken care of. The highest cost shows before you click.
+
+Three pictures arrive, best first, each a different idea of the same thing. One that fails a check is drawn once more by itself, with its scene made clearer, and the first one goes under **Set aside by the check**.
+
+For a place or a thing of your own, such as your swimming pool, add a photo of it. Nobody may be in it. One picture is then made, of that place. The photo goes to the picture provider and is deleted once you have chosen, or after a day.
+
+A child is never drawn in the bath, on the toilet or undressed: the place or the object is drawn, with nobody. At the pool or the beach, the child wears a suit with short sleeves, from the neck to the knees, whatever their usual clothes.
+
+## 4. Choose
+
+Look at each picture large, and at card size: details vanish when it is small. The flags are a machine's: it misses some, and approves nothing. Only you decide.
+
+- Count the hands, and follow each one to its arm.
+- Would your child see the action at a glance, without the word?
+- Could it be taken for another card? The closest ones are shown below.
+
+A try that stopped, or that gave no picture, waits on **Review** too: open it to see why.
+
+When none is right:
+
+- **Other ideas**: three more, unlike those you have seen. Without a writer, or with a photo, it is **Retry**: one new picture of the same scene.
+- **Fix**, on one picture: tick what is wrong, and the rest stays the same.
+- **Edit the scene**, the pencil on a picture: write that picture's scene otherwise, and one new picture is made. The earlier ones stay.
+
+A scene that works says where each hand is and what it holds, at the start or the end of the gesture, never in its middle. A coat being put on gives a third arm; a zip being pulled up does not.
+
+## 5. Words that a scene does not show
+
+"Encore", "attends" or "fini" have no scene. **Pictograms**, a tab of **New picture**, searches [ARASAAC](https://arasaac.org), a free collection made for this, and suggests a first list. The pictograms are under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): keep their credit, which the studio and the printed sheets show, and do not sell what you make with them.
+
+**Upload**, the tab beside it, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
+
+## 6. The words you say
+
+Each card lists the other ways you say it, one a line. Hearing one of them shows the card too. Add your family's own words. One phrase leads to one card only.
+
+When no card has the words, a model looks for one that means the same: "on va au jardin" shows "parc". It takes about a second, where a listed word is instant, and it shows nothing when it hesitates. For words you say often, add them to the card.
+
+What the live display heard without finding a card is listed on **New picture**, until the app restarts. It is the best list of what to make next.
+
+## 7. Use it
+
+Open `/live` on a tablet, propped up in front of the child.
+
+- **Hold to talk**, speak, let go. One to three pictures appear, in the order spoken, and stay until others replace them or someone taps them.
+- **The quick buttons** need no microphone. Use them for "stop" and "attends", which cannot wait for a transcription.
+- "D'abord on se lave les mains, après on mange" shows two frames.
+- "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing.
+- **Continuous listening** has to be allowed by the owner. It sends only the stretches with speech, shows that it is on, and stops after ten quiet minutes.
+
+**Print** makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.
