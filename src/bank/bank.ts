@@ -1,0 +1,380 @@
+// The bank: the concepts, and the cards a person approved for them. The live display shows an active card and nothing
+// else. The rule that one word leads to one picture is the database's own (`db/migrations.ts`); what is here says it
+// in words before the database refuses.
+
+import type { Database } from "../db/database.ts";
+import { compared, type SpokenLanguage } from "../shared/speech/index.ts";
+import { Refused } from "./refused.ts";
+
+export const KINDS = ["action", "place", "object", "core"] as const;
+export type Kind = (typeof KINDS)[number];
+export const isKind = (value: unknown): value is Kind => (KINDS as readonly unknown[]).includes(value);
+
+/** The part of a picture a card shows, a square: its corner and its side, as parts of the picture's shorter side. */
+export type Crop = { x: number; y: number; size: number };
+
+export type Concept = { id: number; label: string; kind: Kind; aliases: string[] };
+export type Source = "candidate" | "starter" | "upload" | "arasaac";
+
+export type Card = {
+	id: number;
+	conceptId: number;
+	label: string;
+	kind: Kind;
+	pictureId: number;
+	width: number;
+	height: number;
+	crop: Crop | undefined;
+	source: Source;
+	candidateId: number | null;
+	recipeVersion: number | null;
+	credit: string | null;
+	approvedBy: string;
+	approvedAt: string;
+	archivedAt: string | null;
+	aliases: string[];
+};
+
+export const LABEL_MAX = 60;
+export const ALIAS_MAX = 60;
+export const ALIASES_MAX = 30;
+/** The smallest square a crop keeps, as a part of the picture's shorter side. */
+export const CROP_MIN = 0.3;
+
+const now = () => new Date().toISOString();
+const oneLine = (text: string) => text.normalize("NFC").replaceAll(/\s+/g, " ").trim();
+
+/** `text` as a label, or a refusal. */
+export function labelOf(text: string, language: SpokenLanguage): string {
+	const label = oneLine(text);
+	if (compared(label, language) === "") {
+		throw new Refused("labelMissing");
+	}
+	if (label.length > LABEL_MAX) {
+		throw new Refused("labelTooLong", { max: LABEL_MAX });
+	}
+	return label;
+}
+
+/** `texts` as aliases, each once, however it is spelt. One that says nothing is left out. */
+export function aliasesOf(texts: readonly string[], language: SpokenLanguage): string[] {
+	const found = new Map<string, string>();
+	for (const text of texts) {
+		const alias = oneLine(text);
+		const normal = compared(alias, language);
+		if (normal !== "" && alias.length <= ALIAS_MAX && !found.has(normal)) {
+			found.set(normal, alias);
+		}
+	}
+	return [...found.values()].slice(0, ALIASES_MAX);
+}
+
+/** Aliases as a person writes them, one on each line or between commas. */
+export const splitAliases = (text: string): string[] => text.split(/[\n,;]/);
+
+type ConceptRow = { id: number; label: string; kind: Kind; aliases: string };
+const concept = (row: ConceptRow): Concept => ({ ...row, aliases: JSON.parse(row.aliases) as string[] });
+
+export function conceptOf(db: Database, id: number): Concept | undefined {
+	const row = db.get<ConceptRow>("SELECT id, label, kind, aliases FROM concepts WHERE id = :id", { id });
+	return row === undefined ? undefined : concept(row);
+}
+
+/** The concept `label` names, however it is spelt, or `undefined`. */
+export function findConcept(db: Database, label: string, language: SpokenLanguage): Concept | undefined {
+	const normal = compared(label, language);
+	const row = db.get<ConceptRow>("SELECT id, label, kind, aliases FROM concepts WHERE normal = :normal", { normal });
+	return row === undefined ? undefined : concept(row);
+}
+
+/**
+ * The concept `label` names, made if it is new. One that is there keeps its kind and its aliases. Without a `kind`, it
+ * is an action until someone or the writer says better.
+ */
+export function keepConcept(
+	db: Database,
+	{ label, kind, aliases }: { label: string; kind: Kind | undefined; aliases: readonly string[] },
+	language: SpokenLanguage,
+): Concept {
+	const clean = labelOf(label, language);
+	const known = findConcept(db, clean, language);
+	if (known !== undefined) {
+		return known;
+	}
+	const list = aliasesOf([clean, ...aliases], language);
+	const id = db.insert(
+		`INSERT INTO concepts (label, normal, kind, kind_chosen, aliases, created_at)
+		 VALUES (:label, :normal, :kind, :chosen, :aliases, :now)`,
+		{
+			label: clean,
+			normal: compared(clean, language),
+			kind: kind ?? "action",
+			chosen: kind === undefined ? 0 : 1,
+			aliases: JSON.stringify(list),
+			now: now(),
+		},
+	);
+	return { id, label: clean, kind: kind ?? "action", aliases: list };
+}
+
+const CARD = `
+	SELECT cards.id, concept_id AS conceptId, concepts.label, concepts.kind, picture_id AS pictureId, width, height,
+		crop, source, candidate_id AS candidateId, recipe_version AS recipeVersion, credit, approved_by AS approvedBy,
+		approved_at AS approvedAt, archived_at AS archivedAt,
+		(SELECT json_group_array(text) FROM (SELECT text FROM aliases WHERE card_id = cards.id ORDER BY text)) AS aliases
+	FROM cards JOIN concepts ON concepts.id = concept_id JOIN pictures ON pictures.id = picture_id`;
+
+type CardRow = Omit<Card, "aliases" | "crop"> & { aliases: string; crop: string | null };
+const card = (row: CardRow): Card => ({
+	...row,
+	aliases: JSON.parse(row.aliases) as string[],
+	crop: row.crop === null ? undefined : (JSON.parse(row.crop) as Crop),
+});
+
+/** Every active card, by its label. */
+export function activeCards(db: Database): Card[] {
+	return db
+		.all<CardRow>(`${CARD} WHERE archived_at IS NULL`)
+		.map(card)
+		.sort((a, b) => a.label.localeCompare(b.label, "fr"));
+}
+
+/** Whether a card in the bank now shows picture `pictureId`. */
+export const isInBank = (db: Database, pictureId: number): boolean =>
+	db.get("SELECT 1 FROM cards WHERE picture_id = :pictureId AND archived_at IS NULL", { pictureId }) !== undefined;
+
+export function cardOf(db: Database, id: number): Card | undefined {
+	const row = db.get<CardRow>(`${CARD} WHERE cards.id = :id`, { id });
+	return row === undefined ? undefined : card(row);
+}
+
+/** The active card of a concept, if it has one. */
+export function activeCard(db: Database, conceptId: number): Card | undefined {
+	const row = db.get<CardRow>(`${CARD} WHERE concept_id = :conceptId AND archived_at IS NULL`, { conceptId });
+	return row === undefined ? undefined : card(row);
+}
+
+/** The cards a concept had before, the last one first. */
+export function earlierCards(db: Database, conceptId: number): Card[] {
+	return db
+		.all<CardRow>(`${CARD} WHERE concept_id = :conceptId AND archived_at IS NOT NULL ORDER BY archived_at DESC`, {
+			conceptId,
+		})
+		.map(card);
+}
+
+/** The active cards that share the most words with `label` and `aliases`: the ones a new picture could be taken for. */
+export function closestCards(db: Database, of: Concept, language: SpokenLanguage, count = 4): Card[] {
+	const wordsOf = (texts: readonly string[]) =>
+		new Set(
+			texts
+				.flatMap((text) => compared(text, language).split(" "))
+				.filter((word) => word.length > 2 && !word.startsWith("(")),
+		);
+	const words = wordsOf([of.label, ...of.aliases]);
+	const scored = activeCards(db)
+		.filter((other) => other.conceptId !== of.id)
+		.map((other) => {
+			const shared = [...wordsOf([other.label, ...other.aliases])].filter((word) => words.has(word)).length;
+			return { other, score: shared * 2 + (other.kind === of.kind ? 1 : 0) };
+		});
+	return scored
+		.filter(({ score }) => score > 0)
+		.sort((a, b) => b.score - a.score)
+		.slice(0, count)
+		.map(({ other }) => other);
+}
+
+/** A crop the database may keep: a square inside the picture. The whole picture, when it is square, is none. */
+function cropText(crop: Crop | undefined, picture: { width: number; height: number }): string | null {
+	const side = Math.min(picture.width, picture.height);
+	if (crop === undefined) {
+		return null;
+	}
+	const { x, y, size } = crop;
+	const inside =
+		[x, y, size].every(Number.isFinite) &&
+		x >= 0 &&
+		y >= 0 &&
+		size >= CROP_MIN &&
+		size <= 1 &&
+		(x + size) * side <= picture.width + 1 &&
+		(y + size) * side <= picture.height + 1;
+	if (!inside) {
+		throw new Refused("cropOutside");
+	}
+	return JSON.stringify({ x, y, size });
+}
+
+/** The active card, but `conceptId`'s own, that already answers to one of `aliases`. */
+function takenBy(db: Database, aliases: readonly string[], conceptId: number, language: SpokenLanguage) {
+	for (const alias of aliases) {
+		const other = db.get<{ label: string }>(
+			`SELECT concepts.label FROM aliases JOIN cards ON cards.id = card_id JOIN concepts ON concepts.id = concept_id
+			 WHERE active = 1 AND aliases.normal = :normal AND concept_id <> :conceptId`,
+			{ normal: compared(alias, language), conceptId },
+		);
+		if (other !== undefined) {
+			return { alias, label: other.label };
+		}
+	}
+	return undefined;
+}
+
+function writeAliases(db: Database, cardId: number, aliases: readonly string[], language: SpokenLanguage): void {
+	db.run("DELETE FROM aliases WHERE card_id = :cardId", { cardId });
+	for (const text of aliases) {
+		db.run("INSERT INTO aliases (card_id, text, normal, active) VALUES (:cardId, :text, :normal, 1)", {
+			cardId,
+			text,
+			normal: compared(text, language),
+		});
+	}
+}
+
+/**
+ * What a person adds to the bank. `by` is that person: nothing else in the app calls `addCard`, and no model reaches
+ * it. A concept that has a card keeps it unless they said to `replace` it: a picture a child has learned should not
+ * change by accident.
+ */
+export type NewCard = {
+	conceptId: number;
+	pictureId: number;
+	crop?: Crop;
+	source: Source;
+	candidateId?: number;
+	recipeVersion?: number;
+	credit?: string;
+	/** What it answers to, and the concept from then on: the concept's own words otherwise. */
+	aliases?: readonly string[];
+	by: string;
+	replace: boolean;
+};
+
+/** Adds a card, archives the one it replaces, and gives its id. */
+export function addCard(db: Database, added: NewCard, language: SpokenLanguage): number {
+	return db.transaction(() => {
+		const of = conceptOf(db, added.conceptId);
+		const picture = db.get<{ width: number; height: number }>("SELECT width, height FROM pictures WHERE id = :id", {
+			id: added.pictureId,
+		});
+		if (of === undefined || picture === undefined) {
+			throw new Refused("gone");
+		}
+		const current = activeCard(db, of.id);
+		if (current !== undefined && !added.replace) {
+			throw new Refused("alreadyInBank", { label: of.label });
+		}
+		const aliases = aliasesOf([of.label, ...(added.aliases ?? of.aliases)], language);
+		const taken = takenBy(db, aliases, of.id, language);
+		if (taken !== undefined) {
+			throw new Refused("aliasTaken", taken);
+		}
+		if (current !== undefined) {
+			archiveCard(db, current.id);
+		}
+		const id = db.insert(
+			`INSERT INTO cards (concept_id, picture_id, crop, source, candidate_id, recipe_version, credit, approved_by,
+				approved_at)
+			 VALUES (:conceptId, :pictureId, :crop, :source, :candidateId, :recipeVersion, :credit, :by, :now)`,
+			{
+				conceptId: of.id,
+				pictureId: added.pictureId,
+				crop: cropText(added.crop, picture),
+				source: added.source,
+				candidateId: added.candidateId ?? null,
+				recipeVersion: added.recipeVersion ?? null,
+				credit: added.credit ?? null,
+				by: added.by,
+				now: now(),
+			},
+		);
+		writeAliases(db, id, aliases, language);
+		changeConceptAliases(db, of.id, aliases, language);
+		return id;
+	});
+}
+
+/** Puts a card away: it stays in the database, and the live display no longer shows it. */
+export function archiveCard(db: Database, id: number): void {
+	db.run("UPDATE cards SET archived_at = :now WHERE id = :id AND archived_at IS NULL", { id, now: now() });
+}
+
+/** Puts an archived card back, when nothing took its place or its words meanwhile. */
+export function restoreCard(db: Database, id: number, language: SpokenLanguage): void {
+	db.transaction(() => {
+		const archived = cardOf(db, id);
+		if (archived === undefined) {
+			throw new Refused("gone");
+		}
+		if (activeCard(db, archived.conceptId) !== undefined) {
+			throw new Refused("alreadyInBank", { label: archived.label });
+		}
+		const taken = takenBy(db, archived.aliases, archived.conceptId, language);
+		if (taken !== undefined) {
+			throw new Refused("aliasTaken", taken);
+		}
+		db.run("UPDATE cards SET archived_at = NULL WHERE id = :id", { id });
+		changeConceptAliases(db, archived.conceptId, archived.aliases, language);
+	});
+}
+
+/** Changes what an active card answers to. Its own label always does. */
+export function changeAliases(db: Database, id: number, texts: readonly string[], language: SpokenLanguage): void {
+	db.transaction(() => {
+		const changed = cardOf(db, id);
+		if (changed === undefined || changed.archivedAt !== null) {
+			throw new Refused("gone");
+		}
+		const aliases = aliasesOf([changed.label, ...texts], language);
+		const taken = takenBy(db, aliases, changed.conceptId, language);
+		if (taken !== undefined) {
+			throw new Refused("aliasTaken", taken);
+		}
+		writeAliases(db, id, aliases, language);
+		changeConceptAliases(db, changed.conceptId, aliases, language);
+	});
+}
+
+/** Changes the aliases a concept's next card will have. */
+export function changeConceptAliases(
+	db: Database,
+	id: number,
+	texts: readonly string[],
+	language: SpokenLanguage,
+): void {
+	const changed = conceptOf(db, id);
+	if (changed !== undefined) {
+		const aliases = JSON.stringify(aliasesOf([changed.label, ...texts], language));
+		db.run("UPDATE concepts SET aliases = :aliases WHERE id = :id", { id, aliases });
+	}
+}
+
+/** Changes what an active card shows of its picture, whose bytes stay as they are. */
+export function changeCrop(db: Database, id: number, crop: Crop | undefined): void {
+	const changed = cardOf(db, id);
+	if (changed === undefined) {
+		throw new Refused("gone");
+	}
+	db.run("UPDATE cards SET crop = :crop WHERE id = :id", { id, crop: cropText(crop, changed) });
+}
+
+/** Sets what a concept is, as a person chose it. */
+export function changeKind(db: Database, conceptId: number, kind: Kind): void {
+	db.run("UPDATE concepts SET kind = :kind, kind_chosen = 1 WHERE id = :conceptId", { conceptId, kind });
+}
+
+/** Fills in what the writer says of a concept: its kind if nobody chose it, and its aliases if it has none yet. */
+export function describeConcept(
+	db: Database,
+	{ id, aliases: known }: Concept,
+	{ kind, aliases }: { kind: Kind; aliases: readonly string[] },
+	language: SpokenLanguage,
+): void {
+	db.run("UPDATE concepts SET kind = :kind WHERE id = :id AND kind_chosen = 0", { id, kind });
+	if (known.length <= 1) {
+		// A word that another card has would stop a picture nobody could then approve.
+		const free = aliases.filter((alias) => takenBy(db, [alias], id, language) === undefined);
+		changeConceptAliases(db, id, free, language);
+	}
+}

@@ -1,0 +1,127 @@
+// The database: its migrations, the rules it holds by itself, and the one process that writes it.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { changeSettings, DEFAULT_SETTINGS, readSettings } from "../src/bank/settings.ts";
+import { backUp, Database, DataInUse, lockData } from "../src/db/database.ts";
+import { MIGRATIONS } from "../src/db/migrations.ts";
+
+const dir = process.env.DATA_DIR ?? "";
+const NOW = "2026-01-01T00:00:00.000Z";
+
+/** A database with one picture, to hang rows on. */
+function withPicture(): Database {
+	const db = new Database(":memory:");
+	db.run(
+		"INSERT INTO pictures (origin, type, width, height, data, created_at) VALUES ('starter', 'image/png', 1, 1, x'00', :NOW)",
+		{ NOW },
+	);
+	return db;
+}
+
+/** A concept with an active card that answers to `alias`. */
+function addCard(db: Database, name: string, alias: string): number {
+	const concept = db.insert(
+		"INSERT INTO concepts (label, normal, kind, created_at) VALUES (:name, :name, 'object', :NOW)",
+		{ name, NOW },
+	);
+	return db.transaction(() => {
+		const card = db.insert(
+			"INSERT INTO cards (concept_id, picture_id, source, approved_by, approved_at) VALUES (:concept, 1, 'starter', 'a@example.org', :NOW)",
+			{ concept, NOW },
+		);
+		db.run("INSERT INTO aliases VALUES (:card, :alias, :alias, 1)", { card, alias });
+		return card;
+	});
+}
+
+test("migration 1 makes an empty database one the app can use, and running it again changes nothing", () => {
+	const path = join(dir, "first.sqlite");
+	const empty = new Database(path, 0);
+	assert.equal(empty.version, 0);
+	assert.deepEqual(empty.all("SELECT name FROM sqlite_schema"), []);
+	empty.close();
+	const db = new Database(path, 1);
+	assert.equal(db.version, 1);
+	changeSettings(db, { appName: "Ours" });
+	db.close();
+	const again = new Database(path);
+	assert.equal(again.version, MIGRATIONS.length);
+	assert.equal(readSettings(again).appName, "Ours");
+	again.close();
+});
+
+test("a database from a newer Pipelette is refused and left as it is", () => {
+	const path = join(dir, "newer.sqlite");
+	const db = new Database(path);
+	db.run(`PRAGMA user_version = ${MIGRATIONS.length + 1}`);
+	db.close();
+	assert.throws(() => new Database(path), /run a newer one/);
+});
+
+test("two active cards never share an alias, whatever writes them, and an archived card gives its own back", () => {
+	const db = withPicture();
+	const pool = addCard(db, "pool", "piscine");
+	assert.throws(() => addCard(db, "swimming", "piscine"), /UNIQUE/);
+	db.run("UPDATE cards SET archived_at = :NOW WHERE id = :pool", { NOW, pool });
+	const other = addCard(db, "other", "piscine");
+	assert.throws(() => db.run("UPDATE cards SET archived_at = NULL WHERE id = :pool", { pool }), /UNIQUE/);
+	assert.throws(() => db.run("UPDATE aliases SET active = 0 WHERE card_id = :other", { other }), /as its card is/);
+});
+
+test("a concept has one active card, and no card is without the person who approved it", () => {
+	const db = withPicture();
+	addCard(db, "pool", "piscine");
+	const add = (by: string) =>
+		db.run(
+			"INSERT INTO cards (concept_id, picture_id, source, approved_by, approved_at) VALUES (1, 1, 'starter', :by, :NOW)",
+			{ by, NOW },
+		);
+	assert.throws(() => add("a@example.org"), /UNIQUE/);
+	assert.throws(() => add(""), /CHECK/);
+});
+
+test("a picture never changes once it is kept", () => {
+	const db = withPicture();
+	assert.throws(() => db.run("UPDATE pictures SET data = x'01'"), /never changes/);
+});
+
+test("a change that fails half way leaves nothing behind", () => {
+	const db = withPicture();
+	assert.throws(() =>
+		db.transaction(() => {
+			db.run("DELETE FROM pictures");
+			throw new Error("stop");
+		}),
+	);
+	assert.equal(db.all("SELECT id FROM pictures").length, 1);
+});
+
+test("one process at a time holds the data folder", () => {
+	const unlock = lockData(dir);
+	assert.throws(() => lockData(dir), DataInUse);
+	unlock();
+	lockData(dir)();
+});
+
+test("a backup is one whole file, taken while the app runs", () => {
+	const db = new Database(join(dir, "live.sqlite"));
+	changeSettings(db, { appName: "Kept" });
+	backUp(join(dir, "live.sqlite"), join(dir, "copy.sqlite"));
+	const copy = new Database(join(dir, "copy.sqlite"));
+	assert.equal(readSettings(copy).appName, "Kept");
+	copy.close();
+	db.close();
+});
+
+test("the family's settings start at their defaults, change one by one, and refuse a value they do not take", () => {
+	const db = new Database(":memory:");
+	assert.deepEqual(readSettings(db), DEFAULT_SETTINGS);
+	changeSettings(db, { dailyLimit: 5, interfaceLanguage: "fr" });
+	assert.deepEqual(readSettings(db), { ...DEFAULT_SETTINGS, dailyLimit: 5, interfaceLanguage: "fr" });
+	changeSettings(db, { interfaceLanguage: undefined });
+	assert.equal(readSettings(db).interfaceLanguage, undefined);
+	assert.throws(() => changeSettings(db, { appName: "Other", dailyLimit: -1 }), /dailyLimit/);
+	assert.equal(readSettings(db).appName, "Pipelette", "none of a refused change is kept");
+});
