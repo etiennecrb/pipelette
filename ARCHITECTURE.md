@@ -47,6 +47,7 @@ What changes from one concept to the next is only the scene. What it is about de
 - **A place or an object is about the place or the object.** The child is there only when that helps to understand it, such as a baguette in the arms in front of a bakery, whose front alone looks like any shop's. A swimming pool is understood by itself, and has nobody. Of three ideas for a place or an object, one has nobody and one has the child, since only the adult knows which one their child understands.
 - **The child is never alone where a young child would not be**: in the street, in a shop, on a bus, at the doctor's. An adult is with them.
 - **A place made by its people has them**: a school with no other child is only a building.
+- **A place is shown from the inside**, where the child lives it: a classroom says school, and its front could be anything. A house, or a small shop whose window says it all, is seen from the street.
 
 The prompt and the reviewer follow the same split: a rule that the child is large, meant for actions, once turned each place into a portrait.
 

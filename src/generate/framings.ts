@@ -84,9 +84,9 @@ export const FRAMINGS: readonly Framing[] = [
 		for: "action",
 		child: true,
 		when: "going to a place, leaving, coming home, walking, running",
-		how: "from the side at a slight angle, the child whole and large in front, in the middle of a step, holding the hand of an adult who walks beside, on the far side, in a plain grey jumper and black trousers. The free hand holds the one thing one takes there. The place is behind, smaller, at the side they walk to.",
+		how: "from the side at a slight angle. On one half of the picture, the place they go to, large, near, in full colour and hidden by nobody. On the other half, the child, whole and in front, walks towards it, in the middle of a step, and points at it with the free arm. An adult in a plain grey jumper and black trousers walks on the far side, holding the child's other hand.",
 		example:
-			"The child, whole and large in front, walks to the right, seen from the side at a slight angle, in {their} {top}, {bottom} and {shoes}, one foot ahead of the other. {Their} near hand holds an empty cloth shopping bag. {Their} far hand is held by an adult in a plain grey jumper and black trousers, who walks beside {them} on the far side, whole and looking ahead. Behind them, smaller, at the right, is a small bakery with loaves and baguettes in its window.",
+			"On the right half of the picture, a small bakery, near and as tall as the picture, with a dark red wooden front and a large window full of loaves, baguettes and round rolls, hidden by nobody. On the left half, the child, whole and in front, walks towards it, seen from the side at a slight angle, in {their} {top}, {bottom} and {shoes}, one foot ahead of the other. {Their} near arm is stretched out, pointing at the bakery. {Their} far hand is held by an adult in a plain grey jumper and black trousers, who walks beside {them} on the far side and looks at the bakery.",
 	},
 	{
 		name: "beside_the_water",
@@ -110,16 +110,25 @@ export const FRAMINGS: readonly Framing[] = [
 		name: "place_and_what_one_gets",
 		for: "place or object",
 		child: true,
-		when: "a shop, or a place known by what one brings back from it",
+		when: "a small shop known by the one thing one brings back from it, which its window shows: the bakery, the florist's, the pharmacy",
 		how: "the front of the place behind, three-quarter angle, from edge to edge of the picture. In the foreground, close to us and away from the corner, the child stands whole, facing us, half as tall as the picture, and holds up the thing one gets there, large and easy to see. An adult in a plain grey jumper and black trousers stands right beside the child, one hand on the child's shoulder, the other arm hanging down.",
 		example:
 			"In the foreground, close to us and half as tall as the picture, the child stands whole, facing us, in {their} {top}, {bottom} and {shoes}. Both hands hold one long golden baguette upright against {their} chest, half of it out of its paper bag. Right beside {them} stands an adult in a plain grey jumper and black trousers, whole, one hand on the child's shoulder, the other arm hanging down. Just behind them, a bakery fills the picture from edge to edge, seen from a three-quarter angle, with a dark red wooden front and a large window full of loaves, baguettes and round rolls.",
 	},
 	{
+		name: "inside_a_place",
+		for: "place or object",
+		child: true,
+		when: "a place known by what fills it and what one does among it: a supermarket, a library, a museum, a restaurant",
+		how: "inside, three-quarter angle, what fills the place on every side, large and in colour. In front, the child, whole, does the one thing one does there with both hands. An adult in a plain grey jumper and black trousers is right beside and does it too.",
+		example:
+			"Inside a food shop, shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. An adult in a plain grey jumper and black trousers stands behind the trolley, both hands on its bar.",
+	},
+	{
 		name: "going_in",
 		for: "place or object",
 		child: true,
-		when: "a vehicle or a place one goes into, which its people do not make: a bus, a train, a museum, a house one visits",
+		when: "a vehicle one gets into: a bus, a train, a plane, a boat",
 		how: "the place or the vehicle, large, three-quarter angle, its open door in sight. The child, whole, is about to go in, seen from the side, holding the hand of an adult in a plain grey jumper and black trousers who stands just behind. The child's free hand holds the one thing one takes there, or the rail.",
 		example:
 			"A large red city bus fills most of the picture, seen whole from a three-quarter front angle, its front door open. At the door, the child is seen from the side in {their} {top}, {bottom} and {shoes}, one foot on the step and one on the ground, one hand on the rail of the door. {Their} other hand is held by an adult in a plain grey jumper and black trousers, who stands on the ground just behind {them}.",
@@ -138,9 +147,9 @@ export const FRAMINGS: readonly Framing[] = [
 		for: "place or object",
 		child: true,
 		when: "a place that makes no sense empty, since it is made by the many people there: school, the nursery, the canteen, the playground, the market, a birthday party",
-		how: "three-quarter angle, the place large all around and lively. The child, whole, in front and close to us, the largest of all, does what one does there. Behind, smaller, five or six other people of the place, such as other children at school, each with other hair and other clothes, in small groups that each do one simple thing. The adult who looks after the child, or came along, is there too.",
+		how: "inside when the place has an inside, three-quarter angle, the place large all around and lively. The child, whole, in front and close to us, the largest of all, does what one does there. Behind, smaller, five or six other people of the place, such as other children at school, each with other hair and other clothes, in small groups that each do one simple thing. The adult who looks after the child, or came along, is there too.",
 		example:
-			"The yard of a nursery school fills the picture, seen from a three-quarter angle, with the school behind it, a low building with large windows and a wide green door. In front, close to us, the child stands whole, facing us and smiling, in {their} {top}, {bottom} and {shoes}, a red backpack on {their} back, both hands on its straps. Behind, smaller, the yard is lively: six other children, each with other hair and other clothes, some in a sandpit, some on a small slide, one on a tricycle. A teacher in a green jumper stands by the door and watches them.",
+			"Inside a lively nursery school classroom, seen from a three-quarter angle: low round tables with small coloured chairs, a shelf of toys, and children's paintings of suns and flowers on the wall. In front, close to us, the child sits at a table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper. Behind, smaller, six other children, each with other hair and other clothes, draw at the tables or build with blocks on a rug. A teacher in a green jumper leans over one of the tables.",
 	},
 	{
 		name: "using_the_thing",

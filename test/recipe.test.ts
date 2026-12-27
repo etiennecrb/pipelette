@@ -155,7 +155,7 @@ test("outside, in a shop or in a vehicle, no framing and no scene of the starter
 		...FRAMINGS.map(({ name, example, child }) => ({ name, scene: example, child })),
 		...starterConcepts("fr").map(({ label, scene, child }) => ({ name: label, scene, child })),
 	];
-	const away = /\b(pavement|shop|bakery|bus|street|doctor's room|canteen|playground|nursery school)\b/;
+	const away = /\b(pavement|shop|bakery|bus|street|doctor's room|canteen|playground|classroom)\b/;
 	const there = scenes.filter(({ scene, child }) => child && away.test(scene));
 	assert.ok(there.length >= 8);
 	for (const { name, scene } of there) {
