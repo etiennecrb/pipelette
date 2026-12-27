@@ -174,6 +174,8 @@ try {
 	await page.getByLabel("Chercher", { exact: true }).fill("flaque");
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length === 1);
 	for (const [path, name] of [
+		["/studio/history", "17-history"],
+		["/studio/history?outcome=rejected", "17-history-rejected"],
 		["/studio/upload", "08-upload"],
 		["/studio/print", "09-print"],
 		["/studio/recipe", "10-recipe"],

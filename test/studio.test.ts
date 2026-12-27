@@ -6,6 +6,7 @@ import { activeCards } from "../src/bank/bank.ts";
 import { pictureOf } from "../src/bank/pictures.ts";
 import { readSettings } from "../src/bank/settings.ts";
 import { batchesOf, candidatesOf } from "../src/generate/batches.ts";
+import { pastPictures } from "../src/generate/history.ts";
 import { currentRecipe, useStarterRecipe } from "../src/recipe/recipes.ts";
 import { createApp } from "../src/server/app.tsx";
 import type { Services } from "../src/server/services.ts";
@@ -130,6 +131,34 @@ test("a child is never ordered in the bath, whoever writes the scene", async () 
 	assert.equal(refused.status, 422);
 	assert.match(await refused.text(), /never drawn in the bath/);
 	assert.equal(db.all("SELECT id FROM candidates").length, 0);
+});
+
+test("every picture drawn stays to be looked at, with what became of it and why", async () => {
+	const { get, post, make, db, harness } = start();
+	assert.match((await get("/studio/history")).text, /with what became of it/);
+	const { conceptId, candidates } = await make("sauter");
+	const [kept, rejected] = candidates.filter(({ replaced }) => !replaced);
+	assert.ok(kept && rejected);
+	await post(`/studio/candidates/${rejected.id}/reject`, { reason: "hands" });
+	const outcomes = () => new Map(pastPictures(db).map(({ id, outcome }) => [id, outcome]));
+	assert.equal(outcomes().get(kept.id), "waiting");
+	await post(`/studio/candidates/${kept.id}/approve`);
+	assert.deepEqual([outcomes().get(kept.id), outcomes().get(rejected.id)], ["kept", "rejected"]);
+	assert.equal(outcomes().size, candidates.length, "those that nobody chose too");
+	for (const { id, replaced } of candidates.filter(({ id }) => id !== kept.id && id !== rejected.id)) {
+		assert.equal(outcomes().get(id), replaced ? "aside" : "passed");
+	}
+	const page = await get("/studio/history?outcome=rejected&defect=hands");
+	assert.equal(page.text.match(/data-outcome="/g)?.length, 1);
+	assert.match(page.text, /Rejected: Hands or arms/);
+	assert.match(page.text, /The child stands, seen from the front/, "the scene it was drawn from");
+	assert.match((await get("/studio/history?outcome=kept&defect=hands")).text, /No picture matches/);
+
+	// A new try has its own to choose from, and what was settled stays so.
+	await post(`/studio/concepts/${conceptId}/retry`);
+	await harness.idle();
+	assert.equal(outcomes().get(kept.id), "kept");
+	assert.ok([...outcomes().values()].includes("waiting"));
 });
 
 test("a photo goes with the order, and is deleted once a picture is added", async () => {

@@ -46,6 +46,7 @@ export type Candidate = {
 	reason: Defect | null;
 	/** Another picture of the same idea counts in its place: a later one, unless there is nothing of that one to see. */
 	replaced: boolean;
+	drawnAt: string | null;
 };
 
 const now = () => new Date().toISOString();
@@ -124,7 +125,7 @@ const REPLACED = `EXISTS (SELECT 1 FROM candidates AS other
 			> (candidates.state NOT IN ('failed', 'deleted'), candidates.round))`;
 const CANDIDATE = `SELECT id, batch_id AS batchId, round, place, scene_id AS sceneId, state, picture_id AS pictureId,
 	provider, model, prompt, reference_id AS referenceId, cost, checks, problem, decision, reason,
-	${REPLACED} AS replaced FROM candidates`;
+	drawn_at AS drawnAt, ${REPLACED} AS replaced FROM candidates`;
 type CandidateRecord = Omit<Candidate, "checks" | "replaced"> & { checks: string | null; replaced: number };
 const candidate = (row: CandidateRecord): Candidate => ({
 	...row,
@@ -135,6 +136,13 @@ const candidate = (row: CandidateRecord): Candidate => ({
 export function candidateOf(db: Database, id: number): Candidate | undefined {
 	const row = db.get<CandidateRecord>(`${CANDIDATE} WHERE id = :id`, { id });
 	return row === undefined ? undefined : candidate(row);
+}
+
+/** Every candidate that got a picture, one deleted since included, the latest first. */
+export function drawnCandidates(db: Database): Candidate[] {
+	return db
+		.all<CandidateRecord>(`${CANDIDATE} WHERE state IN ('drawn', 'ready', 'deleted') ORDER BY id DESC`)
+		.map(candidate);
 }
 
 /** How good a candidate looks to the reviewer: 0 for no flag, and one not checked comes after those. */
