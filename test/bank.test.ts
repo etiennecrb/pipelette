@@ -1,0 +1,196 @@
+// The bank: a person's cards, the words that lead to them, and what a picture must be to enter it.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+	activeCards,
+	addCard,
+	archiveCard,
+	cardOf,
+	changeAliases,
+	changeCrop,
+	closestCards,
+	conceptOf,
+	earlierCards,
+	keepConcept,
+	restoreCard,
+} from "../src/bank/bank.ts";
+import {
+	keepPicture,
+	modelPicture,
+	type Origin,
+	pictureOf,
+	readPicture,
+	withoutMetadata,
+} from "../src/bank/pictures.ts";
+import { Refused } from "../src/bank/refused.ts";
+import { Database } from "../src/db/database.ts";
+import type { Text } from "../src/i18n.ts";
+import { starterConcepts, starterPicture } from "../src/recipe/recipes.ts";
+import { BY, jpeg, png } from "./fixtures.ts";
+
+const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
+
+/** Adds a card for `label`, from a picture uploaded. */
+async function card(db: Database, label: string, aliases: string[] = [], replace = false): Promise<number> {
+	const concept = keepConcept(db, { label, kind: "action", aliases }, "fr");
+	const pictureId = keepPicture(db, "upload", await png());
+	return addCard(db, { conceptId: concept.id, pictureId, source: "upload", by: BY, replace }, "fr");
+}
+
+test("a concept is the same however it is spelt, and keeps its label and its aliases once each", () => {
+	const db = new Database(":memory:");
+	const first = keepConcept(
+		db,
+		{ label: " Mettre  ses chaussures ", kind: "action", aliases: ["mets tes chaussures"] },
+		"fr",
+	);
+	const same = keepConcept(db, { label: "mettre tes chaussures", kind: "object", aliases: [] }, "fr");
+	assert.equal(same.id, first.id);
+	assert.deepEqual(conceptOf(db, first.id), {
+		id: first.id,
+		label: "Mettre ses chaussures",
+		kind: "action",
+		aliases: ["Mettre ses chaussures", "mets tes chaussures"],
+	});
+	assert.throws(() => keepConcept(db, { label: " ?! ", kind: "action", aliases: [] }, "fr"), refusal("labelMissing"));
+});
+
+test("a concept that has a card keeps it until a person says to replace it, and the old card stays to go back to", async () => {
+	const db = new Database(":memory:");
+	const first = await card(db, "dormir", ["dors", "au lit"]);
+	await assert.rejects(card(db, "dormir"), refusal("alreadyInBank"));
+	const second = await card(db, "dormir", [], true);
+	assert.deepEqual(
+		activeCards(db).map(({ id, aliases }) => ({ id, aliases })),
+		[{ id: second, aliases: ["au lit", "dormir", "dors"] }],
+		"the new card answers to the same words",
+	);
+	assert.deepEqual(
+		earlierCards(db, 1).map(({ id }) => id),
+		[first],
+	);
+	assert.throws(() => restoreCard(db, first, "fr"), refusal("alreadyInBank"));
+	archiveCard(db, second);
+	restoreCard(db, first, "fr");
+	assert.equal(activeCards(db)[0]?.id, first);
+});
+
+test("the words last given to a concept are those its next card answers to", async () => {
+	const db = new Database(":memory:");
+	const first = await card(db, "dormir", ["dors"]);
+	const { id: conceptId } = keepConcept(db, { label: "dormir", kind: "action", aliases: [] }, "fr");
+	const pictureId = keepPicture(db, "upload", await png());
+	const added = { conceptId, pictureId, source: "upload" as const, by: BY, replace: true };
+	const second = addCard(db, { ...added, aliases: ["au lit"] }, "fr");
+	assert.deepEqual(cardOf(db, second)?.aliases, ["au lit", "dormir"]);
+	const third = addCard(db, added, "fr");
+	assert.deepEqual(cardOf(db, third)?.aliases, ["au lit", "dormir"]);
+	archiveCard(db, third);
+	restoreCard(db, first, "fr");
+	assert.deepEqual(conceptOf(db, conceptId)?.aliases.toSorted(), ["dormir", "dors"]);
+});
+
+test("one word leads to one card: a second is refused with the name of the first", async () => {
+	const db = new Database(":memory:");
+	await card(db, "dormir", ["au lit"]);
+	const other = await card(db, "lire", ["lis"]);
+	assert.throws(
+		() => changeAliases(db, other, ["lis", "Au  LIT"], "fr"),
+		(error: unknown) => error instanceof Refused && error.text === "aliasTaken" && error.values.label === "dormir",
+	);
+	assert.deepEqual(cardOf(db, other)?.aliases, ["lire", "lis"], "nothing changed");
+	changeAliases(db, other, ["lis un livre"], "fr");
+	assert.deepEqual(cardOf(db, other)?.aliases, ["lire", "lis un livre"], "its own label stays");
+});
+
+test("a crop is numbers inside the picture, and the picture's bytes stay", async () => {
+	const db = new Database(":memory:");
+	const id = await card(db, "dormir");
+	const before = pictureOf(db, 1);
+	changeCrop(db, id, { x: 0.1, y: 0.2, size: 0.5 });
+	assert.deepEqual(cardOf(db, id)?.crop, { x: 0.1, y: 0.2, size: 0.5 });
+	assert.deepEqual(pictureOf(db, 1), before);
+	for (const crop of [
+		{ x: 0.6, y: 0, size: 0.5 },
+		{ x: -0.1, y: 0, size: 0.5 },
+		{ x: 0, y: 0, size: 0.1 },
+		{ x: Number.NaN, y: 0, size: 0.5 },
+	]) {
+		assert.throws(() => changeCrop(db, id, crop), refusal("cropOutside"));
+	}
+	changeCrop(db, id, undefined);
+	assert.equal(cardOf(db, id)?.crop, undefined);
+});
+
+test("the closest cards are those that share words with a concept", async () => {
+	const db = new Database(":memory:");
+	await card(db, "se laver les mains");
+	await card(db, "dormir");
+	const teeth = keepConcept(db, { label: "se laver les dents", kind: "action", aliases: [] }, "fr");
+	assert.equal(closestCards(db, teeth, "fr")[0]?.label, "se laver les mains");
+});
+
+test("a picture is what its bytes say, and anything else is refused", async () => {
+	const small = readPicture(await png());
+	assert.deepEqual([small?.type, small?.width, small?.height], ["image/png", 256, 256]);
+	const photo = readPicture(jpeg());
+	assert.deepEqual([photo?.type, photo?.width, photo?.height], ["image/jpeg", 1024, 1024]);
+	const text = (value: string) => new Uint8Array(Buffer.from(value, "latin1"));
+	const db = new Database(":memory:");
+	for (const bytes of [
+		text(""),
+		text("<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>"),
+		text("GIF89a"),
+		text("\x89PNG\r\n\x1a\n"),
+		text("\xff\xd8\xff\xe0"),
+		jpeg().slice(0, 100),
+	]) {
+		assert.equal(readPicture(bytes), undefined);
+		assert.throws(() => keepPicture(db, "upload", bytes), refusal("notAPicture"));
+	}
+	const huge = await png();
+	new DataView(huge.buffer).setUint32(16, 100_000);
+	assert.equal(readPicture(huge), undefined, "a picture too wide to open");
+});
+
+test("a family's own picture and an ARASAAC pictogram are never one a model may be sent", async () => {
+	const db = new Database(":memory:");
+	const keep = async (origin: Origin) => keepPicture(db, origin, await png());
+	for (const origin of ["upload", "arasaac"] as const) {
+		const id = await keep(origin);
+		assert.throws(() => modelPicture(db, id), /not one a model may be sent/);
+	}
+	for (const origin of ["generated", "starter", "drawing"] as const) {
+		assert.equal(modelPicture(db, await keep(origin)).type, "image/png");
+	}
+});
+
+test("a photo loses what the camera wrote in it, such as where it was taken, and stays a picture", () => {
+	const photo = jpeg();
+	const exif = Buffer.from("\xff\xe1\x00\x13Exif\0\0GPS 48.85 N", "latin1");
+	const tagged = new Uint8Array(Buffer.concat([photo.subarray(0, 2), exif, photo.subarray(2)]));
+	assert.ok(Buffer.from(tagged).includes("GPS"));
+	const clean = withoutMetadata(tagged);
+	assert.ok(!Buffer.from(clean).includes("GPS"));
+	assert.equal(readPicture(clean)?.width, 1024);
+	assert.throws(() => withoutMetadata(new Uint8Array([1, 2, 3])), refusal("notAPicture"));
+});
+
+test("the starter's concepts make a bank by themselves: no two share a word, and each picture they name is there", () => {
+	const db = new Database(":memory:");
+	const concepts = starterConcepts("fr");
+	assert.ok(concepts.length >= 25);
+	for (const { label, kind, aliases, picture, crop } of concepts) {
+		const { id } = keepConcept(db, { label, kind, aliases }, "fr");
+		const pictureId = keepPicture(db, "starter", starterPicture(picture ?? "sleeping.jpg"));
+		addCard(
+			db,
+			{ conceptId: id, pictureId, source: "starter", by: BY, replace: false, ...(crop ? { crop } : {}) },
+			"fr",
+		);
+	}
+	assert.equal(activeCards(db).length, concepts.length);
+	assert.equal(concepts.filter(({ picture }) => picture !== undefined).length, 5);
+	assert.throws(() => starterPicture("../../package.json"), /not one of the starter's/);
+});

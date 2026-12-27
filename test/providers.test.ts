@@ -1,0 +1,257 @@
+// The providers' own requests, against recorded answers: what is sent, what is read, and what a failure says.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ChatSetting, ImagesSetting } from "../src/config.ts";
+import { QUESTIONS } from "../src/generate/checks.ts";
+import { imageProvider } from "../src/generate/images/provider.ts";
+import { ChatReviewer } from "../src/generate/reviewer.ts";
+import { ChatWriter } from "../src/generate/writer.ts";
+import { ask, type Question as ChatQuestion, highestCost } from "../src/shared/chat.ts";
+import { askJson, ProviderFailed, type Send } from "../src/shared/request.ts";
+import { jpeg, png } from "./fixtures.ts";
+
+const KEY = "secret-key-value";
+const GEMINI: ImagesSetting = {
+	provider: "gemini",
+	baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+	model: "gemini-nano-banana-3",
+	pricePerImage: 0.0336,
+	key: KEY,
+};
+const OPENAI: ImagesSetting = {
+	...GEMINI,
+	provider: "openai",
+	baseUrl: "https://api.openai.com/v1",
+	model: "gpt-image",
+};
+const CHAT: ChatSetting = {
+	baseUrl: "https://api.mistral.ai/v1",
+	model: "mistral-5-flash",
+	key: KEY,
+	pricePerMillionInput: 0.21,
+	pricePerMillionOutput: 0.6,
+};
+
+type Sent = { url: string; headers: Headers; body: unknown };
+
+/** A `fetch` that answers each of `answers` in turn, the last again and again, and notes what it was sent. */
+function sender(...answers: (() => Response)[]) {
+	const sent: Sent[] = [];
+	const send: Send = async (url, init) => {
+		const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
+		sent.push({ url: String(url), headers: new Headers(init?.headers), body });
+		assert.equal(init?.redirect, "error", "a key never follows a redirect");
+		const answer = answers[Math.min(sent.length, answers.length) - 1];
+		assert.ok(answer);
+		return answer();
+	};
+	return { send, sent };
+}
+
+const json =
+	(value: unknown, status = 200) =>
+	() =>
+		Response.json(value, { status });
+/** The body of request `index`, as an object. */
+const bodyOf = <T>(sent: readonly Sent[], index = 0) => (sent[index]?.body ?? {}) as T;
+
+const failure = (kind: string) => (error: unknown) => {
+	assert.ok(error instanceof ProviderFailed, String(error));
+	assert.equal(error.failure, kind);
+	assert.doesNotMatch(error.message, new RegExp(KEY));
+	return true;
+};
+
+test("Gemini is sent the pictures then the text, asks for one square picture, and its own is read", async () => {
+	const drawn = await png();
+	const answer = {
+		candidates: [
+			{
+				finishReason: "STOP",
+				content: {
+					parts: [
+						{ thought: true, inlineData: { mimeType: "image/png", data: "AAAA" } },
+						{ text: "Here it is." },
+						{ inlineData: { mimeType: "image/png", data: Buffer.from(drawn).toString("base64") } },
+					],
+				},
+			},
+		],
+	};
+	const { send, sent } = sender(json(answer));
+	const provider = imageProvider(GEMINI, send);
+	const picture = { type: "image/jpeg" as const, data: jpeg() };
+	assert.deepEqual(await provider?.draw({ prompt: "Draw.", pictures: [picture] }), drawn);
+	const [request] = sent;
+	assert.equal(
+		request?.url,
+		"https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent",
+	);
+	assert.equal(request?.headers.get("x-goog-api-key"), KEY);
+	assert.deepEqual(request?.body, {
+		contents: [
+			{
+				role: "user",
+				parts: [
+					{ inlineData: { mimeType: "image/jpeg", data: Buffer.from(picture.data).toString("base64") } },
+					{ text: "Draw." },
+				],
+			},
+		],
+		generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
+	});
+});
+
+test("a picture Gemini declines to draw says why, and is not asked for again", async () => {
+	for (const answer of [
+		{ promptFeedback: { blockReason: "PROHIBITED_CONTENT" } },
+		{ candidates: [{ finishReason: "IMAGE_SAFETY" }] },
+		{},
+	]) {
+		const { send, sent } = sender(json(answer));
+		await assert.rejects(
+			async () => imageProvider(GEMINI, send)?.draw({ prompt: "x", pictures: [] }),
+			failure("blocked"),
+		);
+		assert.equal(sent.length, 1);
+	}
+});
+
+test("OpenAI's API generates from text alone, and edits as soon as a picture goes with it", async () => {
+	const drawn = await png();
+	const { send, sent } = sender(json({ data: [{ b64_json: Buffer.from(drawn).toString("base64") }] }));
+	const provider = imageProvider({ ...OPENAI, quality: "medium" }, send);
+	assert.deepEqual(await provider?.draw({ prompt: "Draw.", pictures: [] }), drawn);
+	assert.equal(sent[0]?.url, "https://api.openai.com/v1/images/generations");
+	assert.deepEqual(sent[0]?.body, { model: "gpt-image", prompt: "Draw.", size: "1024x1024", quality: "medium" });
+	const pictures = [jpeg(), jpeg()].map((data) => ({ type: "image/jpeg" as const, data }));
+	await provider?.draw({ prompt: "Fix.", pictures });
+	const form = sent[1]?.body as FormData;
+	assert.equal(sent[1]?.url, "https://api.openai.com/v1/images/edits");
+	assert.equal(sent[1]?.headers.get("authorization"), `Bearer ${KEY}`);
+	assert.equal(form.get("prompt"), "Fix.");
+	assert.equal(form.getAll("image[]").length, 2);
+	assert.equal(form.get("store"), "false", "OpenAI is asked not to keep it");
+	const copy = sender(json({ data: [{ b64_json: "AAAA" }] }));
+	await imageProvider({ ...OPENAI, baseUrl: "http://localhost:9000/v1" }, copy.send)?.draw({
+		prompt: "Fix.",
+		pictures,
+	});
+	assert.equal(bodyOf<FormData>(copy.sent).get("store"), null, "a server that copies it may not know the field");
+});
+
+test("a busy provider is asked again, more slowly each time, and any other refusal is final", async () => {
+	const waits: number[] = [];
+	const pause = async (ms: number) => void waits.push(ms);
+	const request = { url: "https://api.example.org/v1/x", body: () => "{}", timeout: 1000, pause };
+	const busy = sender(json({}, 429), json({}, 503), json({ ok: true }));
+	assert.deepEqual(await askJson({ ...request, send: busy.send }), { ok: true });
+	assert.equal(waits.length, 2);
+	assert.ok((waits[1] ?? 0) > (waits[0] ?? 0));
+	const always = sender(json({}, 503));
+	await assert.rejects(askJson({ ...request, send: always.send }), failure("busy"));
+	assert.equal(always.sent.length, 4);
+	const asked = sender(() => new Response("", { status: 429, headers: { "retry-after": "7" } }), json({}));
+	await askJson({ ...request, send: asked.send });
+	assert.equal(waits.at(-1), 7000);
+	for (const [status, kind] of [
+		[400, "refused"],
+		[401, "key"],
+		[403, "key"],
+		[404, "refused"],
+	] as const) {
+		const refused = sender(json({ error: { status: "SOME_CODE", message: `the key ${KEY} is wrong` } }, status));
+		await assert.rejects(askJson({ ...request, send: refused.send }), (error: Error) => {
+			assert.match(error.message, new RegExp(`HTTP ${status} SOME_CODE`));
+			return failure(kind)(error);
+		});
+		assert.equal(refused.sent.length, 1);
+	}
+	// A quota of zero is no busy day: the account has no credit, and asking again would never help.
+	for (const error of [
+		{ status: "RESOURCE_EXHAUSTED", message: "Quota exceeded for metric: free_tier_requests, limit: 0, model: x" },
+		{ code: "insufficient_quota", message: "You exceeded your current quota" },
+	]) {
+		const empty = sender(json({ error }, 429));
+		await assert.rejects(askJson({ ...request, send: empty.send }), failure("credit"));
+		assert.equal(empty.sent.length, 1);
+	}
+	const lost: Send = async () => {
+		throw new DOMException("too long", "TimeoutError");
+	};
+	await assert.rejects(askJson({ ...request, send: lost }), failure("unknown"));
+});
+
+const QUESTION: ChatQuestion = { system: "s", text: "t", schema: { name: "n", schema: {} } };
+const says = (content: unknown, usage?: unknown) =>
+	json({ choices: [{ finish_reason: "stop", message: { content } }], ...(usage ? { usage } : {}) });
+
+test("a chat model's JSON is read as a text or as chunks after its reasoning, and priced by its tokens", async () => {
+	const usage = { prompt_tokens: 1_000_000, completion_tokens: 100_000 };
+	const chunks = [
+		{ type: "thinking", thinking: [{ type: "text", text: '{"a":0}' }] },
+		{ type: "text", text: '{"a":1}' },
+	];
+	const { send, sent } = sender(says(chunks, usage));
+	const answer = await ask({ ...CHAT, reasoning: "low" }, QUESTION, (fields) => fields, send);
+	assert.deepEqual(answer.value, { a: 1 });
+	assert.ok(Math.abs((answer.cost ?? 0) - 0.27) < 1e-9);
+	const body = sent[0]?.body as Record<string, unknown>;
+	assert.equal(body.reasoning_effort, "low");
+	assert.equal((body.messages as unknown[]).length, 2, "one question, no history");
+	const plain = sender(says('```json\n{"a":2}\n```'));
+	assert.deepEqual(await ask(CHAT, QUESTION, (fields) => fields, plain.send), { value: { a: 2 }, cost: undefined });
+	assert.ok(!("reasoning_effort" in bodyOf<object>(plain.sent)), "a model that has no levels is asked for none");
+	await assert.rejects(
+		ask(CHAT, QUESTION, (fields) => fields, sender(says("I cannot.")).send),
+		failure("unreadable"),
+	);
+	assert.ok(highestCost(CHAT, QUESTION) > 0);
+	assert.ok("max_tokens" in bodyOf<object>(plain.sent));
+	const openai = sender(says("{}"));
+	await ask({ ...CHAT, baseUrl: "https://api.openai.com/v1" }, QUESTION, (fields) => fields, openai.send);
+	assert.ok("max_completion_tokens" in bodyOf<object>(openai.sent) && !("max_tokens" in bodyOf<object>(openai.sent)));
+});
+
+test("the writer's answer is checked before it is used", async () => {
+	const good = { kind: "place", shows_child: false, scene: "A park.", aliases: ["parc", 3, " "] };
+	const { send, sent } = sender(says(JSON.stringify(good)));
+	const written = await new ChatWriter(CHAT, send).write("parc", "fr", false);
+	assert.deepEqual(written.value, { kind: "place", withCharacter: false, scene: "A park.", aliases: ["parc"] });
+	const [system, user] = bodyOf<{ messages: { content: string }[] }>(sent).messages;
+	assert.match(system?.content ?? "", /Describe the pose, not the result/);
+	assert.match(user?.content ?? "", /in French: "parc"/);
+	for (const bad of [{}, null, { ...good, kind: "person" }, { ...good, scene: "" }, { ...good, shows_child: "no" }]) {
+		const writer = new ChatWriter(CHAT, sender(says(JSON.stringify(bad))).send);
+		await assert.rejects(writer.write("parc", "fr", false), failure("unreadable"));
+	}
+});
+
+test("the reviewer sees the picture then the reference, and must answer every question", async () => {
+	const answers = Object.fromEntries(QUESTIONS.map((question) => [question, { ok: true, reason: "fine" }]));
+	const { send, sent } = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+	const picture = { type: "image/jpeg" as const, data: jpeg() };
+	const asked = {
+		picture,
+		reference: picture,
+		label: "manger",
+		scene: "The child eats.",
+		guard: undefined,
+	};
+	const { checks } = await new ChatReviewer(CHAT, send).review(asked);
+	assert.deepEqual(Object.keys(checks), [...QUESTIONS]);
+	const content = bodyOf<{ messages: { content: { type: string }[] }[] }>(sent).messages[1]?.content;
+	assert.deepEqual(
+		content?.map(({ type }) => type),
+		["text", "image_url", "image_url"],
+	);
+	const pool = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+	await new ChatReviewer(CHAT, pool.send).review({ ...asked, guard: "swimwear" });
+	assert.match(
+		JSON.stringify(bodyOf(pool.sent)),
+		/true to fully_dressed only when the shoulders, chest, belly, waist, back/,
+	);
+	const missing = sender(says(JSON.stringify({ ...answers, no_text: undefined })));
+	await assert.rejects(new ChatReviewer(CHAT, missing.send).review(asked), failure("unreadable"));
+});

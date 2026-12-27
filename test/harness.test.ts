@@ -1,0 +1,509 @@
+// The harness: what one click does by itself, what it costs at most, and what it never does.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { activeCard, activeCards, conceptOf } from "../src/bank/bank.ts";
+import { pictureOf } from "../src/bank/pictures.ts";
+import { Refused } from "../src/bank/refused.ts";
+import { Database } from "../src/db/database.ts";
+import {
+	approve,
+	batchesOf,
+	batchOf,
+	type Candidate,
+	candidateOf,
+	candidatesOf,
+	chooseCharacter,
+	dropOldLoans,
+	reject,
+	scenesOf,
+	toReview,
+} from "../src/generate/batches.ts";
+import type { Text } from "../src/i18n.ts";
+import { Unreadable } from "../src/shared/chat.ts";
+import { ProviderFailed } from "../src/shared/request.ts";
+import { BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
+
+const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
+const states = (candidates: readonly Candidate[]) => candidates.map(({ state }) => state).join(" ");
+
+test("one word is enough: three different scenes are written, each is drawn once with the reference and checked, and it stops", async () => {
+	const [draw, look, write] = [images(), reviewer(), writer()];
+	const { db, harness, spending } = bench({
+		images: draw.provider,
+		reviewer: look.provider,
+		writer: write.provider,
+	});
+	const id = harness.order({ label: "sauter", by: BY });
+	await harness.settled(id);
+	const batch = batchOf(db, id);
+	assert.equal(batch?.state, "done");
+	const candidates = candidatesOf(db, id);
+	assert.equal(states(candidates), "ready ready ready");
+	assert.equal(new Set(candidates.map(({ sceneId }) => sceneId)).size, 3, "no scene is drawn twice");
+	assert.equal(write.others.length, 1);
+	const [first] = candidates;
+	assert.equal(first?.provider, "test");
+	assert.equal(first?.model, "test-1");
+	assert.equal(batch?.recipeVersion, 1);
+	assert.equal(first?.referenceId, 1);
+	assert.match(first?.prompt ?? "", /The child jumps, seen from the side, in her plain yellow t-shirt\./);
+	assert.deepEqual(
+		draw.asked.map(({ pictures }) => pictures.length),
+		[1, 1, 1],
+		"the reference, and no earlier picture",
+	);
+	assert.deepEqual(conceptOf(db, 1)?.aliases, ["sauter", "saute"]);
+	assert.ok(Math.abs(spending.today() - (3 * (0.01 + 0.0005) + 2 * 0.0005)) < 1e-9, "each request at its price");
+	assert.equal(activeCards(db).length, 0, "nothing enters the bank by itself");
+});
+
+test("a concept of the starter needs no writer, and its words come with it", async () => {
+	const { db, harness } = bench({ images: images().provider });
+	const id = harness.order({ label: "Manger", by: BY });
+	await harness.settled(id);
+	assert.equal(scenesOf(db, 1)[0]?.source, "starter");
+	assert.ok(conceptOf(db, 1)?.aliases.includes("à table"));
+	assert.equal(states(candidatesOf(db, id)), "ready", "one scene, drawn once, and shown without checks");
+	assert.throws(() => harness.order({ label: "sauter", by: BY }), refusal("sceneNeeded"));
+});
+
+test("a picture with a fault is drawn once more, its own scene tightened on that fault, and never a third time", async () => {
+	const bad = checksBut("two_arms_two_hands");
+	const [draw, look, write] = [images(), reviewer(Array(6).fill(bad)), writer()];
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider, writer: write.provider });
+	const id = harness.order({ label: "sauter", by: BY });
+	await harness.settled(id);
+	assert.equal(draw.asked.length, 6);
+	assert.deepEqual(write.tightened, Array(3).fill(["two_arms_two_hands: bad two_arms_two_hands"]));
+	assert.equal(batchOf(db, id)?.state, "done");
+	const again = candidatesOf(db, id).filter(({ round }) => round === 2);
+	assert.deepEqual(again.map(({ place }) => place).sort(), [1, 2, 3]);
+	assert.ok(again.every(({ prompt }) => prompt?.includes("Both feet leave the floor")));
+	assert.equal(scenesOf(db, 1).length, 6, "the first scenes stay");
+});
+
+test("only the faulty idea is drawn again, and the new picture takes its place", async () => {
+	const answers = [checksBut(), checksBut("no_text"), checksBut()];
+	const [draw, look] = [images(), reviewer(answers)];
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider, writer: writer().provider });
+	const id = harness.order({ label: "manger", by: BY });
+	await harness.settled(id);
+	assert.equal(draw.asked.length, 4);
+	const all = candidatesOf(db, id);
+	const shown = all.filter(({ replaced }) => !replaced);
+	assert.equal(shown.length, 3, "one picture for each idea");
+	assert.ok(shown.every(({ checks }) => checks?.no_text.ok));
+	assert.equal(toReview(db).length, 1);
+	const flags = all.map(({ checks }) => Object.values(checks ?? {}).filter(({ ok }) => !ok).length);
+	assert.deepEqual(flags, [0, 0, 0, 1], "best first");
+});
+
+test("a writer that repeats itself, says what may not be drawn, or fails, leaves fewer ideas, never twice the same", async () => {
+	for (const others of [
+		async () => ({ value: ["The child jumps, seen from the side, in {their} {top}.", "The child sits in the bath."] }),
+		async () => Promise.reject(new ProviderFailed("api.example.org", "busy", "HTTP 503", 503)),
+	]) {
+		const draw = images();
+		const { db, harness } = bench({ images: draw.provider, writer: { ...writer().provider, others } });
+		const id = harness.order({ label: "sauter", by: BY });
+		await harness.settled(id);
+		assert.equal(batchOf(db, id)?.state, "done");
+		assert.equal(draw.asked.length, 1);
+	}
+});
+
+test("a picture of a child who is not fully dressed is deleted, and the batch says so", async () => {
+	const { db, harness } = bench({
+		images: images().provider,
+		reviewer: reviewer([checksBut("fully_dressed")]).provider,
+		writer: writer().provider,
+	});
+	const id = harness.order({ label: "manger", by: BY });
+	await harness.settled(id);
+	const gone = candidatesOf(db, id).find(({ state }) => state === "deleted");
+	assert.equal(gone?.pictureId, null);
+	assert.equal(gone?.problem, "problemNotDressed");
+	assert.equal(
+		db.all("SELECT id FROM pictures WHERE origin = 'generated'").length,
+		3,
+		"its bytes are gone too, and it was drawn again",
+	);
+	assert.throws(() => approve(db, gone?.id ?? 0, { by: BY, replace: false }, "fr"), refusal("gone"));
+});
+
+test("a bath is drawn as an object: no child, no reference, and the reviewer is told that nobody may be there", async () => {
+	const [draw, look] = [images(), reviewer()];
+	const { harness } = bench({
+		images: draw.provider,
+		reviewer: look.provider,
+		writer: writer({ scene: "A white bathtub full of foam." }).provider,
+	});
+	await harness.settled(harness.order({ label: "le grand bain", by: BY }));
+	assert.equal(draw.asked[0]?.pictures.length, 0);
+	assert.match(draw.asked[0]?.prompt ?? "", /There is nobody in the picture/);
+	assert.equal(look.asked[0]?.guard, "nobody");
+});
+
+test("at the pool the character is drawn covered, and the reviewer is told what must be", async () => {
+	const [draw, look] = [images(), reviewer()];
+	const { harness } = bench({
+		images: draw.provider,
+		reviewer: look.provider,
+		writer: writer({ kind: "place", scene: "The child stands in the water in {their} {top}." }).provider,
+	});
+	await harness.settled(harness.order({ label: "la grande piscine", by: BY }));
+	assert.equal(draw.asked[0]?.pictures.length, 1, "the reference, for the face and the hair");
+	assert.match(draw.asked[0]?.prompt ?? "", /one-piece sun suit/);
+	assert.equal(look.asked[0]?.guard, "swimwear");
+	assert.match(look.asked[0]?.scene ?? "", /one-piece sun suit/);
+});
+
+test("a writer that puts a child in a bath gets nothing drawn", async () => {
+	const draw = images();
+	const { db, harness } = bench({
+		images: draw.provider,
+		writer: writer({ scene: "The child sits in the bath." }).provider,
+	});
+	const id = harness.order({ label: "se laver", by: BY });
+	await harness.settled(id);
+	assert.equal(draw.asked.length, 0);
+	assert.deepEqual([batchOf(db, id)?.state, batchOf(db, id)?.problem], ["paused", "notDressed"]);
+});
+
+test("one failure never loses the others", async () => {
+	const draw = images(0.01, (asked) => {
+		if (asked === 2) {
+			throw new ProviderFailed("api.example.org", "refused", "HTTP 400", 400);
+		}
+		if (asked === 3) {
+			throw new ProviderFailed("api.example.org", "unknown", "TimeoutError");
+		}
+	});
+	const { db, harness, spending, logged } = bench({ images: draw.provider, writer: writer().provider });
+	const id = harness.order({ label: "manger", by: BY });
+	await harness.settled(id);
+	assert.equal(states(candidatesOf(db, id)), "ready failed failed");
+	assert.ok(Math.abs(spending.today() - 0.0205) < 1e-9, "a refusal costs nothing, and what may have been drawn does");
+	assert.equal(logged.length, 2);
+});
+
+test("the daily limit is checked before each request: the batch waits, and goes on where it was", async () => {
+	const draw = images(0.01);
+	const db = new Database(":memory:");
+	const { harness } = bench({ db, images: draw.provider, writer: writer().provider, limit: 0.025 });
+	const id = harness.order({ label: "manger", by: BY });
+	await harness.settled(id);
+	assert.equal(draw.asked.length, 2, "a third could pass the limit");
+	assert.deepEqual([batchOf(db, id)?.state, batchOf(db, id)?.problem], ["paused", "limitReached"]);
+	const richer = bench({ db, images: draw.provider, writer: writer().provider, limit: 1, recipe: false });
+	richer.harness.goOn(id);
+	await richer.harness.settled(id);
+	assert.equal(draw.asked.length, 3, "the two received are not asked for again");
+	assert.equal(batchOf(db, id)?.state, "done");
+});
+
+test("an answer nobody can read is counted at what it cost, and one that never came at its highest", async () => {
+	const failing = (error: Error) => ({
+		...writer().provider,
+		highest: 0.5,
+		write: () => Promise.reject(error),
+	});
+	for (const [error, cost] of [
+		[new Unreadable("writer.example", 0.002), 0.002],
+		[new ProviderFailed("writer.example", "refused", "HTTP 400"), 0],
+		[new ProviderFailed("writer.example", "unknown", "TimeoutError"), 0.5],
+	] as const) {
+		const { harness, spending } = bench({ writer: failing(error) });
+		await assert.rejects(harness.write("sauter"));
+		assert.equal(spending.today(), cost, error.message);
+	}
+});
+
+test("a batch that paused after a second drawing failed goes on to its end, and draws that idea no more", async () => {
+	const bad = checksBut("no_text");
+	const draw = images(0.01, (asked) => {
+		if (asked === 4) {
+			throw new ProviderFailed("images.example", "blocked", "declined");
+		}
+	});
+	const [look, write] = [reviewer([bad, checksBut(), checksBut()]), writer()];
+	const { db, harness, spending } = bench({
+		images: draw.provider,
+		reviewer: look.provider,
+		writer: write.provider,
+	});
+	const id = harness.order({ label: "sauter", by: BY });
+	await harness.settled(id);
+	assert.equal(states(candidatesOf(db, id)), "ready ready ready failed");
+	const spent = spending.today();
+	db.run("UPDATE batches SET state = 'paused' WHERE id = :id", { id });
+	harness.goOn(id);
+	await harness.settled(id);
+	assert.equal(batchOf(db, id)?.state, "done");
+	assert.equal(draw.asked.length, 4);
+	assert.equal(write.tightened.length, 1);
+	assert.equal(spending.today(), spent, "going on costs nothing more");
+});
+
+test("the limit is the day's, where the family lives", async () => {
+	let at = new Date("2026-03-01T22:30:00Z");
+	const { harness, spending, db } = bench({ images: images(0.01).provider, limit: 0.01, now: () => at });
+	await harness.settled(harness.order({ label: "manger", by: BY }));
+	assert.throws(() => spending.reserve("picture", "m", 0.01), refusal("limitReached"));
+	at = new Date("2026-03-01T23:30:00Z");
+	assert.equal(spending.today(), 0, "past midnight in Paris");
+	spending.reserve("picture", "m", 0.01);
+	assert.equal(db.all("SELECT DISTINCT day FROM requests").length, 2);
+});
+
+test("a stop of the app never asks again for a picture it received, and finishes the batch", async () => {
+	const path = join(process.env.DATA_DIR ?? "", "stopped.sqlite");
+	let db = new Database(path);
+	// The app stops while the third picture is out: what it answers reaches a closed database.
+	const never = new Promise<void>(() => {});
+	const first = images(0.01, (asked) => (asked > 2 ? never : undefined));
+	const before = bench({ db, images: first.provider, writer: writer().provider });
+	const id = before.harness.order({ label: "manger", by: BY });
+	while (candidatesOf(db, id).filter(({ state }) => state === "ready").length < 2) {
+		await new Promise((resolve) => setTimeout(resolve, 5));
+	}
+	db.close();
+	db = new Database(path);
+	const second = images(0.01);
+	const { harness, spending } = bench({ db, images: second.provider, recipe: false });
+	harness.resume();
+	await harness.idle();
+	assert.equal(second.asked.length, 1);
+	assert.equal(batchOf(db, id)?.state, "done");
+	assert.ok(Math.abs(spending.today() - 0.0405) < 1e-9, "the one cut short stays counted");
+	db.close();
+});
+
+test("another try brings ideas the concept has not had, and a scene a person edits is drawn once, as it is", async () => {
+	const [draw, write] = [images(), writer()];
+	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
+	await harness.settled(harness.order({ label: "manger", by: BY }));
+	await harness.settled(harness.retry(1, BY));
+	assert.equal(new Set(draw.asked.map(({ prompt }) => prompt)).size, 6);
+	assert.equal(write.others[1]?.length, 3, "the writer is told what was had");
+	await harness.settled(harness.redraw(1, BY, "The child eats a pear.", true));
+	assert.equal(draw.asked.length, 7);
+	assert.match(draw.asked[6]?.prompt ?? "", /eats a pear/);
+	assert.throws(() => harness.redraw(1, BY, "The child sits in the bath.", true), refusal("notDressed"));
+	assert.equal(batchesOf(db, 1).length, 3);
+	const alone = images();
+	const { harness: without } = bench({ db, images: alone.provider, recipe: false });
+	await without.settled(without.retry(1, BY));
+	assert.match(alone.asked[0]?.prompt ?? "", /eats a pear/, "without a writer, the last scene again");
+	assert.equal(alone.asked.length, 1);
+});
+
+test("fix sends one picture and an instruction the app wrote, and links the result to it", async () => {
+	const [draw, look] = [images(), reviewer([checksBut("two_arms_two_hands")])];
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider });
+	const first = harness.order({ label: "manger", by: BY });
+	await harness.settled(first);
+	const [good, bad] = candidatesOf(db, first);
+	assert.throws(() => harness.fix(good?.id ?? 0, BY, []), refusal("nothingToFix"));
+	const fixed = harness.fix(bad?.id ?? 0, BY, []);
+	await harness.settled(fixed);
+	const pictures = candidatesOf(db, fixed);
+	assert.equal(pictures.length, 1);
+	assert.equal(batchOf(db, fixed)?.parentId, bad?.id);
+	const request = draw.asked[2];
+	assert.match(
+		request?.prompt ?? "",
+		/^Keep everything in the first picture identical, but: the child has exactly two arms/,
+	);
+	assert.deepEqual(request?.pictures[0]?.data, pictureOf(db, bad?.pictureId ?? 0)?.data);
+	assert.equal(request?.pictures.length, 2);
+	await harness.settled(harness.fix(good?.id ?? 0, BY, ["text"]));
+	assert.match(draw.asked[3]?.prompt ?? "", /but: every letter, number and word is gone\./);
+});
+
+test("a person approves a picture, in their name, and one the child knows is not replaced without asking", async () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer().provider });
+	const id = harness.order({ label: "manger", by: BY });
+	await harness.settled(id);
+	assert.deepEqual(toReview(db), [{ id: 1, label: "manger" }]);
+	const [first, second, third] = candidatesOf(db, id).map((candidate) => candidate.id);
+	approve(db, first ?? 0, { by: BY, replace: false, crop: { x: 0, y: 0, size: 0.8 } }, "fr");
+	const card = activeCard(db, 1);
+	assert.deepEqual([card?.approvedBy, card?.candidateId, card?.recipeVersion], [BY, first, 1]);
+	assert.deepEqual(toReview(db), [], "decided");
+	assert.throws(() => approve(db, second ?? 0, { by: BY, replace: false }, "fr"), refusal("alreadyInBank"));
+	assert.equal(activeCard(db, 1)?.candidateId, first);
+	reject(db, third ?? 0, BY, "hands");
+	assert.equal(candidateOf(db, third ?? 0)?.reason, "hands");
+	assert.throws(
+		() => reject(db, first ?? 0, BY, undefined),
+		refusal("gone"),
+		"an approved one is archived, not rejected",
+	);
+});
+
+test("a photo of a real place goes with the request, and is deleted once a picture is chosen or a day has passed", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider });
+	const photos = () => db.all("SELECT id FROM photos").length;
+	const id = harness.order({ label: "notre jardin", by: BY, photo: jpeg() });
+	await harness.settled(id);
+	assert.match(draw.asked[0]?.prompt ?? "", /photo of the real place or object/);
+	assert.equal(draw.asked[0]?.pictures.length, 1);
+	await harness.settled(harness.retry(1, BY));
+	assert.equal(draw.asked.length, 2, "their own place is one idea");
+	assert.equal(draw.asked[1]?.pictures.length, 1, "a retry still has it");
+	assert.equal(photos(), 1);
+	approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	assert.equal(photos(), 0);
+	await harness.settled(harness.order({ label: "notre école", by: BY, photo: jpeg() }));
+	dropOldLoans(db);
+	assert.equal(photos(), 1);
+	dropOldLoans(db, Date.now() + 25 * 60 * 60 * 1000);
+	assert.equal(photos(), 0);
+});
+
+test("a character of one's own gets a few proposals from its words and its drawing", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider, recipe: false });
+	assert.throws(() => harness.order({ label: "manger", by: BY }), refusal("noRecipe"));
+	const character = {
+		description: "a 5-year-old boy with short curly hair",
+		pronoun: "he" as const,
+		top: "green jumper",
+		bottom: "grey trousers",
+		shoes: "blue boots",
+	};
+	harness.propose({ character, style: "Soft watercolour.", drawing: jpeg(), by: BY });
+	await harness.idle();
+	assert.equal(draw.asked.length, 4);
+	assert.equal(draw.asked[0]?.pictures.length, 1);
+	assert.match(draw.asked[0]?.prompt ?? "", /short curly hair, in a green jumper, grey trousers and blue boots/);
+	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready");
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+test("a try that stopped, or that gave no picture, waits for a person too, but not for ever", async () => {
+	const down = images(0.01, () => {
+		throw new ProviderFailed("test", "refused", "HTTP 400", 400);
+	});
+	const { db, harness } = bench({ images: down.provider });
+	await harness.settled(harness.order({ label: "manger", by: BY }));
+	assert.equal(states(candidatesOf(db, 1)), "failed");
+	assert.deepEqual(toReview(db), [{ id: 1, label: "manger" }]);
+	assert.deepEqual(toReview(db, Date.now() + 8 * DAY_MS), [], "nobody can do more about it");
+	const poor = bench({ images: images().provider, limit: 0.001 });
+	await poor.harness.settled(poor.harness.order({ label: "manger", by: BY }));
+	assert.equal(batchOf(poor.db, 1)?.state, "paused");
+	assert.deepEqual(toReview(poor.db, Date.now() + 8 * DAY_MS), [{ id: 1, label: "manger" }], "it can go on");
+});
+
+test("a photo of a place already drawn with the child is drawn as that place, with nobody", async () => {
+	const [draw, write] = [images(), writer()];
+	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
+	await harness.settled(harness.order({ label: "sauter", by: BY }));
+	const id = harness.order({ label: "sauter", by: BY, photo: jpeg() });
+	await harness.settled(id);
+	const [only, ...more] = candidatesOf(db, id);
+	assert.equal(more.length, 0);
+	assert.equal(scenesOf(db, 1).find((scene) => scene.id === only?.sceneId)?.withCharacter, false);
+	assert.equal(write.asked.length, 2, "the photo has a scene of its own");
+});
+
+test("nothing is drawn from a photo that is gone, and what was under way is kept", async () => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const draw = images(0.01, () => held);
+	const look = reviewer([checksBut("no_text")]);
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider });
+	const busy = harness.order({ label: "notre jardin", by: BY, photo: jpeg(), wanted: 1 });
+	while (draw.asked.length === 0) {
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+	const others = ["un", "deux", "trois", "quatre"].map((label) => harness.order({ label, by: BY, photo: jpeg() }));
+	while (draw.asked.length < 4) {
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+	dropOldLoans(db, Date.now() + DAY_MS + 1000);
+	release();
+	await harness.idle();
+	assert.equal(draw.asked.length, 4, "neither the one that waited its turn nor a second drawing of the first");
+	assert.equal(states(candidatesOf(db, busy)), "ready");
+	const [last] = candidatesOf(db, others[3] ?? 0);
+	assert.deepEqual([last?.state, last?.problem], ["failed", "problemLentGone"]);
+	assert.equal(batchOf(db, others[3] ?? 0)?.state, "done");
+});
+
+const OWN = {
+	description: "a 5-year-old boy with short curly hair",
+	pronoun: "he" as const,
+	top: "green jumper",
+	bottom: "grey trousers",
+	shoes: "blue boots",
+};
+
+test("a character is chosen while the others are still drawn, and the drawing it came from is deleted", async () => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const draw = images(0.01, (asked) => (asked === 1 ? undefined : held));
+	const { db, harness } = bench({ images: draw.provider, recipe: false });
+	harness.propose({ character: OWN, style: "Soft watercolour.", drawing: jpeg(), by: BY });
+	while (!candidatesOf(db, 1).some(({ state }) => state === "ready")) {
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+	const drawings = () => db.all("SELECT id FROM pictures WHERE origin = 'drawing'").length;
+	assert.equal(drawings(), 1);
+	chooseCharacter(db, 1, candidatesOf(db, 1).find(({ state }) => state === "ready")?.id ?? 0, BY);
+	assert.equal(drawings(), 0);
+	release();
+	await harness.idle();
+	assert.equal(batchOf(db, 1)?.state, "done");
+	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready", "what was paid for is kept");
+});
+
+test("a drawing nobody decided about is deleted after a day", async () => {
+	const { db, harness } = bench({ images: images().provider, recipe: false });
+	harness.propose({ character: OWN, style: "Soft watercolour.", drawing: jpeg(), by: BY });
+	await harness.idle();
+	const drawings = () => db.all("SELECT id FROM pictures WHERE origin = 'drawing'").length;
+	dropOldLoans(db);
+	assert.equal(drawings(), 1);
+	dropOldLoans(db, Date.now() + DAY_MS + 1000);
+	assert.equal(drawings(), 0);
+	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready", "the proposals stay");
+});
+
+test("the writer gives a word no other card has, and a kind nobody chose", async () => {
+	const write = writer({ kind: "place", aliases: ["les tableaux", "au lit"] });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	await harness.settled(harness.order({ label: "se coucher", by: BY, aliases: ["au lit"] }));
+	approve(db, candidatesOf(db, 1)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	const museum = harness.order({ label: "musée", by: BY });
+	await harness.settled(museum);
+	const concept = conceptOf(db, batchOf(db, museum)?.conceptId ?? 0);
+	assert.deepEqual([concept?.aliases, concept?.kind], [["musée", "les tableaux"], "place"]);
+	const chosen = harness.order({ label: "courir", by: BY, kind: "action" });
+	await harness.settled(chosen);
+	assert.equal(conceptOf(db, batchOf(db, chosen)?.conceptId ?? 0)?.kind, "action", "what a person chose stays");
+});
+
+test("the cost shown at the start includes a second drawing of each idea, and no batch ever costs more", async () => {
+	const all = Array(8).fill(checksBut("plausible"));
+	const { harness, spending } = bench({
+		images: images(0.01).provider,
+		reviewer: reviewer(all).provider,
+		writer: writer().provider,
+	});
+	assert.ok(Math.abs(harness.highestCost(3) - (2 * 0.001 + 3 * (2 * 0.011 + 0.001))) < 1e-9);
+	await harness.settled(harness.order({ label: "sauter", by: BY }));
+	assert.ok(spending.today() <= harness.highestCost());
+	assert.throws(() => harness.order({ label: "sauter", by: BY, wanted: 9 }), refusal("wrongCount"));
+	assert.throws(() => bench().harness.order({ label: "sauter", by: BY }), refusal("noImages"));
+});

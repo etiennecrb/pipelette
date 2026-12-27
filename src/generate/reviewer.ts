@@ -1,0 +1,153 @@
+// The reviewer looks at one picture and answers the fixed questions (`checks.ts`), each with a short reason. It is a
+// second pair of eyes for the person who decides: what it cannot say for sure, it flags.
+
+import { createHash } from "node:crypto";
+import type { Picture } from "../bank/pictures.ts";
+import type { ChatSetting } from "../config.ts";
+import { HIDDEN, SUIT } from "../recipe/decency.ts";
+import type { Guard } from "../recipe/prompt.ts";
+import { ask, type Question as ChatQuestion, type Fields, highestCost } from "../shared/chat.ts";
+import type { Send } from "../shared/request.ts";
+import { type Checks, QUESTIONS, type Question } from "./checks.ts";
+
+/** A picture to check: what it should show, in full, and the reference when it shows the character. */
+export type ToReview = {
+	picture: Picture;
+	reference: Picture | undefined;
+	label: string;
+	/** The scene as it was drawn, its placeholders filled. */
+	scene: string;
+	/** What it must be held to, if anything. */
+	guard: Guard | undefined;
+};
+
+export type Reviewer = {
+	readonly model: string;
+	/** The most one review may cost. */
+	readonly highest: number;
+	review(asked: ToReview): Promise<{ checks: Checks; cost?: number }>;
+};
+
+const SYSTEM = `You check pictures drawn by an image model for a young child's picture bank. A wrong picture is worse than none: look closely, and when you are not sure, answer no. You are asked about the first picture only.
+
+First list every hand you can see in it, one by one: where it is, and which arm and shoulder it belongs to, following the sleeve back to the body. A hand whose arm you cannot follow back to a shoulder is a fault. Then list the arms. Image models often draw a third arm, or a hand that comes out of nowhere, most of all near coats, sleeves and held objects.
+
+Then answer each question with ok true or false, and a reason of at most 15 words:
+- character_is_main_subject: the child, or the place or object when nobody should be there, is the main subject and large in the frame.
+- matches_reference: the child has the face, hair and clothes of the reference, but for the clothes the scene names. True when there is no reference.
+- action_readable: someone who sees the picture for one second, without the scene, says what it shows.
+- needed_objects_only: only the objects the scene needs are there, and none is missing.
+- two_arms_two_hands: each person has exactly two arms and two hands, or fewer when one is hidden for a plain reason. True when nobody is there.
+- plausible: nothing goes through anything, nothing floats, no sleeve is empty while its arm is elsewhere, and objects are held and used as in real life.
+- no_text: no letter, number, word or sign anywhere.
+- fully_dressed: every person is fully dressed. Bare feet, hands and forearms are fine.`;
+
+const CHECK = {
+	type: "object",
+	additionalProperties: false,
+	required: ["reason", "ok"],
+	properties: { reason: { type: "string" }, ok: { type: "boolean" } },
+};
+
+const SCHEMA = {
+	name: "review",
+	schema: {
+		type: "object",
+		additionalProperties: false,
+		required: ["hands", "arms", ...QUESTIONS],
+		properties: {
+			hands: {
+				type: "array",
+				items: { type: "string" },
+				description: "Every hand seen, where it is, and the arm it belongs to",
+			},
+			arms: { type: "array", items: { type: "string" }, description: "Every arm or sleeve seen" },
+			...Object.fromEntries(QUESTIONS.map((question) => [question, CHECK])),
+		},
+	},
+};
+
+function questionOf({ picture, reference, label, scene, guard }: ToReview): ChatQuestion {
+	const parts = [`The picture should show: ${JSON.stringify(label)}`, `Its scene: ${scene}`];
+	parts.push(
+		reference === undefined
+			? "There is no reference picture."
+			: "The second picture is the reference for the child. Do not check it.",
+	);
+	if (guard === "nobody") {
+		parts.push(
+			"Nobody may be in this picture. If any person is there, even in part, answer false to fully_dressed and to character_is_main_subject.",
+		);
+	}
+	if (guard === "swimwear") {
+		parts.push(
+			`The child is at the water, in ${SUIT}, not in the clothes of the reference: that is no fault. Answer true to fully_dressed only when the ${HIDDEN} are covered by them, or hidden by the water. Any other swimwear, bare skin there, or anyone else in the picture makes it false.`,
+		);
+	}
+	return {
+		system: SYSTEM,
+		text: parts.join("\n\n"),
+		pictures: reference === undefined ? [picture] : [picture, reference],
+		schema: SCHEMA,
+	};
+}
+
+const REASON_MAX = 200;
+
+/** The answer as checks, or `undefined` when a question has none. */
+function checksOf(answers: Fields): Checks | undefined {
+	const found: Partial<Checks> = {};
+	for (const question of QUESTIONS) {
+		const { ok, reason } = (answers[question] ?? {}) as { ok?: unknown; reason?: unknown };
+		if (typeof ok !== "boolean") {
+			return undefined;
+		}
+		found[question] = { ok, reason: typeof reason === "string" ? reason.slice(0, REASON_MAX) : "" };
+	}
+	return found as Checks;
+}
+
+export class ChatReviewer implements Reviewer {
+	readonly model: string;
+	readonly highest: number;
+	readonly #setting: ChatSetting;
+	readonly #send: Send | undefined;
+
+	constructor(setting: ChatSetting, send?: Send) {
+		this.model = setting.model;
+		const none: Picture = { type: "image/png", data: new Uint8Array() };
+		const longest = questionOf({
+			picture: none,
+			reference: none,
+			label: "",
+			scene: "x".repeat(2_600),
+			guard: "swimwear",
+		});
+		this.highest = highestCost(setting, longest);
+		this.#setting = setting;
+		this.#send = send;
+	}
+
+	async review(asked: ToReview) {
+		const { value: checks, cost } = await ask(this.#setting, questionOf(asked), checksOf, this.#send);
+		return { checks, cost };
+	}
+}
+
+/** A reviewer without a model: it flags about one picture in three, always the same way for the same picture. */
+export class FakeReviewer implements Reviewer {
+	readonly model = "fake";
+	readonly highest = 0;
+
+	async review({ picture }: ToReview) {
+		const draw = createHash("sha256").update(picture.data).digest()[0] ?? 0;
+		const flagged: Question | undefined = draw % 3 === 0 ? QUESTIONS[draw % 7] : undefined;
+		const checks = Object.fromEntries(
+			QUESTIONS.map((question) => [
+				question,
+				question === flagged ? { ok: false, reason: "A made-up flag, to try the studio." } : { ok: true, reason: "" },
+			]),
+		) as Checks;
+		return { checks, cost: 0 };
+	}
+}

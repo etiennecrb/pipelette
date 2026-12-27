@@ -1,0 +1,334 @@
+// The rows of the generation: batches, their scenes and their candidates. The harness (`harness.ts`) moves them on, the
+// studio shows them, and what a person decides is written here.
+
+import type { Crop } from "../bank/bank.ts";
+import { addCard } from "../bank/bank.ts";
+import { Refused } from "../bank/refused.ts";
+import type { Database } from "../db/database.ts";
+import type { Text } from "../i18n.ts";
+import type { Scene } from "../recipe/prompt.ts";
+import { addRecipe, type Character } from "../recipe/recipes.ts";
+import type { SpokenLanguage } from "../shared/speech/index.ts";
+import { type Checks, type Defect, failed } from "./checks.ts";
+
+export type SceneRow = Scene & { id: number; number: number; source: "starter" | "writer" | "person" | "tightened" };
+
+export type Batch = {
+	id: number;
+	conceptId: number | null;
+	draftId: number | null;
+	sceneId: number | null;
+	recipeVersion: number | null;
+	photoId: number | null;
+	parentId: number | null;
+	instruction: string | null;
+	wanted: number;
+	state: "running" | "paused" | "done";
+	problem: Text | null;
+};
+
+export type Candidate = {
+	id: number;
+	batchId: number;
+	round: number;
+	place: number;
+	sceneId: number | null;
+	state: "waiting" | "drawn" | "ready" | "failed" | "deleted";
+	pictureId: number | null;
+	provider: string | null;
+	model: string | null;
+	prompt: string | null;
+	referenceId: number | null;
+	cost: number;
+	checks: Checks | undefined;
+	problem: Text | null;
+	decision: "approved" | "rejected" | null;
+	reason: Defect | null;
+	/** Another picture of the same idea counts in its place: a later one, unless there is nothing of that one to see. */
+	replaced: boolean;
+};
+
+const now = () => new Date().toISOString();
+
+const SCENE = "SELECT id, number, text, with_character AS withCharacter, source FROM scenes";
+type SceneRecord = Omit<SceneRow, "withCharacter"> & { withCharacter: number };
+const sceneRow = (row: SceneRecord): SceneRow => ({ ...row, withCharacter: row.withCharacter === 1 });
+
+export function sceneById(db: Database, id: number): SceneRow | undefined {
+	const row = db.get<SceneRecord>(`${SCENE} WHERE id = :id`, { id });
+	return row === undefined ? undefined : sceneRow(row);
+}
+
+/** Every scene a concept had, the latest first. */
+export function scenesOf(db: Database, conceptId: number): SceneRow[] {
+	return db
+		.all<SceneRecord>(`${SCENE} WHERE concept_id = :conceptId ORDER BY number DESC`, { conceptId })
+		.map(sceneRow);
+}
+
+/** The scene a concept's pictures are drawn from now: its last batch's, since a person may go back to an earlier one. */
+export function currentScene(db: Database, conceptId: number): SceneRow | undefined {
+	const row = db.get<{ sceneId: number }>(
+		`SELECT scene_id AS sceneId FROM batches
+		 WHERE concept_id = :conceptId AND scene_id IS NOT NULL AND instruction IS NULL ORDER BY id DESC LIMIT 1`,
+		{ conceptId },
+	);
+	return row === undefined ? scenesOf(db, conceptId)[0] : sceneById(db, row.sceneId);
+}
+
+/** Keeps `scene` as the concept's next, or gives the one that already says the same. */
+export function keepScene(db: Database, conceptId: number, scene: Scene, source: SceneRow["source"]): number {
+	const kept = scenesOf(db, conceptId);
+	const same = kept.find(({ text, withCharacter }) => text === scene.text && withCharacter === scene.withCharacter);
+	return (
+		same?.id ??
+		db.insert(
+			`INSERT INTO scenes (concept_id, number, text, with_character, source, created_at)
+			 VALUES (:conceptId, :number, :text, :withCharacter, :source, :now)`,
+			{
+				conceptId,
+				number: (kept[0]?.number ?? 0) + 1,
+				text: scene.text,
+				withCharacter: scene.withCharacter ? 1 : 0,
+				source,
+				now: now(),
+			},
+		)
+	);
+}
+
+const BATCH = `SELECT id, concept_id AS conceptId, draft_id AS draftId, scene_id AS sceneId,
+	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, instruction, wanted, state, problem
+	FROM batches`;
+
+export function batchOf(db: Database, id: number): Batch | undefined {
+	return db.get<Batch>(`${BATCH} WHERE id = :id`, { id });
+}
+
+/** A concept's batches, the latest first. */
+export function batchesOf(db: Database, conceptId: number): Batch[] {
+	return db.all<Batch>(`${BATCH} WHERE concept_id = :conceptId ORDER BY id DESC`, { conceptId });
+}
+
+export function draftBatches(db: Database, draftId: number): Batch[] {
+	return db.all<Batch>(`${BATCH} WHERE draft_id = :draftId ORDER BY id DESC`, { draftId });
+}
+
+export function runningBatches(db: Database): Batch[] {
+	return db.all<Batch>(`${BATCH} WHERE state = 'running' ORDER BY id`);
+}
+
+const REPLACED = `EXISTS (SELECT 1 FROM candidates AS other
+	WHERE other.batch_id = candidates.batch_id AND other.place = candidates.place
+		AND (other.state NOT IN ('failed', 'deleted'), other.round)
+			> (candidates.state NOT IN ('failed', 'deleted'), candidates.round))`;
+const CANDIDATE = `SELECT id, batch_id AS batchId, round, place, scene_id AS sceneId, state, picture_id AS pictureId,
+	provider, model, prompt, reference_id AS referenceId, cost, checks, problem, decision, reason,
+	${REPLACED} AS replaced FROM candidates`;
+type CandidateRecord = Omit<Candidate, "checks" | "replaced"> & { checks: string | null; replaced: number };
+const candidate = (row: CandidateRecord): Candidate => ({
+	...row,
+	checks: row.checks === null ? undefined : (JSON.parse(row.checks) as Checks),
+	replaced: row.replaced === 1,
+});
+
+export function candidateOf(db: Database, id: number): Candidate | undefined {
+	const row = db.get<CandidateRecord>(`${CANDIDATE} WHERE id = :id`, { id });
+	return row === undefined ? undefined : candidate(row);
+}
+
+/** How good a candidate looks to the reviewer: 0 for no flag, and one not checked comes after those. */
+function rank({ state, checks }: Candidate): number {
+	if (state !== "ready" && state !== "drawn") {
+		return state === "waiting" ? 90 : 100;
+	}
+	return checks === undefined ? 0.5 : failed(checks).length;
+}
+
+/** A batch's candidates, best first. */
+export function candidatesOf(db: Database, batchId: number): Candidate[] {
+	return db
+		.all<CandidateRecord>(`${CANDIDATE} WHERE batch_id = :batchId ORDER BY round, place`, { batchId })
+		.map(candidate)
+		.sort((a, b) => rank(a) - rank(b));
+}
+
+/** What a batch's pictures and their checks cost. */
+export const costOf = (candidates: readonly Candidate[]): number => candidates.reduce((sum, { cost }) => sum + cost, 0);
+
+/** How long a try that gave no picture at all stays in the list: long enough to be seen. */
+const FAILURE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The concepts that wait for a person, the latest first: pictures to decide on, or a try that stopped or gave none. */
+export function toReview(db: Database, at: number = Date.now()): { id: number; label: string }[] {
+	return db
+		.all<{ id: number; label: string }>(
+			`SELECT concepts.id, concepts.label,
+				max(candidates.state IN ('drawn', 'ready') AND candidates.decision IS NULL AND NOT ${REPLACED}) AS undecided,
+				max(batches.state IN ('running', 'paused')) AS unfinished,
+				max(batches.created_at > :since
+					AND batches.id = (SELECT max(id) FROM batches AS last WHERE last.concept_id = concepts.id)
+					AND NOT EXISTS (SELECT 1 FROM candidates AS seen
+						WHERE seen.batch_id = batches.id AND seen.picture_id IS NOT NULL)) AS failed
+			 FROM batches JOIN concepts ON concepts.id = batches.concept_id
+				LEFT JOIN candidates ON candidates.batch_id = batches.id
+			 WHERE batches.id > coalesce((SELECT max(approved.batch_id) FROM candidates AS approved
+				JOIN batches AS decided ON decided.id = approved.batch_id
+				WHERE approved.decision = 'approved' AND decided.concept_id = concepts.id), 0)
+			 GROUP BY concepts.id HAVING undecided OR unfinished OR failed ORDER BY max(batches.id) DESC`,
+			{ since: new Date(at - FAILURE_MS).toISOString() },
+		)
+		.map(({ id, label }) => ({ id, label }));
+}
+
+/** A person adds a candidate to the bank: `by` is that person. Gives the new card's id. */
+export function approve(
+	db: Database,
+	id: number,
+	{ by, crop, replace }: { by: string; crop?: Crop; replace: boolean },
+	language: SpokenLanguage,
+): number {
+	return db.transaction(() => {
+		const chosen = candidateOf(db, id);
+		const batch = chosen === undefined ? undefined : batchOf(db, chosen.batchId);
+		if (chosen?.state !== "ready" || chosen.pictureId === null || batch === undefined || batch.conceptId === null) {
+			throw new Refused("gone");
+		}
+		const cardId = addCard(
+			db,
+			{
+				conceptId: batch.conceptId,
+				pictureId: chosen.pictureId,
+				source: "candidate",
+				candidateId: id,
+				by,
+				replace,
+				recipeVersion: batch.recipeVersion ?? undefined,
+				crop,
+			},
+			language,
+		);
+		db.run(
+			"UPDATE candidates SET decision = 'approved', reason = NULL, decided_by = :by, decided_at = :now WHERE id = :id",
+			{ id, by, now: now() },
+		);
+		dropPhotos(db, batch.conceptId);
+		return cardId;
+	});
+}
+
+/** A new character being tried, and the drawing it comes from, if any. */
+export function draftOf(
+	db: Database,
+	id: number,
+): { character: Character; style: string; drawingId: number | null } | undefined {
+	const row = db.get<{ character: string; style: string; drawingId: number | null }>(
+		"SELECT character, style, drawing_id AS drawingId FROM drafts WHERE id = :id",
+		{ id },
+	);
+	return row === undefined ? undefined : { ...row, character: JSON.parse(row.character) as Character };
+}
+
+/** The owner chooses a proposal: it becomes the reference of a new version of the recipe. The drawing it came from goes. */
+export function chooseCharacter(db: Database, draftId: number, candidateId: number, by: string): number {
+	return db.transaction(() => {
+		const chosen = candidateOf(db, candidateId);
+		const draft = draftOf(db, draftId);
+		if (
+			chosen?.state !== "ready" ||
+			chosen.pictureId === null ||
+			draft === undefined ||
+			batchOf(db, chosen.batchId)?.draftId !== draftId
+		) {
+			throw new Refused("gone");
+		}
+		const { character, style } = draft;
+		const version = addRecipe(db, { character, style, referenceId: chosen.pictureId, by });
+		db.run("UPDATE candidates SET decision = 'approved', decided_by = :by, decided_at = :now WHERE id = :candidateId", {
+			candidateId,
+			by,
+			now: now(),
+		});
+		if (draft.drawingId !== null) {
+			dropDrawing(db, draftId);
+		}
+		return version;
+	});
+}
+
+/** A person rejects a candidate, for a reason they picked. Its picture stays, to compare. */
+export function reject(db: Database, id: number, by: string, reason: Defect | undefined): void {
+	const changed = db.run(
+		`UPDATE candidates SET decision = 'rejected', reason = :reason, decided_by = :by, decided_at = :now
+		 WHERE id = :id AND state = 'ready' AND decision IS NOT 'approved'`,
+		{ id, by, reason: reason ?? null, now: now() },
+	);
+	if (changed === 0) {
+		throw new Refused("gone");
+	}
+}
+
+/** How long what a person lent to draw from, a photo or a drawing, waits for them to decide. */
+const LENT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Gives up what is still to draw in the batches that `which` picks, whose photo or drawing is about to go: without it,
+ * the picture would be of a place that is not theirs. One that is on its way is kept when it comes.
+ */
+function giveUp(db: Database, which: string, values: Record<string, string | number>): void {
+	const unfinished = `SELECT id FROM batches WHERE state <> 'done' AND ${which}`;
+	db.run(
+		`INSERT INTO candidates (batch_id, round, place, scene_id, state, problem)
+		 SELECT id, 1, 1, scene_id, 'failed', 'problemLentGone' FROM batches
+		 WHERE id IN (${unfinished}) AND NOT EXISTS (SELECT 1 FROM candidates WHERE batch_id = batches.id)`,
+		values,
+	);
+	db.run(
+		`UPDATE candidates SET state = 'failed', problem = 'problemLentGone'
+		 WHERE state = 'waiting' AND batch_id IN (${unfinished})`,
+		values,
+	);
+}
+
+function dropPhotosWhere(db: Database, which: string, values: Record<string, string | number>): void {
+	db.transaction(() => {
+		const batches = `photo_id IN (SELECT id FROM photos WHERE ${which})`;
+		giveUp(db, batches, values);
+		// A place has nobody in it to check, and a fault found now could not be drawn again.
+		db.run(
+			`UPDATE candidates SET state = 'ready', problem = 'problemUnchecked'
+			 WHERE state = 'drawn' AND batch_id IN (SELECT id FROM batches WHERE ${batches})`,
+			values,
+		);
+		db.run(`DELETE FROM photos WHERE ${which}`, values);
+	});
+}
+
+/** Deletes a concept's photos, once a person is done with its pictures. */
+export function dropPhotos(db: Database, conceptId: number): void {
+	dropPhotosWhere(db, "id IN (SELECT photo_id FROM batches WHERE concept_id = :conceptId)", { conceptId });
+}
+
+/** Deletes the drawing a new character comes from. */
+function dropDrawing(db: Database, draftId: number): void {
+	giveUp(db, "draft_id = :draftId", { draftId });
+	const drawingId = draftOf(db, draftId)?.drawingId ?? null;
+	db.run("UPDATE candidates SET reference_id = NULL WHERE reference_id = :drawingId", { drawingId });
+	db.run("UPDATE drafts SET drawing_id = NULL WHERE id = :draftId", { draftId });
+	db.run("DELETE FROM pictures WHERE id = :drawingId", { drawingId });
+}
+
+/** Deletes the photos and the drawings nobody decided about in a day. */
+export function dropOldLoans(db: Database, at: number = Date.now()): void {
+	const before = new Date(at - LENT_MS).toISOString();
+	db.transaction(() => {
+		dropPhotosWhere(db, "created_at < :before", { before });
+		const drafts = db.all<{ id: number }>(
+			"SELECT id FROM drafts WHERE drawing_id IS NOT NULL AND created_at < :before",
+			{ before },
+		);
+		for (const { id } of drafts) {
+			dropDrawing(db, id);
+		}
+	});
+}
