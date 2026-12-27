@@ -195,7 +195,7 @@ test("the starter's concepts make a bank by themselves: no two share a word, and
 		);
 	}
 	assert.equal(activeCards(db).length, concepts.length);
-	assert.equal(concepts.filter(({ picture }) => picture !== undefined).length, 42);
+	assert.equal(concepts.filter(({ picture }) => picture !== undefined).length, 44);
 	assert.throws(() => starterPicture("../../package.json"), /not one of the starter's/);
 });
 

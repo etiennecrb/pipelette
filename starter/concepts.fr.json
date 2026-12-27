@@ -201,8 +201,8 @@
       "raconte une histoire",
       "l'histoire du soir"
     ],
-    "scene": "Close to us, the child sits on the near cushion of a green sofa, whole and larger than anyone, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. On the other cushion, a little behind, {adult} holds an open picture book towards the child. Its page shows only a painted bear. The child looks at the page and points at the bear with one hand, the other hand flat on {their} knee.",
-    "shown": "Tout près de nous, l’enfant est assis sur un canapé vert, vu en entier et de trois quarts, en {top}, {bottom} et {shoes}. Sur l’autre coussin, un peu en retrait, {adult} tient un livre d’images ouvert vers l’enfant. La page ne montre qu’un ours peint. L’enfant regarde la page et montre l’ours du doigt, l’autre main à plat sur le genou.",
+    "scene": "Close to us, the child sits on the near cushion of a green sofa, whole and larger than anyone, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. On the other cushion, a little behind, {adult} holds an open picture book towards the child. Its pages have only a few pale, soft shapes of colour. The child looks at the page and points at it with one hand, the other hand flat on {their} knee.",
+    "shown": "Tout près de nous, l’enfant est assis sur un canapé vert, vu en entier et de trois quarts, en {top}, {bottom} et {shoes}. Sur l’autre coussin, un peu en retrait, {adult} tient un livre d’images ouvert vers l’enfant. Ses pages n’ont que quelques taches de couleur pâles et douces. L’enfant regarde la page et la montre du doigt, l’autre main à plat sur le genou.",
     "picture": "reading-a-story.jpg",
     "adult": 2
   },
@@ -305,12 +305,29 @@
     "adult": 2
   },
   {
+    "label": "regarder la télé",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "regarder la télé",
+      "regarde la télé",
+      "regarder la télévision",
+      "regarde la télévision",
+      "la télé",
+      "regarder un dessin animé",
+      "regarder les dessins animés"
+    ],
+    "scene": "The child sits on a large grey sofa, large and close to us, seen from the side at a three-quarter angle, in {their} {top}, {bottom} and {shoes}. Both hands rest on {their} knees, and the child looks at a television on a low wooden stand on the other side of the picture. The television is smaller than the child and turned towards {them}, so that we see it at a sharp angle. It shows only a few pale, soft shapes of colour.",
+    "shown": "L’enfant est assis sur un grand canapé gris, tout près de nous, vu de côté et de trois quarts, en {top}, {bottom} et {shoes}. Ses deux mains sont posées sur ses genoux, et il regarde une télévision posée sur un meuble bas en bois, de l’autre côté de l’image. La télévision est plus petite que l’enfant et tournée vers lui, si bien qu’on la voit très de biais. Elle ne montre que quelques taches de couleur pâles et douces.",
+    "picture": "watching-television.jpg"
+  },
+  {
     "label": "choisir un livre",
     "kind": "action",
     "child": true,
     "aliases": ["choisir un livre", "choisis un livre", "choisir ton livre", "choisis ton livre", "emprunter un livre"],
-    "scene": "In a library, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, takes a picture book with a painted duck on its cover from a tall wooden shelf full of books, with both hands. {Adult} stands right beside the child, one hand on the shelf, and looks at the book. Nothing is written on the books.",
-    "shown": "Dans une bibliothèque, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, prend avec les deux mains un livre d’images, un canard peint sur la couverture, sur une haute étagère en bois pleine de livres. {Adult} est juste à côté, une main sur l’étagère, et regarde le livre. Rien n’est écrit sur les livres.",
+    "scene": "In a library, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, takes a large book with a plain light blue cover from a tall wooden shelf full of books, with both hands. {Adult} stands right beside the child, one hand on the shelf, and looks at the book. Nothing is written on the books.",
+    "shown": "Dans une bibliothèque, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, prend avec les deux mains un grand livre à la couverture bleu clair tout unie, sur une haute étagère en bois pleine de livres. {Adult} est juste à côté, une main sur l’étagère, et regarde le livre. Rien n’est écrit sur les livres.",
     "picture": "choosing-a-book.jpg",
     "adult": 1
   },
@@ -433,6 +450,18 @@
     "place": "a library, with tall brown wooden shelves full of plain books, a wooden desk and a wooden floor",
     "placeShown": "une bibliothèque, avec de hautes étagères en bois brun pleines de livres unis, un bureau en bois et un parquet",
     "picture": "library.jpg",
+    "adult": 2
+  },
+  {
+    "label": "cinéma",
+    "kind": "place",
+    "child": true,
+    "aliases": ["cinéma", "aller au cinéma", "voir un film", "regarder un film"],
+    "scene": "Inside a dark cinema, seen from behind, a little from above and at a three-quarter angle. In front, large and close to us, the child, in {their} {top}, {bottom} and {shoes}, and {adult} sit side by side on red seats, their heads turned towards the screen, half their faces in sight. The child holds a big striped box of popcorn on {their} lap with both hands. Rows of empty red seats go down to a wide screen between two red curtains, which glows with a plain soft white light, with nothing drawn on it.",
+    "shown": "L’intérieur sombre d’un cinéma, vu de derrière, un peu d’en haut et de trois quarts. Devant, grands et tout près de nous, l’enfant, en {top}, {bottom} et {shoes}, et {adult} sont assis côte à côte sur des fauteuils rouges, la tête tournée vers l’écran, le visage à moitié visible. L’enfant tient à deux mains une grande boîte rayée de pop-corn sur ses genoux. Des rangées de fauteuils rouges vides descendent jusqu’à un grand écran entre deux rideaux rouges, qui brille d’une douce lumière blanche, sans rien dessus.",
+    "place": "a dark cinema, with rows of red seats, red curtains and a wide screen that glows with a plain soft white light",
+    "placeShown": "un cinéma dans la pénombre, avec des rangées de fauteuils rouges, des rideaux rouges et un grand écran qui brille d’une douce lumière blanche",
+    "picture": "cinema.jpg",
     "adult": 2
   },
   {
