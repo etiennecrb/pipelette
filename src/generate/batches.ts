@@ -21,6 +21,8 @@ export type Batch = {
 	recipeVersion: number | null;
 	photoId: number | null;
 	parentId: number | null;
+	/** The adult chosen for its scenes, or `null` for each in turn. */
+	adult: number | null;
 	instruction: string | null;
 	wanted: number;
 	state: "running" | "paused" | "done";
@@ -99,7 +101,7 @@ export function keepScene(db: Database, conceptId: number, scene: Scene, source:
 }
 
 const BATCH = `SELECT id, concept_id AS conceptId, draft_id AS draftId, scene_id AS sceneId,
-	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, instruction, wanted, state, problem
+	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, adult, instruction, wanted, state, problem
 	FROM batches`;
 
 export function batchOf(db: Database, id: number): Batch | undefined {

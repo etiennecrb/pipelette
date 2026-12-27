@@ -63,7 +63,7 @@ export const SUIT = "a one-piece sun suit of one colour, with short sleeves, fro
 export const HIDDEN = "shoulders, chest, belly, waist, back and thighs";
 
 const PEOPLE =
-	"child(?:ren)?|kids?|girls?|boys?|toddlers?|bab(?:y|ies)|infants?|newborns?|persons?|people|adults?|m[ae]n|wom[ae]n|" +
+	"child(?:ren)?|kids?|girls?|boys?|toddlers?|bab(?:y|ies)|infants?|newborns?|persons?|people|adults?|adult_\\d+|m[ae]n|wom[ae]n|" +
 	"parents?|mothers?|fathers?|mums?|moms?|mumm(?:y|ies)|mommy|dads?|dadd(?:y|ies)|sisters?|brothers?|siblings?|twins|" +
 	"daughters?|sons?|grand(?:mother|father|ma|pa)s?|friends?|swimmers?|bathers?";
 /** Someone, in English. What belongs to a child or is made for one, such as a child's seat, is no one. */

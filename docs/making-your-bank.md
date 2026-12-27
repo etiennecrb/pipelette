@@ -2,16 +2,20 @@
 
 A picture helps when it is **always the same one for the same thing**. A small bank that never changes is worth more than a large one that does.
 
-## 1. Choose the character
+## 1. Say who is in the pictures
 
-The first time, the studio asks who is in the pictures:
+The first time, the studio asks who is in the pictures. First the child:
 
 - **The starter character**, an invented child, comes with five pictures. Look at each one, and keep those you like.
 - **Your own**: describe an invented child, or start from a drawing, get four proposals, and choose one. Give a drawing, never a photo of a child.
 
 The picture you choose goes with every request that shows the child, and keeps it the same from one picture to the next. Choose well: a new one, on the **Character** page, is for the next pictures only, and the cards you have keep theirs.
 
-The clothes are chosen there too, once: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the swimsuit. They are then the same in every picture. Let each colour carry one idea, as the starter does: green to go outside, pink for the cold, purple for the night, orange for the water.
+Then **the adults of the family**: whoever is with the child day to day, one parent or more, a grandparent, a nanny. Give each the name you use, and say in your own language what they look like: the hair, the glasses, and always the same clothes, in colours the child does not wear. They then look alike in every picture. Nothing is drawn before you have described one.
+
+They take turns in the pictures that need an adult. When a phrase names one, such as "un câlin à papi", that one is there. To choose, use **Adult, if one is needed** when you make a picture, or the pencil on a picture to draw it again with someone else.
+
+The child's clothes are chosen there too, once: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the swimsuit. They are then the same in every picture. Let each colour carry one idea, as the starter does: green to go outside, pink for the cold, purple for the night, orange for the water.
 
 ## 2. Start from the ideas
 

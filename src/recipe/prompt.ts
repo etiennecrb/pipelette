@@ -17,7 +17,7 @@ export const SCENE_MAX = 1200;
 
 const POSSESSIVE = { she: ["her", "her"], he: ["his", "him"], they: ["their", "them"] } as const;
 
-/** The words a scene may use for the character's own clothes, so that it works with any character. */
+/** The words a scene may use for the character's own clothes, and for the adult, so that it works with any family. */
 export const PLACEHOLDERS = [
 	"{their}",
 	"{them}",
@@ -26,8 +26,29 @@ export const PLACEHOLDERS = [
 	"{shoes}",
 	"{pyjamas}",
 	"{coat}",
+	"{hat}",
+	"{gloves}",
 	"{sunsuit}",
+	"{adult}",
 ] as const;
+
+/** Who stands beside the child for the command line, before a family has said who they are. */
+const ANY_ADULT = "with short brown hair, in a plain grey jumper, black trousers and black shoes";
+
+/** An adult of the family in a scene: `{adult}` is any of them, `{adult_2}` the one of that number. */
+const ADULT = /\{(a)dult(?:_(\d+))?\}/gi;
+
+/** The number of the adult a scene is drawn with, when it has one. */
+export const adultIn = (scene: string): number | undefined => {
+	const found = /\{adult_(\d+)\}/i.exec(scene)?.[1];
+	return found === undefined ? undefined : Number(found);
+};
+
+/** `scene` with adult `id` in it. */
+export const withAdult = (scene: string, id: number): string => scene.replaceAll(ADULT, `{$1dult_${id}}`);
+
+/** `scene` with whichever adult in it, as the writer writes it. */
+export const withAnyAdult = (scene: string): string => scene.replaceAll(ADULT, "{$1dult}");
 
 /** `scene` with the character's own words in place of its placeholders. */
 export function fillScene(scene: string, character: Character): string {
@@ -39,8 +60,13 @@ export function fillScene(scene: string, character: Character): string {
 		...{ their, them, they: "the child" },
 		...{ top, bottom, shoes, pyjamas, coat, hat, gloves, sunsuit },
 	};
+	const [first] = character.adults;
 	return scene.replaceAll(/\{(\w+)\}/g, (whole, name: string) => {
-		const value = values[name.toLowerCase()];
+		const [, id] = /^adult_(\d+)$/i.exec(name) ?? [];
+		const adult = character.adults.find((one) => String(one.id) === id) ?? first;
+		const value = /^adult(_\d+)?$/i.test(name)
+			? `an adult (${adult?.description ?? ANY_ADULT})`
+			: values[name.toLowerCase()];
 		if (value === undefined) {
 			return whole;
 		}
@@ -140,6 +166,11 @@ const SAME_CLOTHES =
 	"The child wears exactly the clothes named for the character, in the same shapes and colours as in every other " +
 	"picture, with nothing added but what the scene names.";
 
+/** And the same adult, who otherwise has another face and another jumper each time. */
+const SAME_ADULT =
+	"The adult the scene describes is of the child's family, and is the same person in every picture: exactly that hair " +
+	"and exactly those clothes, in those colours.";
+
 /**
  * The request for a picture of `scene`, for a concept of `kind`. `photo` says that a photo of the real place or object
  * goes with it.
@@ -174,6 +205,7 @@ export function picturePrompt(
 	const withChild = kind === "place" || kind === "object" ? HELPED_RULES[kind] : recipe.rules;
 	const rules = [
 		...(scene.withCharacter ? [withChild, SAME_CLOTHES] : [PLACE_RULES]),
+		...(scene.withCharacter && adultIn(withAdult(scene.text, 0)) !== undefined ? [SAME_ADULT] : []),
 		...(swimming ? [COVERED] : []),
 		ALWAYS,
 	];

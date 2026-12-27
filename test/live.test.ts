@@ -15,7 +15,7 @@ import { useStarterRecipe } from "../src/recipe/recipes.ts";
 import { createApp } from "../src/server/app.tsx";
 import { services } from "../src/server/services.ts";
 import type { Send } from "../src/shared/request.ts";
-import { BY, png } from "./fixtures.ts";
+import { ADULTS, BY, png } from "./fixtures.ts";
 
 const SRC = join(import.meta.dirname, "../src");
 const WRITE = { "hx-request": "true", "accept-language": "en" };
@@ -31,7 +31,7 @@ async function start(
 	means?: () => Response,
 ) {
 	const db = new Database(":memory:");
-	useStarterRecipe(db, BY);
+	useStarterRecipe(db, BY, ADULTS);
 	for (const label of words) {
 		const kind = label === "piscine" ? "place" : "action";
 		const aliases = { manger: ["on mange"], "se laver les mains": ["on se lave les mains"] }[label] ?? [];
