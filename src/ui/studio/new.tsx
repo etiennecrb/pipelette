@@ -6,6 +6,7 @@ import type { Kind } from "../../bank/bank.ts";
 import { ALIAS_MAX, LABEL_MAX } from "../../bank/bank.ts";
 import { type Text, t } from "../../i18n.ts";
 import { PLACEHOLDERS, SCENE_MAX } from "../../recipe/prompt.ts";
+import type { Adult } from "../../recipe/recipes.ts";
 import { dollars, type Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { KindSelect } from "./bank.tsx";
@@ -121,6 +122,7 @@ export function NewPage({
 	canDraw,
 	canWrite,
 	imagesHost,
+	adults,
 	unmatched,
 }: {
 	frame: Frame;
@@ -132,6 +134,8 @@ export function NewPage({
 	canWrite: boolean;
 	/** Where the pictures are asked for, and so where a photo goes. */
 	imagesHost: string;
+	/** Who may be with the child. */
+	adults: readonly Adult[];
 	/** What was said on the live display and matched no card. */
 	unmatched: readonly { id: number; text: string }[];
 }) {
@@ -177,6 +181,16 @@ export function NewPage({
 								{t(language, wanted === 1 ? "costOne" : "costAtMost", { count: wanted, cost: dollars(cost, language) })}
 							</p>
 						</div>
+						{adults.length > 1 && (
+							<Field id="adult" label={t(language, "adultWith")}>
+								<select id="adult" class="select" name="adult">
+									<option value="">{t(language, "adultInTurn")}</option>
+									{adults.map(({ id, name }) => (
+										<option value={id}>{name}</option>
+									))}
+								</select>
+							</Field>
+						)}
 						<div class="grid gap-3">
 							<Fold title={t(language, "sceneAndWords")} open={filled !== undefined}>
 								<SceneFields filled={filled} canWrite={canWrite} language={language} />

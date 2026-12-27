@@ -10,6 +10,7 @@ import { neverWithAChild, POOL_SHOES, showsSomeone, sunSuit } from "../src/recip
 import { characterPrompt, fillScene, fixPrompt, picturePrompt, sceneOf } from "../src/recipe/prompt.ts";
 import {
 	addRecipe,
+	adultsOf,
 	characterOf,
 	currentRecipe,
 	RULES,
@@ -19,9 +20,10 @@ import {
 	storedCharacter,
 	useStarterRecipe,
 } from "../src/recipe/recipes.ts";
-import { BY } from "./fixtures.ts";
+import { ADULTS, BY } from "./fixtures.ts";
 
-const { character, style } = starterRecipe();
+const { character: child, style } = starterRecipe();
+const character = { ...child, adults: ADULTS };
 const recipe = { character, style, rules: RULES };
 const undressed = (error: unknown) => error instanceof Refused && error.text === "notDressed";
 
@@ -160,7 +162,7 @@ test("outside, in a shop or in a vehicle, no framing and no scene of the starter
 	const there = scenes.filter(({ scene, child }) => child && away.test(scene));
 	assert.ok(there.length >= 8);
 	for (const { name, scene } of there) {
-		assert.match(scene, /\b(adult|teacher|cook)\b/, name);
+		assert.match(scene, /\b(adult|teacher|cook)\b/i, name);
 	}
 });
 
@@ -224,8 +226,12 @@ test("each colour of the starter's clothes stands for one thing, and the hat and
 });
 
 test("a character from before some of its clothes were chosen has the starter's", () => {
-	const { pyjamas, coat, hat, gloves, swimsuit, ...before } = { ...character, top: "green jumper" };
-	assert.deepEqual(storedCharacter(JSON.stringify(before)), { ...before, pyjamas, coat, hat, gloves, swimsuit });
+	const { pyjamas, coat, hat, gloves, swimsuit, adults: _, ...before } = { ...character, top: "green jumper" };
+	assert.deepEqual(storedCharacter(JSON.stringify(before)), {
+		...before,
+		...{ pyjamas, coat, hat, gloves, swimsuit },
+		adults: [],
+	});
 	assert.equal(storedCharacter(JSON.stringify({ ...character, coat: "blue raincoat" })).coat, "blue raincoat");
 });
 
@@ -241,6 +247,17 @@ test("a character is described with clothes, and one without them is refused", (
 		"a colour, not a cut",
 	);
 	assert.match(characterPrompt(character, style, true), /The attached drawing shows this character/);
+});
+
+test("an adult is any family's, looks the same each time, and is no one a bath may show", () => {
+	const drawn = (text: string) => picturePrompt({ ...recipe, character }, sceneOf("x", text, true), "action", false);
+	assert.match(drawn("{Adult_2} waves."), /An adult \(un homme chauve à lunettes, pull marron, pantalon gris\) waves/);
+	assert.match(drawn("{adult_9} waves."), /white hair/, "one who left the family is another of its adults");
+	assert.doesNotMatch(drawn("The child jumps."), /The adult/);
+	assert.throws(() => sceneOf("bain", "A tub with {adult_1} beside it.", false), undressed);
+	assert.throws(() => adultsOf([]), /adultsMissing/);
+	assert.throws(() => adultsOf([{ id: 1, name: "Mamie", description: " " }]), /adultsMissing/);
+	assert.throws(() => adultsOf([{ id: 1, name: "Mamie", description: "in a bikini" }]), undressed);
 });
 
 test("a fix asks to keep everything but what was wrong", () => {

@@ -77,6 +77,11 @@ try {
 	// The first start: the starter character, and two of its pictures.
 	await page.goto("/");
 	await page.waitForURL("**/studio/recipe");
+	await page.getByLabel("Nom", { exact: true }).fill("Mamie");
+	await page.getByLabel("Cheveux et vêtements").fill("une femme aux cheveux blancs courts, pull gris, pantalon noir");
+	await button("Ajouter un adulte").click();
+	await page.getByLabel("Nom", { exact: true }).last().fill("Tonton");
+	await page.getByLabel("Cheveux et vêtements").last().fill("un homme chauve, pull marron, pantalon beige");
 	await shoot("01-character");
 	await button("Prendre ce personnage").click();
 	await page.waitForURL("**/studio/starter");

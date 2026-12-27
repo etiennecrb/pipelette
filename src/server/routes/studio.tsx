@@ -53,8 +53,9 @@ import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { sceneOf } from "../../recipe/prompt.ts";
 import {
+	type Adult,
 	addRecipe,
-	type Character,
+	adultsOf,
 	characterOf,
 	currentRecipe,
 	recipes,
@@ -217,6 +218,7 @@ export function studioRoutes(
 			canDraw: canDraw && currentRecipe(db) !== undefined,
 			cost: harness.highestCost(harness.hasOtherIdeas(concept.id) ? harness.ideas : 1),
 			oneCost: harness.highestCost(1),
+			adults: currentRecipe(db)?.character.adults ?? [],
 			fixCost: harness.fixCost(),
 			limit: spending.limit,
 			version: versionOf(batches),
@@ -333,7 +335,18 @@ export function studioRoutes(
 
 	// A new picture.
 
+	/** Nothing is drawn before the family has said who it is: another family would be in its pictures. */
+	function described(): void {
+		const recipe = currentRecipe(db);
+		if (recipe !== undefined && recipe.character.adults.length === 0) {
+			throw new Refused("adultsFirst");
+		}
+	}
+
 	app.get("/studio/new", (c) => {
+		if (c.get("owner") && currentRecipe(db)?.character.adults.length === 0) {
+			return c.redirect("/studio/recipe");
+		}
 		const label = (c.req.query("label") ?? "").trim();
 		return page(
 			c,
@@ -346,6 +359,7 @@ export function studioRoutes(
 				canDraw={canDraw}
 				canWrite={canWrite}
 				imagesHost={imagesHost(providers.images)}
+				adults={currentRecipe(db)?.character.adults ?? []}
 				unmatched={unmatched.all()}
 			/>,
 		);
@@ -370,6 +384,7 @@ export function studioRoutes(
 	});
 
 	app.post("/studio/upload/order", async (c) => {
+		described();
 		const form = await formOf(c);
 		const label = field(form, "label");
 		const photo = await fileOf(form, "photo");
@@ -389,6 +404,7 @@ export function studioRoutes(
 			aliases: theirs && (aliases.length > 0 || typed !== "") ? aliases : undefined,
 			kind: theirs && isKind(kind) ? kind : undefined,
 			photo,
+			adult: idOf(field(form, "adult")),
 		});
 		return goTo(c, `/studio/concepts/${batchOf(db, id)?.conceptId}`);
 	});
@@ -510,13 +526,17 @@ export function studioRoutes(
 	});
 
 	app.post("/studio/concepts/:id/retry", (c) => {
+		described();
 		harness.retry(conceptAt(c).id, c.get("person"));
 		return reload(c);
 	});
 
 	app.post("/studio/concepts/:id/scene", async (c) => {
+		described();
 		const form = await formOf(c);
-		harness.redraw(conceptAt(c).id, c.get("person"), field(form, "scene"), field(form, "withCharacter") === "1");
+		const withCharacter = field(form, "withCharacter") === "1";
+		const adult = idOf(field(form, "adult"));
+		harness.redraw(conceptAt(c).id, c.get("person"), field(form, "scene"), withCharacter, adult);
 		return reload(c);
 	});
 
@@ -571,7 +591,20 @@ export function studioRoutes(
 		);
 	});
 
-	const characterFrom = (form: Record<string, unknown>): Record<keyof Character, string> => ({
+	/** The adults of a form. One the family already had keeps its number, and no number is given twice. */
+	function adultsFrom(form: Record<string, unknown>): Adult[] {
+		const column = (name: string) => [form[name] ?? []].flat().map(String);
+		const [ids, names, looks] = [column("adultId"), column("adultName"), column("adultLooks")];
+		const had = recipes(db).flatMap(({ character }) => character.adults.map(({ id }) => id));
+		let last = Math.max(0, ...had);
+		return names.map((name, index) => {
+			const id = had.find((one) => String(one) === ids[index]) ?? ++last;
+			return { id, name, description: looks[index] ?? "" };
+		});
+	}
+
+	const characterFrom = (form: Record<string, unknown>): Parameters<typeof characterOf>[0] => ({
+		adults: adultsFrom(form),
 		description: field(form, "description"),
 		pronoun: field(form, "pronoun"),
 		top: field(form, "top"),
@@ -584,10 +617,11 @@ export function studioRoutes(
 		swimsuit: field(form, "swimsuit"),
 	});
 
-	app.post("/studio/recipe/starter", (c) => {
+	app.post("/studio/recipe/starter", async (c) => {
 		ownerOnly(c);
+		const adults = adultsOf(adultsFrom(await formOf(c)));
 		if (currentRecipe(db) === undefined) {
-			useStarterRecipe(db, c.get("person"));
+			useStarterRecipe(db, c.get("person"), adults);
 		}
 		return goTo(c, "/studio/starter");
 	});
@@ -736,6 +770,7 @@ export function studioRoutes(
 	});
 
 	app.post("/studio/starter/generate", async (c) => {
+		described();
 		const chosen = await ticked(c);
 		for (const { label } of chosen) {
 			harness.order({ label, by: c.get("person") });

@@ -24,7 +24,7 @@ import { pastPictures } from "../src/generate/history.ts";
 import type { Text } from "../src/i18n.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
-import { BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
+import { ADULTS, BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
 
 const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
 const states = (candidates: readonly Candidate[]) => candidates.map(({ state }) => state).join(" ");
@@ -334,8 +334,8 @@ test("the writer is told the kind a person chose, and nothing when nobody did", 
 	await harness.settled(harness.order({ label: "le marché", by: BY, kind: "place" }));
 	await harness.settled(harness.order({ label: "sauter", by: BY }));
 	assert.deepEqual(write.asked, [
-		{ label: "le marché", kind: "place" },
-		{ label: "sauter", kind: undefined },
+		{ label: "le marché", kind: "place", namesAdult: false },
+		{ label: "sauter", kind: undefined, namesAdult: false },
 	]);
 });
 
@@ -438,6 +438,7 @@ test("a character of one's own gets a few proposals from its words and its drawi
 		hat: "blue cap",
 		gloves: "blue gloves",
 		swimsuit: "red" as const,
+		adults: ADULTS,
 	};
 	harness.propose({ character, style: "Soft watercolour.", drawing: jpeg(), by: BY });
 	await harness.idle();
@@ -445,6 +446,33 @@ test("a character of one's own gets a few proposals from its words and its drawi
 	assert.equal(draw.asked[0]?.pictures.length, 1);
 	assert.match(draw.asked[0]?.prompt ?? "", /short curly hair, in a green jumper, grey trousers and blue boots/);
 	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready");
+});
+
+test("the adults of the family take turns, one whom the words name is there, and a chosen one stays for other ideas", async () => {
+	const [draw, write] = [images(), writer({ scene: "The child walks and holds the hand of {adult}." })];
+	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
+	const drawn = async (asked: { label: string; adult?: number }) => {
+		const id = harness.order({ ...asked, by: BY, wanted: 1 });
+		await harness.settled(id);
+		return candidatesOf(db, id)[0]?.prompt ?? "";
+	};
+	const [first, second] = [await drawn({ label: "marcher" }), await drawn({ label: "se promener" })];
+	assert.deepEqual(
+		[/white hair/, /chauve/].map((looks) => looks.test(first) !== looks.test(second)),
+		[true, true],
+	);
+	assert.match(first, /the same person in every picture/);
+	for (const label of ["un câlin à tonton", "aller chez tonton"]) {
+		assert.match(await drawn({ label }), /chauve/, label);
+	}
+	assert.match(await drawn({ label: "sortir", adult: 1 }), /white hair/);
+	const retried = harness.retry(batchOf(db, 5)?.conceptId ?? 0, BY);
+	await harness.settled(retried);
+	assert.equal(batchOf(db, retried)?.adult, 1);
+	for (const { prompt } of candidatesOf(db, retried)) {
+		assert.doesNotMatch(prompt ?? "", /chauve/);
+	}
+	assert.doesNotMatch(draw.asked.map(({ prompt }) => prompt).join(), /Mamie|Tonton/, "a name is never sent");
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -513,6 +541,7 @@ const OWN = {
 	hat: "blue cap",
 	gloves: "blue gloves",
 	swimsuit: "red" as const,
+	adults: ADULTS,
 };
 
 test("a character is chosen while the others are still drawn, and the drawing it came from is deleted", async () => {

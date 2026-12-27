@@ -15,6 +15,11 @@ import { useStarterRecipe } from "../src/recipe/recipes.ts";
 import { type Services, services } from "../src/server/services.ts";
 
 export const BY = "parent@example.org";
+/** A made-up family, whose names are its own words. */
+export const ADULTS = [
+	{ id: 1, name: "Mamie", description: "a woman with short white hair, green jumper, black trousers" },
+	{ id: 2, name: "Tonton", description: "un homme chauve à lunettes, pull marron, pantalon gris" },
+];
 
 /** A JPEG that is not the reference: one of the evals'. */
 export const jpeg = (): Bytes =>
@@ -111,7 +116,7 @@ export function bench(options: Partial<HarnessOptions> & { limit?: number; recip
 	const { limit = 2, recipe = true, now, ...given } = options;
 	const db = given.db ?? new Database(":memory:");
 	if (recipe) {
-		useStarterRecipe(db, BY);
+		useStarterRecipe(db, BY, ADULTS);
 	}
 	const spending = new Spending(db, { limit: () => limit, timeZone: "Europe/Paris", ...(now ? { now } : {}) });
 	const logged: string[] = [];

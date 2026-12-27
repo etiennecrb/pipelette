@@ -84,9 +84,9 @@ export const FRAMINGS: readonly Framing[] = [
 		for: "action",
 		child: true,
 		when: "going to a place, leaving, coming home, walking, running",
-		how: "from the side at a slight angle. On one half of the picture, the place they go to, large, near, in full colour and hidden by nobody. On the other half, the child, whole and in front, walks towards it, in the middle of a step, and points at it with the free arm. An adult in a plain grey jumper and black trousers walks on the far side, holding the child's other hand.",
+		how: "from the side at a slight angle. On one half of the picture, the place they go to, large, near, in full colour and hidden by nobody. On the other half, the child, whole and in front, walks towards it, in the middle of a step, and points at it with the free arm. {Adult} walks on the far side, holding the child's other hand.",
 		example:
-			"On the right half of the picture, a small bakery, near and as tall as the picture, with a dark red wooden front and a large window full of loaves, baguettes and round rolls, hidden by nobody. On the left half, the child, whole and in front, walks towards it, seen from the side at a slight angle, in {their} {top}, {bottom} and {shoes}, one foot ahead of the other. {Their} near arm is stretched out, pointing at the bakery. {Their} far hand is held by an adult in a plain grey jumper and black trousers, who walks beside {them} on the far side and looks at the bakery.",
+			"On the right half of the picture, a small bakery, near and as tall as the picture, with a dark red wooden front and a large window full of loaves, baguettes and round rolls, hidden by nobody. On the left half, the child, whole and in front, walks towards it, seen from the side at a slight angle, in {their} {top}, {bottom} and {shoes}, one foot ahead of the other. {Their} near arm is stretched out, pointing at the bakery. {Their} far hand is held by {adult}, who walks beside {them} on the far side and looks at the bakery.",
 	},
 	{
 		name: "beside_the_water",
@@ -102,54 +102,54 @@ export const FRAMINGS: readonly Framing[] = [
 		for: "action",
 		child: true,
 		when: "what takes two: a hug, holding hands, being carried",
-		how: "a three-quarter angle, the adult kneeling or cut at the shoulders so that the child stays the subject, in a plain grey jumper and black trousers. Every arm can be followed to its hand.",
+		how: "a three-quarter angle, {adult} kneels, so that both faces are close and the child stays the subject. Every arm can be followed to its hand.",
 		example:
-			"An adult in a grey jumper and black trousers kneels upright on the floor, seen from a three-quarter front angle. The child stands behind the adult, {their} cheek on the adult's shoulder, both arms around the adult's shoulders, each hand flat on the adult's chest.",
+			"{Adult} kneels upright on the floor, seen from a three-quarter front angle. The child stands behind the adult, {their} cheek on the adult's shoulder, both arms around the adult's shoulders, each hand flat on the adult's chest.",
 	},
 	{
 		name: "place_and_what_one_gets",
 		for: "place or object",
 		child: true,
 		when: "a small shop known by the one thing one brings back from it, which its window shows: the bakery, the florist's, the pharmacy",
-		how: "the front of the place behind, three-quarter angle, from edge to edge of the picture. In the foreground, close to us and away from the corner, the child stands whole, facing us, half as tall as the picture, and holds up the thing one gets there, large and easy to see. An adult in a plain grey jumper and black trousers stands right beside the child, one hand on the child's shoulder, the other arm hanging down.",
+		how: "the front of the place behind, three-quarter angle, from edge to edge of the picture. In the foreground, close to us and away from the corner, the child stands whole, facing us, half as tall as the picture, and holds up the thing one gets there, large and easy to see. {Adult} stands right beside the child, one hand on the child's shoulder, the other arm hanging down.",
 		example:
-			"In the foreground, close to us and half as tall as the picture, the child stands whole, facing us, in {their} {top}, {bottom} and {shoes}. Both hands hold one long golden baguette upright against {their} chest, half of it out of its paper bag. Right beside {them} stands an adult in a plain grey jumper and black trousers, whole, one hand on the child's shoulder, the other arm hanging down. Just behind them, a bakery fills the picture from edge to edge, seen from a three-quarter angle, with a dark red wooden front and a large window full of loaves, baguettes and round rolls.",
+			"In the foreground, close to us and half as tall as the picture, the child stands whole, facing us, in {their} {top}, {bottom} and {shoes}. Both hands hold one long golden baguette upright against {their} chest, half of it out of its paper bag. Right beside {them} stands {adult}, whole, one hand on the child's shoulder, the other arm hanging down. Just behind them, a bakery fills the picture from edge to edge, seen from a three-quarter angle, with a dark red wooden front and a large window full of loaves, baguettes and round rolls.",
 	},
 	{
 		name: "inside_a_place",
 		for: "place or object",
 		child: true,
 		when: "a place known by what fills it and what one does among it: a supermarket, a library, a museum, a restaurant",
-		how: "inside, three-quarter angle, what fills the place on every side, large and in colour. In front, the child, whole, does the one thing one does there with both hands. An adult in a plain grey jumper and black trousers is right beside and does it too.",
+		how: "inside, three-quarter angle, what fills the place on every side, large and in colour. In front, the child, whole, does the one thing one does there with both hands. {Adult} is right beside and does it too.",
 		example:
-			"Inside a food shop, shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. An adult in a plain grey jumper and black trousers stands behind the trolley, both hands on its bar.",
+			"Inside a food shop, shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. {Adult} stands behind the trolley, both hands on its bar.",
 	},
 	{
 		name: "watching",
 		for: "place or object",
 		child: true,
 		when: "a place where one goes to watch something: a cinema, a theatre, a puppet show, an aquarium",
-		how: "from behind those who watch, a little above, at a slight angle. What they watch fills the upper half of the picture, large, bright and hidden by nobody. In front, close to us, the child and an adult in a plain grey jumper sit or stand side by side, seen from behind, their heads turned towards it. The child's hair and clothes are easy to see.",
+		how: "from behind those who watch, a little above, at a slight angle. What they watch fills the upper half of the picture, large, bright and hidden by nobody. In front, close to us, the child and {adult} sit or stand side by side, seen from behind, their heads turned towards it. The child's hair and clothes are easy to see.",
 		example:
-			"Inside a cinema, seen from behind the seats, a little from above and at a slight angle. A huge bright screen fills the upper half of the picture, showing a cartoon rabbit in a green meadow. In front, close to us, the child, in {their} {top}, {bottom} and {shoes}, and an adult with short brown hair, in a plain grey jumper and black trousers, sit side by side on low red seats, seen from behind, both heads turned towards the screen. The child points at the screen with one arm and holds a striped box of popcorn on {their} lap with the other hand. A few other people sit in the rows of red seats in front of them, also seen from behind.",
+			"Inside a cinema, seen from behind the seats, a little from above and at a slight angle. A huge bright screen fills the upper half of the picture, showing a cartoon rabbit in a green meadow. In front, close to us, the child, in {their} {top}, {bottom} and {shoes}, and {adult}, sit side by side on low red seats, seen from behind, both heads turned towards the screen. The child points at the screen with one arm and holds a striped box of popcorn on {their} lap with the other hand. A few other people sit in the rows of red seats in front of them, also seen from behind.",
 	},
 	{
 		name: "going_in",
 		for: "place or object",
 		child: true,
 		when: "a vehicle one gets into: a bus, a train, a plane, a boat",
-		how: "the place or the vehicle, large, three-quarter angle, its open door in sight. The child, whole, is about to go in, seen from the side, holding the hand of an adult in a plain grey jumper and black trousers who stands just behind. The child's free hand holds the rail. What one always takes there is in sight, whole and in a bright colour, such as a suitcase beside a train or a plane, held by the adult's other hand.",
+		how: "the vehicle, large, three-quarter angle, its open door in sight. The child, whole, and {adult} go in together: hand in hand, seen from the side, both turned towards the door, the adult's front foot already on the step or level with the child's, so that nobody seems to stay behind. What one always takes there is in sight, whole and in a bright colour, such as a suitcase each beside a train or a plane.",
 		example:
-			"A large red city bus fills most of the picture, seen whole from a three-quarter front angle, its front door open. At the door, the child is seen from the side in {their} {top}, {bottom} and {shoes}, one foot on the step and one on the ground, one hand on the rail of the door. {Their} other hand is held by an adult in a plain grey jumper and black trousers, who stands on the ground just behind {them}.",
+			"A large red city bus fills most of the picture, seen whole from a three-quarter front angle, its front door open. The child, in {their} {top}, {bottom} and {shoes}, and {adult}, get on together, hand in hand, both seen from the side and turned towards the door. The adult has one foot on the step and one hand on the rail of the door. The child, right beside, has one foot on the step too, and smiles.",
 	},
 	{
 		name: "place_and_whom_one_meets",
 		for: "place or object",
 		child: true,
 		when: "a place known by the person one sees there, and whose building says nothing: the doctor's, the dentist's, the hairdresser's",
-		how: "inside, never the building. The one big piece of furniture of the place, three-quarter angle, the child sitting on it, and the person at work on one side, in the clothes of the job, using on the child the one tool everyone knows: the doctor's stethoscope, the hairdresser's open scissors at the tips of the hair, the dentist's little round mirror. The tool is large enough to be seen at once. On the other side, the adult who came with the child, in a plain grey jumper and black trousers, holds the child's hand. Every arm can be followed to its hand.",
+		how: "inside, never the building. The one big piece of furniture of the place, three-quarter angle, the child sitting on it, and the person at work on one side, in the clothes of the job, using on the child the one tool everyone knows: the doctor's stethoscope, the hairdresser's open scissors at the tips of the hair, the dentist's little round mirror. The tool is large enough to be seen at once. On the other side, {adult}, who came with the child, holds the child's hand. Every arm can be followed to its hand.",
 		example:
-			"Inside a doctor's room, seen from a three-quarter angle. The child, in {their} {top}, {bottom} and {shoes}, sits on the edge of a green examination couch. At the right, a doctor in a white coat, a stethoscope in the ears, holds its round end against the child's {top} with one hand, the other hand resting on the couch. At the left, an adult in a plain grey jumper and black trousers stands close and holds the child's hand. The child's other hand lies flat on the couch.",
+			"Inside a doctor's room, seen from a three-quarter angle. The child, in {their} {top}, {bottom} and {shoes}, sits on the edge of a green examination couch. At the right, a doctor in a white coat, a stethoscope in the ears, holds its round end against the child's {top} with one hand, the other hand resting on the couch. At the left, {adult} stands close and holds the child's hand. The child's other hand lies flat on the couch.",
 	},
 	{
 		name: "place_with_its_people",

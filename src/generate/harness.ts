@@ -23,12 +23,15 @@ import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
 import { neverWithAChild } from "../recipe/decency.ts";
 import {
+	adultIn,
 	characterPrompt,
 	clothesIn,
 	fixPrompt,
 	picturePrompt,
 	type Scene,
 	sceneOf,
+	withAdult,
+	withAnyAdult,
 	wordsFor,
 } from "../recipe/prompt.ts";
 import {
@@ -141,6 +144,8 @@ export type Order = {
 	scene?: { text: string; withCharacter: boolean };
 	aliases?: readonly string[];
 	kind?: Kind;
+	/** The number of the adult to draw with the child, where one is needed. Otherwise each has their turn. */
+	adult?: number;
 	/** A photo of their own place or object, which goes to the picture provider. */
 	photo?: Bytes;
 };
@@ -197,9 +202,13 @@ export class Harness {
 
 	/** What the writer would draw for `label`, for a person who wants to change it before anything is drawn. */
 	async write(label: string): Promise<Written> {
-		return await this.#written({ label, kind: undefined }, false).catch((error: unknown) => {
+		return await this.#written(this.#told(label, undefined), false).catch((error: unknown) => {
 			throw error instanceof ProviderFailed ? new Refused(problemOf(error)) : error;
 		});
+	}
+
+	#told(label: string, kind: Kind | undefined): Told {
+		return { label, kind, namesAdult: this.#namedIn(label) !== undefined };
 	}
 
 	/** What the writer says of `label`, its scene checked. `withPhoto`: a photo of the place goes with it. */
@@ -217,7 +226,7 @@ export class Harness {
 	}
 
 	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
-	order({ label, by, scene, aliases, kind, photo, ...asked }: Order): number {
+	order({ label, by, scene, aliases, kind, photo, adult, ...asked }: Order): number {
 		// A person who wrote the scene, or gave the photo, has the idea already.
 		const wanted = asked.wanted ?? (scene === undefined && photo === undefined ? this.ideas : 1);
 		const db = this.#db;
@@ -252,6 +261,9 @@ export class Harness {
 				changeKind(db, concept.id, kind);
 			}
 			const source = scene === undefined ? "starter" : "person";
+			if (chosen !== undefined) {
+				chosen = { ...chosen, text: this.#accompanied(chosen.text, label, adult) };
+			}
 			const photoId =
 				cleanPhoto === undefined
 					? null
@@ -264,6 +276,7 @@ export class Harness {
 				sceneId: chosen === undefined ? null : keepScene(db, concept.id, chosen, source),
 				recipeVersion: recipe.version,
 				photoId,
+				adult,
 				wanted,
 				by,
 			});
@@ -291,19 +304,21 @@ export class Harness {
 	#again(conceptId: number, by: string, sceneId: number | null, wanted: number): number {
 		const recipe = this.#ready(wanted);
 		const photoId = this.#photoOf(conceptId);
-		const id = this.#insert({ conceptId, sceneId, recipeVersion: recipe.version, photoId, wanted, by });
+		const scene = sceneId === null ? undefined : sceneById(this.#db, sceneId);
+		const adult = (scene === undefined ? undefined : adultIn(scene.text)) ?? this.#adultOf(conceptId);
+		const id = this.#insert({ conceptId, sceneId, recipeVersion: recipe.version, photoId, adult, wanted, by });
 		this.#start(id);
 		return id;
 	}
 
-	/** Draws one picture from a scene a person changed. The earlier scenes stay. */
-	redraw(conceptId: number, by: string, text: string, withCharacter: boolean): number {
+	/** Draws one picture from a scene a person changed, or with another adult in it. The earlier scenes stay. */
+	redraw(conceptId: number, by: string, text: string, withCharacter: boolean, adult?: number): number {
 		const concept = conceptOf(this.#db, conceptId);
 		if (concept === undefined) {
 			throw new Refused("gone");
 		}
 		this.#ready(1);
-		const scene = sceneOf(concept.label, text, withCharacter);
+		const scene = sceneOf(concept.label, this.#accompanied(text, concept.label, adult), withCharacter);
 		return this.#again(conceptId, by, keepScene(this.#db, conceptId, scene, "person"), 1);
 	}
 
@@ -402,6 +417,38 @@ export class Harness {
 		return recipe;
 	}
 
+	/** The adult a person last chose for a concept: other ideas keep them. */
+	#adultOf(conceptId: number): number | undefined {
+		const row = this.#db.get<{ adult: number }>(
+			"SELECT adult FROM batches WHERE concept_id = :conceptId AND adult IS NOT NULL ORDER BY id DESC LIMIT 1",
+			{ conceptId },
+		);
+		return row?.adult;
+	}
+
+	/** The adult of the family whom `label` names, such as "papa" in "faire un câlin à papa". */
+	#namedIn(label: string): number | undefined {
+		const language = this.#language();
+		const words = ` ${compared(label, language)} `;
+		return currentRecipe(this.#db)?.character.adults.find(({ name }) => {
+			const normal = compared(name, language);
+			return normal !== "" && words.includes(` ${normal} `);
+		})?.id;
+	}
+
+	/**
+	 * `text` with one adult of the family in it, when it has any: the one asked for, or whom the words name, or else the
+	 * next in turn, so that a family sees each of its adults, which the count of scenes gives. One already in the scene stays, unless they left the family.
+	 */
+	#accompanied(text: string, label: string, asked?: number): string {
+		const db = this.#db;
+		const ids = currentRecipe(db)?.character.adults.map(({ id }) => id) ?? [];
+		const chosen = [asked, adultIn(text), this.#namedIn(label)].find((id) => id !== undefined && ids.includes(id));
+		const count = db.get<{ count: number }>("SELECT count(*) AS count FROM scenes")?.count ?? 0;
+		const id = chosen ?? ids[count % ids.length];
+		return id === undefined ? text : withAdult(text, id);
+	}
+
 	#photoOf(conceptId: number): number | null {
 		const row = this.#db.get<{ id: number }>(
 			`SELECT photos.id FROM photos JOIN batches ON photo_id = photos.id WHERE concept_id = :conceptId
@@ -418,14 +465,15 @@ export class Harness {
 		recipeVersion?: number;
 		photoId?: number | null;
 		parentId?: number;
+		adult?: number | undefined;
 		instruction?: string;
 		wanted: number;
 		by: string;
 	}): number {
 		return this.#db.insert(
-			`INSERT INTO batches (concept_id, draft_id, scene_id, recipe_version, photo_id, parent_id, instruction, wanted,
+			`INSERT INTO batches (concept_id, draft_id, scene_id, recipe_version, photo_id, parent_id, adult, instruction, wanted,
 				created_by, created_at)
-			 VALUES (:conceptId, :draftId, :sceneId, :recipeVersion, :photoId, :parentId, :instruction, :wanted, :by, :now)`,
+			 VALUES (:conceptId, :draftId, :sceneId, :recipeVersion, :photoId, :parentId, :adult, :instruction, :wanted, :by, :now)`,
 			{
 				conceptId: batch.conceptId ?? null,
 				draftId: batch.draftId ?? null,
@@ -433,6 +481,7 @@ export class Harness {
 				recipeVersion: batch.recipeVersion ?? null,
 				photoId: batch.photoId ?? null,
 				parentId: batch.parentId ?? null,
+				adult: batch.adult ?? null,
 				instruction: batch.instruction ?? null,
 				wanted: batch.wanted,
 				by: batch.by,
@@ -496,7 +545,7 @@ export class Harness {
 			(known.length === 0 || batch.photoId !== null ? await this.#firstScene(batch, concept) : undefined);
 		const ideas = own === undefined ? [] : [own];
 		if (ideas.length < batch.wanted) {
-			ideas.push(...(await this.#others(concept, batch.wanted - ideas.length)));
+			ideas.push(...(await this.#others(batch, concept, batch.wanted - ideas.length)));
 		}
 		const scenes = ideas.length > 0 ? ideas : known.slice(0, 1).map(({ id }) => id);
 		db.run("UPDATE batches SET scene_id = :sceneId WHERE id = :id", { id: batch.id, sceneId: scenes[0] ?? null });
@@ -507,19 +556,20 @@ export class Harness {
 	async #firstScene(batch: Batch, concept: Concept): Promise<number> {
 		const db = this.#db;
 		const { kind, aliases, scene, withCharacter } = await this.#written(
-			{ label: concept.label, kind: chosenKind(db, concept.id) },
+			this.#told(concept.label, chosenKind(db, concept.id)),
 			batch.photoId !== null,
 		);
 		return db.transaction(() => {
 			describeConcept(db, concept, { kind, aliases }, this.#language());
-			const sceneId = keepScene(db, concept.id, { text: scene, withCharacter }, "writer");
+			const text = this.#accompanied(scene, concept.label, batch.adult ?? undefined);
+			const sceneId = keepScene(db, concept.id, { text, withCharacter }, "writer");
 			db.run("UPDATE batches SET scene_id = :sceneId WHERE id = :id", { id: batch.id, sceneId });
 			return sceneId;
 		});
 	}
 
 	/** At most `count` scenes the concept has not had. One that may not be drawn is left out, and so are all if it fails. */
-	async #others({ id }: Concept, count: number): Promise<number[]> {
+	async #others(batch: Batch, { id }: Concept, count: number): Promise<number[]> {
 		const db = this.#db;
 		const { writer } = this;
 		const known = scenesOf(db, id);
@@ -529,16 +579,19 @@ export class Harness {
 			return [];
 		}
 		try {
-			const shown = known.slice(0, SCENES_SHOWN).map(({ text, withCharacter }) => ({ scene: text, withCharacter }));
+			const shown = known
+				.slice(0, SCENES_SHOWN)
+				.map(({ text, withCharacter }) => ({ scene: withAnyAdult(text), withCharacter }));
 			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-				this.#gate(() => writer.others(concept, shown, count)),
+				this.#gate(() => writer.others(this.#told(concept.label, concept.kind), shown, count)),
 			);
 			const kept = value.flatMap(({ scene, withCharacter }) => {
 				try {
+					const text = this.#accompanied(scene, concept.label, batch.adult ?? undefined);
 					return keepScene(
 						db,
 						id,
-						sceneOf(concept.label, scene, withCharacter && !neverWithAChild(concept.label)),
+						sceneOf(concept.label, text, withCharacter && !neverWithAChild(concept.label)),
 						"writer",
 					);
 				} catch (error) {
@@ -794,7 +847,8 @@ export class Harness {
 			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
 				this.#gate(() => writer.tighten(concept.label, scene.text, problems)),
 			);
-			return keepScene(db, conceptId, sceneOf(concept.label, value, scene.withCharacter), "tightened");
+			const text = this.#accompanied(value, concept.label, adultIn(scene.text));
+			return keepScene(db, conceptId, sceneOf(concept.label, text, scene.withCharacter), "tightened");
 		} catch (error) {
 			if (error instanceof LimitReached) {
 				throw error;

@@ -52,6 +52,21 @@ test("migration 1 makes an empty database one the app can use, and running it ag
 	again.close();
 });
 
+test("migration 2 lets a batch have its adult, and leaves those from before as they were", () => {
+	const path = join(dir, "adult.sqlite");
+	const old = new Database(path, 1);
+	old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES ('sauter', 'sauter', 'action', :NOW)", {
+		NOW,
+	});
+	old.run("INSERT INTO batches (concept_id, wanted, created_by, created_at) VALUES (1, 3, 'a@example.org', :NOW)", {
+		NOW,
+	});
+	old.close();
+	const db = new Database(path);
+	assert.deepEqual(db.all("SELECT wanted, adult FROM batches"), [{ wanted: 3, adult: null }]);
+	db.close();
+});
+
 test("a database from a newer Pipelette is refused and left as it is", () => {
 	const path = join(dir, "newer.sqlite");
 	const db = new Database(path);

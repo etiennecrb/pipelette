@@ -15,14 +15,19 @@ export type Written = { kind: Kind; withCharacter: boolean; scene: string; alias
 /** Another idea for a concept. */
 export type Idea = { scene: string; withCharacter: boolean };
 /** What the writer is told of a concept: its words, and its kind when it is known. */
-export type Told = { label: string; kind: Kind | undefined };
+export type Told = {
+	label: string;
+	kind: Kind | undefined;
+	/** The words name an adult of the family, whom `{adult}` then stands for. */
+	namesAdult?: boolean;
+};
 
 const SYSTEM = `You write the scene of one picture in a young child's picture bank. A picture is shown to the child at the moment an adult says the thing, so it must be understood at a glance, without any text. An image model draws your scene.
 
 First say what it is, since the picture is not about the same thing:
 - An action, something the child does ("prendre le goûter", "nager", "aller à la boulangerie"): the child is always in the picture, large, and the picture is about what they do.
 - A place or an object ("la piscine", "le vélo"): the picture is about the place or the object, whole and large. When it is known at a glance by itself, nobody is there. When it is not, such as a shop, which looks like any other, the child is there to make it understood, by what one gets, does or meets there. A child knows a place from where they live it: show it from the inside, with what one does there, and not by its front, which looks like any building's. Only a house, or a small shop whose window says it all, is shown from the street. The place stays larger than the child, who never hides what tells it. Show the people without whom the place makes no sense: many other children at school, at the canteen, where the child never eats alone at a table, or at the playground, sellers and buyers at the market, the doctor at the doctor's.
-  Every place has one or two signs that no other place has, large and in plain sight, and the scene names them. First ask which other place the picture could be taken for, then choose what settles it: a school is a whiteboard with the teacher at it and rows of small tables, not a yard, which could be a park, nor toys, which could be a bedroom; a hairdresser's is the open scissors cutting the hair, and the big mirror; a doctor's, the stethoscope and the couch; a canteen, the trays and the serving counter, or it is taken for a classroom; a pharmacy, the green cross; a station, the train along its platform and the suitcase one travels with; a cinema, the big lit screen before rows of red seats.
+  Every place has one or two signs that no other place has, large and in plain sight, and the scene names them. First ask which other place the picture could be taken for, then choose what settles it: a school is a whiteboard with the teacher at it and rows of small tables, not a yard, which could be a park, nor toys, which could be a bedroom; a hairdresser's is the open scissors cutting the hair, and the big mirror; a doctor's, the stethoscope and the couch; a canteen, the trays and the serving counter, or it is taken for a classroom; a pharmacy, the green cross; a station, the train along its platform and the suitcases of the child and the adult, who leave together; a cinema, the big lit screen before rows of red seats.
 - An abstract word ("encore", "attends"): the child makes the gesture that goes with it.
 
 Then choose the framing that fits best among these, which are known to be drawn well. An action takes a framing marked action, and a place or an object one marked so. Keep its pose, its angle and its distance. Its example shows how to write a scene: change what it shows, not how it is built.
@@ -43,8 +48,10 @@ Write the scene in plain English, in two to five short sentences, for one action
 - No feeling or explanation that cannot be seen.
 
 Rules that nothing changes:
-- The child is very young and is never alone where such a child does not go alone: in the street, in or in front of a shop, at the doctor's, the pharmacy or the hairdresser's, on or beside a bus, a train or a car, on the way to a place or coming back. An adult is then with them, right beside or holding their hand, dressed as in the examples, and the child stays the one we look at. At home, playing, on a bicycle or on a slide, the child may be alone.
-- Everyone else in the scene is fully dressed too, and does not look like the child: name the hair and the clothes of an adult who is near. Describe many people together, in one sentence.
+- The child is very young and is never alone where such a child does not go alone: in the street, in or in front of a shop, at the doctor's, the pharmacy or the hairdresser's, on or beside a bus, a train or a car, on the way to a place or coming back. An adult is then with them, right beside or holding their hand, and the child stays the one we look at. At home, playing, on a bicycle or on a slide, the child may be alone.
+- Nothing in the picture may worry a child: nobody leaves, is left behind, lost, hurt, crying, angry or afraid, and nothing threatens, unless the adult's words say just that. Ask what else the picture could tell, and rule it out. Where people travel or part, such as a station, an airport or a school gate, an adult who faces the child or stays behind says goodbye: there the adult and the child travel together, side by side, hand in hand, turned the same way and doing the same thing, each with their own bag or suitcase. At the doctor's or the dentist's the child is calm, and the adult close.
+- The adult who is with the child is of their family, and looks the same in every picture. Write {adult} once, at their first mention: it stands for "an adult" and their whole description, so add no hair, no clothes and no "an" to it. Then say "the adult", never "he", "she", "mother" or "father": a family chooses who it is. There is one {adult} at most. Someone else whom the words name, such as a grandfather or a friend, is described in full instead.
+- Everyone else in the scene is fully dressed too, and does not look like the child: name the hair and the clothes of another adult who is near, such as a doctor, and give them no grey or brown jumper. Describe many people together, in one sentence.
 - The child never holds, and is never near, what is dangerous for a child: medicine unless an adult gives it, a sharp knife or pointed scissors unless a hairdresser holds them, a match, a hot pan, a road with cars.
 - The child is always fully dressed.
 - A bath, a shower, a toilet, a potty, undressing and anything of that sort are drawn as the place or the object, with nobody: shows_child is false, and no person is named in the scene.
@@ -101,14 +108,16 @@ const TIGHTENED = {
 	schema: { type: "object", additionalProperties: false, required: ["scene"], properties: { scene: SCENE } },
 };
 
-/** What a person chose for the concept, or the writer said of it before. */
-const kindLine = (kind: Kind | undefined) => (kind === undefined ? "" : `\nIts kind is known: ${kind}.`);
+/** What is known of the concept: the kind a person chose or the writer said before, and whom it names. */
+const known = ({ kind, namesAdult }: Told) =>
+	(kind === undefined ? "" : `\nIts kind is known: ${kind}.`) +
+	(namesAdult === true ? "\nThe adult these words name is the one {adult} stands for: they are in the scene." : "");
 
-function conceptQuestion({ label, kind }: Told, language: SpokenLanguage, withPhoto: boolean): Question {
+function conceptQuestion(told: Told, language: SpokenLanguage, withPhoto: boolean): Question {
 	const name = SPOKEN_LANGUAGE_NAMES[language];
 	return {
 		system: SYSTEM,
-		text: `What the adult says, in ${name}: ${JSON.stringify(label)}${kindLine(kind)}
+		text: `What the adult says, in ${name}: ${JSON.stringify(told.label)}${known(told)}
 
 Write its scene. Then list, in ${name}, up to 12 short forms an adult says to the child for it: the infinitive, the imperative said to one child ("mets tes chaussures"), the present. Never a past form, which speaks of something done. Never one word that often means something else, and never a form that names another action.${
 			withPhoto
@@ -152,14 +161,14 @@ function bothWays(scenes: readonly Idea[]): string {
 	return `The place or the object stays what each picture is about.${missing.map((one) => ` This is required: ${one}.`).join("")}`;
 }
 
-function othersQuestion({ label, kind }: Told, scenes: readonly Idea[], count: number): Question {
+function othersQuestion(told: Told, scenes: readonly Idea[], count: number): Question {
 	const about =
-		kind !== undefined && isOfAThing(kind)
+		told.kind !== undefined && isOfAThing(told.kind)
 			? bothWays(scenes)
 			: "The child is in each of them, unless a rule forbids it.";
 	return {
 		system: SYSTEM,
-		text: `The adult says ${JSON.stringify(label)}.${kindLine(kind)}
+		text: `The adult says ${JSON.stringify(told.label)}.${known(told)}
 These scenes show it already:
 ${scenes.map(({ scene, withCharacter }) => `- (${withCharacter ? "with the child" : "nobody"}) ${scene}`).join("\n")}
 
@@ -177,7 +186,7 @@ ${scene}
 The pictures drawn from it had these faults:
 ${problems.map((problem) => `- ${problem}`).join("\n")}
 
-Write the scene again, changing only what avoids these faults: a simpler pose, each hand's place, fewer objects, or a clearer angle. Keep the action, and keep whether the child is in it.`,
+Write the scene again, changing only what avoids these faults: a simpler pose, each hand's place, fewer objects, or a clearer angle. Keep the action, whether the child is in it, and {adult_1} or any such word as it is.`,
 		schema: TIGHTENED,
 	};
 }

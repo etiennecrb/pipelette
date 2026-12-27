@@ -3,7 +3,8 @@ import type { Card, Concept } from "../../bank/bank.ts";
 import type { Batch, Candidate, SceneRow } from "../../generate/batches.ts";
 import { DEFECTS, type Defect, defectsOf, failed, type Question } from "../../generate/checks.ts";
 import { type Text, t } from "../../i18n.ts";
-import { SCENE_MAX } from "../../recipe/prompt.ts";
+import { adultIn, SCENE_MAX } from "../../recipe/prompt.ts";
+import type { Adult } from "../../recipe/recipes.ts";
 import { dollars, type Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
@@ -47,6 +48,8 @@ export type ReviewView = {
 	otherIdeas: boolean;
 	hasPhoto: boolean;
 	canDraw: boolean;
+	/** Who may be with the child, in a changed scene. */
+	adults: readonly Adult[];
 	/** The most another try may cost, and one picture from a changed scene. */
 	cost: number;
 	oneCost: number;
@@ -229,7 +232,11 @@ function Decide({
 /** Opens the panel that changes a picture's scene, with that scene in it. */
 function EditScene({ scene, icon, language }: { scene: SceneRow; icon?: boolean; language: Language }) {
 	const label = t(language, "sceneEdit");
-	const told = { "data-scene": scene.text, "data-character": scene.withCharacter ? "1" : "0" };
+	const told = {
+		"data-scene": scene.text,
+		"data-character": scene.withCharacter ? "1" : "0",
+		"data-adult": adultIn(scene.text) ?? "",
+	};
 	return icon === true ? (
 		<button
 			class="btn absolute end-12 top-2"
@@ -439,6 +446,16 @@ function SceneSheet({ view, language }: { view: ReviewView; language: Language }
 					<Field id="scene" label={t(language, "scene")} tip={t(language, "sceneEditTip")}>
 						<textarea id="scene" class="textarea" name="scene" rows={9} maxlength={SCENE_MAX} />
 					</Field>
+					{view.adults.length > 1 && (
+						<Field id="adult" label={t(language, "adultInScene")}>
+							<select id="adult" class="select" name="adult">
+								<option value="" hidden />
+								{view.adults.map(({ id, name }) => (
+									<option value={id}>{name}</option>
+								))}
+							</select>
+						</Field>
+					)}
 					<Check name="withCharacter" checked={false}>
 						{t(language, "sceneWithCharacter")}
 					</Check>

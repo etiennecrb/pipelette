@@ -175,4 +175,8 @@ export const MIGRATIONS: readonly string[] = [
 	) STRICT;
 	CREATE INDEX requests_by_day ON requests (day);
 	`,
+	`
+	-- The adult of the family a person chose for a batch, by their number in the recipe. NULL: each in turn.
+	ALTER TABLE batches ADD COLUMN adult INTEGER;
+	`,
 ];

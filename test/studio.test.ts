@@ -11,15 +11,23 @@ import { currentRecipe, useStarterRecipe } from "../src/recipe/recipes.ts";
 import { createApp } from "../src/server/app.tsx";
 import type { Services } from "../src/server/services.ts";
 import type { Send } from "../src/shared/request.ts";
-import { BY, fakeServices, jpeg, png } from "./fixtures.ts";
+import { ADULTS, BY, fakeServices, jpeg, png } from "./fixtures.ts";
 
 const HTML = { accept: "text/html", "accept-language": "en" };
 const WRITE = { "hx-request": "true", "accept-language": "en" };
 
-function start({ recipe = true, person = BY, send }: { recipe?: boolean; person?: string; send?: Send } = {}) {
+/** The family as a form sends it. */
+const family = {
+	adultId: ADULTS.map(() => ""),
+	adultName: ADULTS.map(({ name }) => name),
+	adultLooks: ADULTS.map(({ description }) => description),
+};
+
+type Start = { recipe?: boolean; person?: string; send?: Send; adults?: typeof ADULTS };
+function start({ recipe = true, person = BY, send, adults = ADULTS }: Start = {}) {
 	const services: Services = fakeServices();
 	if (recipe) {
-		useStarterRecipe(services.db, BY);
+		useStarterRecipe(services.db, BY, adults);
 	}
 	const app = createApp(services, { identify: async () => person, owner: BY, ...(send ? { send } : {}) });
 	const post = (path: string, fields: Record<string, string | string[] | Blob> = {}) => {
@@ -53,7 +61,10 @@ test("the first start leads the owner to a character, then to its pictures, whic
 	const first = await get("/studio");
 	assert.equal(first.response.headers.get("location"), "/studio/recipe");
 	assert.match((await get("/studio/recipe")).text, /Use this character/);
-	assert.equal((await post("/studio/recipe/starter")).headers.get("hx-redirect"), "/studio/starter");
+	assert.equal((await post("/studio/recipe/starter")).status, 422, "not before the family has said who it is");
+	assert.equal(currentRecipe(db), undefined);
+	assert.equal((await post("/studio/recipe/starter", family)).headers.get("hx-redirect"), "/studio/starter");
+	assert.deepEqual(currentRecipe(db)?.character.adults, ADULTS);
 	assert.equal(activeCards(db).length, 0);
 	await post("/studio/starter/pictures", { label: ["dormir", "mettre son manteau"] });
 	assert.deepEqual(
@@ -202,6 +213,39 @@ test("a pictogram becomes a card with its credit, shown when it is printed, and 
 	]);
 });
 
+test("each picture has the adult a person chose, a family changes who it is, and none is drawn before it has said so", async () => {
+	const { make, get, post, db } = start();
+	const scene = { scene: "The child stands and holds the hand of {adult}.", withCharacter: "1" };
+	assert.match((await get("/studio/new")).text, /Each in turn.*Mamie.*Tonton/s);
+	const { path, conceptId, candidates } = await make("donner la main", { ...scene, adult: "2" });
+	assert.match(candidates[0]?.prompt ?? "", /the hand of an adult \(un homme chauve/);
+	assert.match((await get(path)).text, /data-adult="2"/);
+	await post(`${path}/scene`, { ...scene, scene: "The child holds the hand of {adult_2}.", adult: "1" });
+	const [again] = batchesOf(db, conceptId);
+	assert.match(
+		candidatesOf(db, again?.id ?? 0)[0]?.prompt ?? "",
+		/the hand of an adult \(a woman with short white hair/,
+	);
+
+	const { character, style } = currentRecipe(db) ?? assert.fail();
+	const { adults: _, ...rest } = character;
+	const change = (adults: Record<string, string[]>) => post("/studio/recipe", { ...rest, style, ...adults });
+	await change({ adultId: ["2", ""], adultName: ["Tonton", "Nounou"], adultLooks: ["bald, brown jumper", "red hair"] });
+	assert.deepEqual(
+		currentRecipe(db)?.character.adults.map(({ id, name }) => [id, name]),
+		[
+			[2, "Tonton"],
+			[3, "Nounou"],
+		],
+		"a number is never another person's",
+	);
+	assert.equal((await change({})).status, 422);
+
+	const upgraded = start({ adults: [] });
+	assert.equal((await upgraded.get("/studio/new")).response.headers.get("location"), "/studio/recipe");
+	assert.equal((await upgraded.post("/studio/upload/order", { label: "manger" })).status, 422);
+});
+
 test("an own character is chosen among proposals, becomes the reference, and its drawing is deleted", async () => {
 	const { post, get, harness, db } = start({ recipe: false });
 	const answer = await post("/studio/upload/character", {
@@ -214,6 +258,7 @@ test("an own character is chosen among proposals, becomes the reference, and its
 		coat: "blue raincoat",
 		hat: "blue cap",
 		gloves: "blue gloves",
+		...family,
 		swimsuit: "red",
 		style: "Watercolour, plain white background.",
 		drawing: new Blob([jpeg()]),

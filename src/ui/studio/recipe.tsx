@@ -1,10 +1,19 @@
 import type { Child } from "hono/jsx";
 import { type Text, t } from "../../i18n.ts";
 import { SUIT_COLOURS, type SuitColour } from "../../recipe/decency.ts";
-import { type Character, FIELD_MAX, PRONOUNS, type Recipe, STYLE_MAX } from "../../recipe/recipes.ts";
+import {
+	ADULT_NAME_MAX,
+	type Adult,
+	type Character,
+	FIELD_MAX,
+	PRONOUNS,
+	type Recipe,
+	STYLE_MAX,
+} from "../../recipe/recipes.ts";
 import { dollars, type Language, locale } from "../../shared/language.ts";
+import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { Field, FilePick, Fold, type Frame, Heading, Studio } from "./layout.tsx";
+import { Field, FilePick, Fold, type Frame, Heading, Studio, Tip } from "./layout.tsx";
 import { type BatchView, NoPicture, Paused } from "./review.tsx";
 
 const SUIT_TEXT = {
@@ -21,6 +30,91 @@ const PRONOUN_TEXT = { she: "pronounShe", he: "pronounHe", they: "pronounThey" }
 	Text
 >;
 
+function AdultFields({
+	adult,
+	disabled,
+	language,
+}: {
+	adult: Adult | undefined;
+	disabled: boolean;
+	language: Language;
+}) {
+	return (
+		<div class="adult grid gap-3">
+			<div class="flex items-end gap-3">
+				<label class="grid min-w-0 flex-1 gap-2 text-sm font-medium">
+					{t(language, "adultName")}
+					<input type="hidden" name="adultId" value={adult?.id ?? ""} disabled={disabled} />
+					<input
+						class="input font-normal"
+						type="text"
+						name="adultName"
+						value={adult?.name ?? ""}
+						placeholder={t(language, "adultNameExample")}
+						maxlength={ADULT_NAME_MAX}
+						required
+						disabled={disabled}
+						autocomplete="off"
+					/>
+				</label>
+				{!disabled && (
+					<button
+						class="btn"
+						data-variant="ghost"
+						data-size="icon"
+						type="button"
+						aria-label={t(language, "adultRemove")}
+						data-remove=".adult"
+					>
+						<Icon name="close" />
+					</button>
+				)}
+			</div>
+			<label class="grid gap-2 text-sm font-medium">
+				{t(language, "adultLooks")}
+				<textarea
+					class="textarea font-normal"
+					name="adultLooks"
+					rows={2}
+					placeholder={t(language, "adultLooksExample")}
+					maxlength={FIELD_MAX}
+					required
+					disabled={disabled}
+				>
+					{adult?.description ?? ""}
+				</textarea>
+			</label>
+		</div>
+	);
+}
+
+/** Who is with the child: any family, in its own words. A page has them once, and each of its forms sends them. */
+function Adults({ adults, disabled, language }: { adults: readonly Adult[]; disabled: boolean; language: Language }) {
+	const shown = adults.length > 0 || disabled ? adults : [undefined];
+	return (
+		<fieldset id="adults" class="grid min-w-0 gap-6">
+			<legend class="flex items-center gap-1.5 pb-3 font-semibold">
+				{t(language, "adults")}
+				<Tip>{t(language, "adultsTip")}</Tip>
+			</legend>
+			{shown.map((adult) => (
+				<AdultFields adult={adult} disabled={disabled} language={language} />
+			))}
+			{!disabled && (
+				<>
+					<template id="one-adult">
+						<AdultFields adult={undefined} disabled={false} language={language} />
+					</template>
+					<button class="btn w-fit" data-variant="outline" data-size="sm" type="button" data-add="one-adult">
+						<Icon name="add" />
+						{t(language, "adultAdd")}
+					</button>
+				</>
+			)}
+		</fieldset>
+	);
+}
+
 function CharacterFields({
 	character,
 	style,
@@ -34,7 +128,7 @@ function CharacterFields({
 	disabled?: boolean;
 	language: Language;
 }) {
-	const line = (name: Exclude<keyof Character, "pronoun" | "swimsuit">, label: Text) => (
+	const line = (name: Exclude<keyof Character, "pronoun" | "swimsuit" | "adults">, label: Text) => (
 		<Field id={`${id}-${name}`} label={t(language, label)}>
 			<input
 				id={`${id}-${name}`}
@@ -119,6 +213,7 @@ function OwnCharacter({
 		<form
 			class="grid gap-5"
 			hx-post="/studio/upload/character"
+			hx-include="#adults"
 			hx-encoding="multipart/form-data"
 			hx-disabled-elt="find button[type=submit]"
 		>
@@ -166,19 +261,22 @@ export function RecipePage({
 	if (recipe === undefined) {
 		return (
 			<Studio frame={frame} title={t(language, "characterChoose")} at="/studio/recipe">
-				<div class="mx-auto grid max-w-md gap-8">
+				<div class="mx-auto grid max-w-lg gap-8">
 					<div class="grid justify-items-center gap-5 text-center">
-						<div class="tile w-full">
+						<div class="tile w-full max-w-xs">
 							<img class="aspect-square w-full" src="/studio/starter-pictures/putting-on-shoes.jpg" alt="" />
 						</div>
 						<h1 class="text-2xl font-semibold tracking-tight">{t(language, "characterChoose")}</h1>
 						<p class="text-balance text-muted-foreground">{t(language, owner ? "characterChooseWhy" : "ownerOnly")}</p>
-						{owner && (
-							<button class="btn" data-size="lg" type="button" hx-post="/studio/recipe/starter">
+					</div>
+					{owner && (
+						<form class="grid gap-6" hx-post="/studio/recipe/starter">
+							<Adults adults={[]} disabled={false} language={language} />
+							<button class="btn" data-size="lg" type="submit">
 								{t(language, "characterStarterUse")}
 							</button>
-						)}
-					</div>
+						</form>
+					)}
 					{owner && <Fold title={t(language, "characterOwn")}>{own}</Fold>}
 				</div>
 			</Studio>
@@ -202,6 +300,7 @@ export function RecipePage({
 							disabled={!owner}
 							language={language}
 						/>
+						<Adults adults={recipe.character.adults} disabled={!owner} language={language} />
 						{owner && (
 							<button class="btn w-fit" type="submit">
 								{t(language, "save")}
