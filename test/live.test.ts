@@ -81,7 +81,7 @@ test("no file the live display is made of reaches the generation code or the stu
 	const files = [...seen].map((file) => relative(SRC, file));
 	assert.ok(files.includes("live/match.ts") && files.includes("ui/live.tsx"));
 	assert.deepEqual(
-		files.filter((file) => /^(generate|recipe|ui\/studio)\/|routes\/studio|services\.ts|arasaac/.test(file)),
+		files.filter((file) => /^(generate|recipe|ui\/studio)\/|routes\/studio|services\.ts/.test(file)),
 		[],
 	);
 	const script = readFileSync(join(SRC, "../public/app/live.js"), "utf8");

@@ -4,6 +4,8 @@ A picture bank for a young child, with a studio to make the pictures and a live 
 
 A child who has difficulties understanding speech is helped by a picture shown at the moment something is said, provided it is **always the same picture for the same thing**. A *pipelette* is a chatterbox: here, the adult talks and the pictures follow.
 
+It is for what can be seen: actions above all, even complex ones, then places and objects. An abstract word, such as "encore" or "attends", is better said with a sign.
+
 - **The studio.** An adult writes "se brosser les dents", clicks once, and picks among three different ideas, with the same invented child in the same style, each one checked for a third arm. There is no chat: when none is right, one asks for other ideas, fixes with a button, or edits the scene.
 - **The live display.** A parent holds a button and speaks. "Après on va à la piscine" shows the pool. "On ne va pas à la piscine" shows nothing.
 
@@ -51,4 +53,4 @@ It understands French only for now. It mishears, and it stays silent when it is 
 
 ## Licence
 
-Pipelette is under the [GNU Affero General Public License v3.0 only](LICENSE). The pictograms that an installation imports from ARASAAC are not part of it: they are by Sergio Palao, for [ARASAAC](https://arasaac.org), Government of Aragon, under CC BY-NC-SA 4.0.
+Pipelette is under the [GNU Affero General Public License v3.0 only](LICENSE).

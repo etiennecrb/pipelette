@@ -3,7 +3,6 @@
 
 import { createHash } from "node:crypto";
 import type { Hono } from "hono";
-import { CREDIT, fetchPictogram, searchPictograms } from "../../bank/arasaac.ts";
 import {
 	activeCard,
 	activeCards,
@@ -63,7 +62,6 @@ import {
 	recipes,
 	relativesOf,
 	starterConcepts,
-	starterPictograms,
 	starterPicture,
 	starterRecipe,
 	styleOf,
@@ -71,22 +69,13 @@ import {
 } from "../../recipe/recipes.ts";
 import { keptFrom, sameScene, sceneShown, sceneTyped, shownIn } from "../../recipe/wording.ts";
 import { isLanguage, type Language } from "../../shared/language.ts";
-import type { Send } from "../../shared/request.ts";
 import { compared, isSpokenLanguage } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
 import { BankPage, CardPage } from "../../ui/studio/bank.tsx";
 import { HistoryPage } from "../../ui/studio/history.tsx";
 import type { Frame } from "../../ui/studio/layout.tsx";
 import { type Filled, NewPage, SceneFields, UploadPage } from "../../ui/studio/new.tsx";
-import {
-	ArasaacPage,
-	type Pictogram,
-	PrintPage,
-	PrintSheet,
-	type ProviderLine,
-	SettingsPage,
-	StarterPage,
-} from "../../ui/studio/others.tsx";
+import { PrintPage, PrintSheet, type ProviderLine, SettingsPage, StarterPage } from "../../ui/studio/others.tsx";
 import { DraftPage, Proposals, RecipePage } from "../../ui/studio/recipe.tsx";
 import { Again, Batches, type BatchView, ReviewPage, type ReviewView, ToReviewPage } from "../../ui/studio/review.tsx";
 import {
@@ -151,7 +140,7 @@ function cropFrom(
 export function studioRoutes(
 	app: Hono<Env>,
 	{ db, harness, spending, providers }: Services,
-	{ unmatched, send }: { unmatched: Unmatched; send?: Send | undefined },
+	unmatched: Unmatched,
 ): void {
 	const canDraw = harness.images !== undefined;
 	const canWrite = harness.writer !== undefined;
@@ -837,58 +826,6 @@ export function studioRoutes(
 			harness.order({ label, by: c.get("person") });
 		}
 		return goTo(c, "/studio/review");
-	});
-
-	// ARASAAC.
-
-	app.get("/studio/arasaac", async (c) => {
-		const language = spoken(c);
-		const query = (c.req.query("q") ?? "").trim().slice(0, 60);
-		const taken = new Set(activeCards(db).flatMap(({ aliases }) => aliases.map((alias) => compared(alias, language))));
-		const found: Pictogram[] | undefined =
-			query === ""
-				? undefined
-				: (await searchPictograms(query, language, send)).map(({ id, label }) => ({ id, label, aliases: [] }));
-		const suggested = starterPictograms(language)
-			.filter(({ label }) => !taken.has(compared(label, language)))
-			.map(({ label, aliases, ids }) => ({ label, pictograms: ids.map((id) => ({ id, label, aliases })) }));
-		return page(
-			c,
-			<ArasaacPage frame={frameOf(c)} query={query} found={found} suggested={suggested} credit={CREDIT} />,
-		);
-	});
-
-	// Through the app: the page loads from no other site, and ARASAAC sees no one's browser.
-	app.get("/studio/arasaac/pictures/:id", async (c) => {
-		const picture = readPicture(await fetchPictogram(pathId(c), send));
-		return sendPicture(c, picture);
-	});
-
-	app.post("/studio/arasaac", async (c) => {
-		const form = await formOf(c);
-		const id = idOf(field(form, "id"));
-		if (id === undefined) {
-			throw new Refused("gone");
-		}
-		const language = spoken(c);
-		const label = labelOf(field(form, "label"), language);
-		const bytes = await fetchPictogram(id, send);
-		const cardId = db.transaction(() => {
-			const concept = keepConcept(db, { label, kind: "core", aliases: splitAliases(field(form, "aliases")) }, language);
-			return addCard(
-				db,
-				{
-					conceptId: concept.id,
-					pictureId: keepPicture(db, "arasaac", bytes),
-					source: "arasaac",
-					credit: CREDIT,
-					by: c.get("person"),
-					replace: false,
-				},
-				language,
-			);
-		});
-		return goTo(c, `/studio/cards/${cardId}`);
 	});
 
 	// Printing.

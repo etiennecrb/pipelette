@@ -5,13 +5,28 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Kind } from "../src/bank/bank.ts";
 import { Matcher } from "../src/live/match.ts";
-import { starterConcepts, starterPictograms } from "../src/recipe/recipes.ts";
+import { starterConcepts } from "../src/recipe/recipes.ts";
 import { compared, speech } from "../src/shared/speech/index.ts";
+
+/** The abstract words a family adds itself, each with the ways it is said. */
+const ABSTRACT: Record<string, string[]> = {
+	stop: ["arrête", "arrêtez"],
+	attendre: ["attends", "attendez"],
+	encore: [],
+	fini: ["c'est fini", "terminé"],
+	aide: ["aide-moi", "besoin d'aide"],
+	non: [],
+	oui: [],
+	maintenant: ["tout de suite"],
+	après: ["plus tard"],
+	doucement: ["moins fort"],
+	avant: [],
+};
 
 type Card = { id: number; label: string; kind: Kind; aliases: string[] };
 const cards: Card[] = [
 	...starterConcepts("fr"),
-	...starterPictograms("fr").map((core) => ({ ...core, kind: "core" as const })),
+	...Object.entries(ABSTRACT).map(([label, aliases]) => ({ label, aliases, kind: "core" as const })),
 ].map(({ label, kind, aliases }, index) => ({ id: index + 1, label, kind, aliases: [label, ...aliases] }));
 const matcher = new Matcher(cards, speech("fr"));
 

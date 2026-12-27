@@ -9,7 +9,7 @@ Pipelette is a self-hosted picture bank for a young child: an adult makes and ap
 ## Repository map
 
 - `src/config.ts`: every setting read from the environment, here alone. `src/i18n.ts`: every word of the interface.
-- `src/bank/`: cards, pictures, the family's settings, spending, ARASAAC. `src/recipe/`: the character, the style, the prompt, and what a child is never drawn in.
+- `src/bank/`: cards, pictures, the family's settings, spending. `src/recipe/`: the character, the style, the prompt, and what a child is never drawn in.
 - `src/generate/`: the harness, the writer, the reviewer, and `images/` for the picture providers.
 - `src/live/`: from sound to cards. `src/shared/`: what both halves use, `speech/` with one module per language included.
 - `src/db/`: the database and its migrations. `src/cli/`: `doctor`, `generate`, `backup`.
@@ -73,7 +73,7 @@ bash -c 'set -m; dir=$(mktemp -d /tmp/pipelette-agent.XXXXXX); DATA_DIR=$dir POR
 
 - **Type:** `feat` for new behaviour, `fix`, `docs` for words only, `test` for tests only, `refactor` for no change in behaviour, `chore` for the rest, such as dependencies, CI and tooling.
 - **Scope:** optional. The area touched, each also an `area:<scope>` label on issues:
-  - `bank`: cards, aliases, pictures, uploads, pictograms;
+  - `bank`: cards, aliases, pictures, uploads;
   - `recipe`: the character, the style, the rules, the prompt, the starter;
   - `generate`: the harness, the writer, the reviewer, the picture providers, the spending, the evals;
   - `studio`: the studio's pages;
@@ -94,6 +94,6 @@ bash -c 'set -m; dir=$(mktemp -d /tmp/pipelette-agent.XXXXXX); DATA_DIR=$dir POR
 ## Data and writing
 
 - No real person anywhere in the repository: no photo, no first name, no health detail. Write "a child". Tests and examples use made-up people.
-- Never commit an ARASAAC pictogram, nor send one to a model.
+- Never commit an ARASAAC pictogram, nor send one to a model: banks from before still have some.
 - Never mention anyone's own deployment, in the code, the docs, a commit, an issue or a pull request.
 - Code, docs and commits are in plain, short English sentences. File names are in English too, pictures included: only what a child hears or a person reads is in French.
