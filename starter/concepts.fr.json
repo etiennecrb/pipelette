@@ -9,29 +9,39 @@
     "picture": "washing-hands.jpg"
   },
   {
-    "label": "dormir",
-    "kind": "action",
-    "child": true,
-    "aliases": ["dormir", "dors", "dort", "au lit", "dodo", "la sieste", "se coucher", "couche-toi"],
-    "scene": "The child sleeps in a small wooden bed, seen from a three-quarter angle, eyes closed, head on the pillow, the blanket up to {their} chest, in {their} {pyjamas}, both arms on the blanket.",
-    "shown": "L’enfant dort dans un petit lit en bois, vu de trois quarts, les yeux fermés, la tête sur l’oreiller, la couverture remontée sur la poitrine, en {pyjamas}, les deux bras sur la couverture.",
-    "picture": "sleeping.jpg"
-  },
-  {
-    "label": "mettre ses chaussures",
+    "label": "se brosser les dents",
     "kind": "action",
     "child": true,
     "aliases": [
-      "mettre ses chaussures",
-      "mets tes chaussures",
-      "met ses chaussures",
-      "mettez vos chaussures",
-      "enfiler ses chaussures",
-      "enfile tes chaussures"
+      "se brosser les dents",
+      "brosser les dents",
+      "brosse tes dents",
+      "brosses les dents",
+      "se laver les dents",
+      "laver les dents",
+      "lave tes dents"
     ],
-    "scene": "The child puts on {their} shoes. The child sits on the floor in {their} {top} and {bottom}, one of {their} {shoes} already on, pulling the other one onto {their} foot with both hands.",
-    "shown": "L’enfant met ses chaussures. L’enfant est assis par terre, en {top} et {bottom}, une de ses {shoes} déjà mise, et enfile l’autre à son pied avec les deux mains.",
-    "picture": "putting-on-shoes.jpg"
+    "scene": "The child brushes {their} teeth. The child is seen from the front, from the waist up, smiling wide with {their} teeth showing, one hand holding a green toothbrush with a little white foam against {their} front teeth. The other hand holds a white plastic cup at chest height.",
+    "shown": "L’enfant se brosse les dents. L’enfant est vu de face, à partir de la taille, avec un grand sourire qui montre ses dents, une main tenant une brosse à dents verte avec un peu de mousse blanche contre ses dents de devant. L’autre main tient un gobelet en plastique blanc à hauteur de poitrine.",
+    "picture": "brushing-teeth.jpg"
+  },
+  {
+    "label": "se coiffer",
+    "kind": "action",
+    "child": true,
+    "aliases": ["se coiffer", "coiffe-toi", "se brosser les cheveux", "brosser les cheveux", "brosse tes cheveux"],
+    "scene": "The child brushes {their} hair. The child sits on a small wooden chair, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}, one hand holding a hairbrush against {their} hair at the side of {their} head, the other hand flat on {their} knee.",
+    "shown": "L’enfant se coiffe. L’enfant est assis sur une petite chaise en bois, vu de trois quarts, en {top}, {bottom} et {shoes}, une main tenant une brosse contre ses cheveux, sur le côté de la tête, l’autre main à plat sur le genou.",
+    "picture": "brushing-hair.jpg"
+  },
+  {
+    "label": "se moucher",
+    "kind": "action",
+    "child": true,
+    "aliases": ["se moucher", "mouche-toi", "mouche ton nez", "se moucher le nez"],
+    "scene": "The child blows {their} nose. The child sits on a small wooden chair, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}, both hands holding a white tissue against {their} nose.",
+    "shown": "L’enfant se mouche. L’enfant est assis sur une petite chaise en bois, vu de trois quarts, en {top}, {bottom} et {shoes}, les deux mains tenant un mouchoir blanc contre son nez.",
+    "picture": "blowing-nose.jpg"
   },
   {
     "label": "s'habiller",
@@ -50,6 +60,22 @@
     "scene": "The child is getting dressed in the morning. The child wears {their} {top} and {bottom} and sits on the edge of a small wooden bed, pulling a white sock onto {their} foot with both hands. {Their} other foot is still bare. Next to {them} on the bed lies a neatly folded green jumper, ready to put on. {Their} {shoes} are on the floor.",
     "shown": "L’enfant s’habille le matin. L’enfant porte {top} et {bottom}, est assis au bord d’un petit lit en bois et enfile une chaussette blanche à son pied avec les deux mains. L’autre pied est encore sans chaussette. À côté, sur le lit, un pull vert bien plié est prêt à être mis. Ses {shoes} sont par terre.",
     "picture": "getting-dressed.jpg"
+  },
+  {
+    "label": "mettre ses chaussures",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "mettre ses chaussures",
+      "mets tes chaussures",
+      "met ses chaussures",
+      "mettez vos chaussures",
+      "enfiler ses chaussures",
+      "enfile tes chaussures"
+    ],
+    "scene": "The child puts on {their} shoes. The child sits on the floor in {their} {top} and {bottom}, one of {their} {shoes} already on, pulling the other one onto {their} foot with both hands.",
+    "shown": "L’enfant met ses chaussures. L’enfant est assis par terre, en {top} et {bottom}, une de ses {shoes} déjà mise, et enfile l’autre à son pied avec les deux mains.",
+    "picture": "putting-on-shoes.jpg"
   },
   {
     "label": "mettre son manteau",
@@ -85,7 +111,26 @@
       "en pyjama"
     ],
     "scene": "The child has just put on {their} pyjamas. The child stands beside a small wooden bed, seen from the front, in {their} {pyjamas}, both arms in the sleeves, both hands holding the hem of the top and pulling it straight. A white pillow is on the bed.",
-    "shown": "L’enfant vient de mettre son pyjama. L’enfant est debout à côté d’un petit lit en bois, vu de face, en {pyjamas}, les deux bras dans les manches, et tire le bas du haut avec les deux mains pour le mettre droit. Un oreiller blanc est sur le lit."
+    "shown": "L’enfant vient de mettre son pyjama. L’enfant est debout à côté d’un petit lit en bois, vu de face, en {pyjamas}, les deux bras dans les manches, et tire le bas du haut avec les deux mains pour le mettre droit. Un oreiller blanc est sur le lit.",
+    "picture": "putting-on-pyjamas.jpg"
+  },
+  {
+    "label": "dormir",
+    "kind": "action",
+    "child": true,
+    "aliases": ["dormir", "dors", "dort", "au lit", "dodo", "la sieste", "se coucher", "couche-toi"],
+    "scene": "The child sleeps in a small wooden bed, seen from a three-quarter angle, eyes closed, head on the pillow, the blanket up to {their} chest, in {their} {pyjamas}, both arms on the blanket.",
+    "shown": "L’enfant dort dans un petit lit en bois, vu de trois quarts, les yeux fermés, la tête sur l’oreiller, la couverture remontée sur la poitrine, en {pyjamas}, les deux bras sur la couverture.",
+    "picture": "sleeping.jpg"
+  },
+  {
+    "label": "mettre la table",
+    "kind": "action",
+    "child": true,
+    "aliases": ["mettre la table", "mets la table", "met la table", "mettre le couvert", "mets le couvert"],
+    "scene": "The child lays the table. The child, in {their} {top}, {bottom} and {shoes}, stands beside a small wooden table, seen from a three-quarter angle, and puts a white plate down on a cloth placemat with both hands, one on each side of the plate. A fork lies beside the placemat, and a cup stands on the table.",
+    "shown": "L’enfant met la table. L’enfant, en {top}, {bottom} et {shoes}, est debout à côté d’une petite table en bois, vu de trois quarts, et pose une assiette blanche sur un set en tissu avec les deux mains, une de chaque côté de l’assiette. Une fourchette est à côté du set, et un gobelet est sur la table.",
+    "picture": "laying-the-table.jpg"
   },
   {
     "label": "manger",
@@ -93,7 +138,8 @@
     "child": true,
     "aliases": ["manger", "mange", "manges", "mangez", "mangeons", "à table"],
     "scene": "The child eats a meal. The child sits on a chair at a small wooden table, seen from a three-quarter angle, one hand holding a fork with a piece of carrot just in front of {their} open mouth, the other hand resting flat on the table beside a white plate of pasta and carrots.",
-    "shown": "L’enfant mange un repas. L’enfant est assis sur une chaise à une petite table en bois, vu de trois quarts, une main tenant une fourchette avec un morceau de carotte juste devant sa bouche ouverte, l’autre main posée à plat sur la table, à côté d’une assiette blanche de pâtes et de carottes."
+    "shown": "L’enfant mange un repas. L’enfant est assis sur une chaise à une petite table en bois, vu de trois quarts, une main tenant une fourchette avec un morceau de carotte juste devant sa bouche ouverte, l’autre main posée à plat sur la table, à côté d’une assiette blanche de pâtes et de carottes.",
+    "picture": "eating.jpg"
   },
   {
     "label": "boire",
@@ -101,7 +147,8 @@
     "child": true,
     "aliases": ["boire", "bois", "boit", "buvez", "tu as soif"],
     "scene": "The child drinks water. The child stands, seen from the side, and holds a clear glass of water with both hands, one on each side, tilted against {their} lips. The glass is half full.",
-    "shown": "L’enfant boit de l’eau. L’enfant est debout, vu de profil, et tient un verre d’eau transparent à deux mains, une de chaque côté, penché contre ses lèvres. Le verre est à moitié plein."
+    "shown": "L’enfant boit de l’eau. L’enfant est debout, vu de profil, et tient un verre d’eau transparent à deux mains, une de chaque côté, penché contre ses lèvres. Le verre est à moitié plein.",
+    "picture": "drinking.jpg"
   },
   {
     "label": "prendre le goûter",
@@ -109,31 +156,17 @@
     "child": true,
     "aliases": ["prendre le goûter", "le goûter", "l'heure du goûter"],
     "scene": "The child has an afternoon snack outside. The child sits on a green garden bench, seen from the front, holding a slice of bread with jam in one hand, with one bite missing, and a small apple in the other hand on {their} lap.",
-    "shown": "L’enfant prend son goûter dehors. L’enfant est assis sur un banc de jardin vert, vu de face, une tartine de confiture déjà croquée dans une main, et une petite pomme dans l’autre, posée sur ses genoux."
-  },
-  {
-    "label": "se brosser les dents",
-    "kind": "action",
-    "child": true,
-    "aliases": [
-      "se brosser les dents",
-      "brosser les dents",
-      "brosse tes dents",
-      "brosses les dents",
-      "se laver les dents",
-      "laver les dents",
-      "lave tes dents"
-    ],
-    "scene": "The child brushes {their} teeth. The child is seen from the front, from the waist up, smiling wide with {their} teeth showing, one hand holding a green toothbrush with a little white foam against {their} front teeth. The other hand holds a white plastic cup at chest height.",
-    "shown": "L’enfant se brosse les dents. L’enfant est vu de face, à partir de la taille, avec un grand sourire qui montre ses dents, une main tenant une brosse à dents verte avec un peu de mousse blanche contre ses dents de devant. L’autre main tient un gobelet en plastique blanc à hauteur de poitrine."
+    "shown": "L’enfant prend son goûter dehors. L’enfant est assis sur un banc de jardin vert, vu de face, une tartine de confiture déjà croquée dans une main, et une petite pomme dans l’autre, posée sur ses genoux.",
+    "picture": "having-a-snack.jpg"
   },
   {
     "label": "ranger",
     "kind": "action",
     "child": true,
     "aliases": ["ranger", "range", "ranges", "rangez", "rangeons"],
-    "scene": "The child tidies up {their} toys. The child kneels on the floor beside a large open wooden toy box, seen from a three-quarter angle, lowering a brown teddy bear into the box with both hands. A ball and a toy car are already in the box.",
-    "shown": "L’enfant range ses jouets. L’enfant est à genoux par terre à côté d’un grand coffre à jouets en bois ouvert, vu de trois quarts, et pose un ours en peluche brun dans le coffre avec les deux mains. Un ballon et une petite voiture sont déjà dans le coffre."
+    "scene": "The child tidies up {their} toys. The child, in {their} {top}, {bottom} and {shoes}, stands beside a large open wooden toy box, seen from a three-quarter angle, and has just put a brown teddy bear in it: the bear sits in the box, and both of the child's hands rest on its rim.",
+    "shown": "L’enfant range ses jouets. L’enfant, en {top}, {bottom} et {shoes}, est debout à côté d’un grand coffre à jouets en bois ouvert, vu de trois quarts, et vient d’y poser un ours en peluche brun : l’ours est assis dans le coffre, et les deux mains de l’enfant sont posées sur le bord.",
+    "picture": "tidying-up.jpg"
   },
   {
     "label": "jouer",
@@ -141,7 +174,17 @@
     "child": true,
     "aliases": ["jouer", "joue", "joues", "jouez", "jouons"],
     "scene": "The child plays with building blocks. The child sits cross-legged on the floor, seen from the front, behind a tower of four large coloured wooden blocks, placing a fifth block on top with one hand, the other hand resting on {their} knee.",
-    "shown": "L’enfant joue aux cubes. L’enfant est assis en tailleur par terre, vu de face, derrière une tour de quatre grands cubes en bois colorés, et pose un cinquième cube au sommet d’une main, l’autre main sur le genou."
+    "shown": "L’enfant joue aux cubes. L’enfant est assis en tailleur par terre, vu de face, derrière une tour de quatre grands cubes en bois colorés, et pose un cinquième cube au sommet d’une main, l’autre main sur le genou.",
+    "picture": "playing.jpg"
+  },
+  {
+    "label": "dessiner",
+    "kind": "action",
+    "child": true,
+    "aliases": ["dessiner", "dessine", "dessines", "faire un dessin", "fais un dessin"],
+    "scene": "The child draws. The child, in {their} {top}, {bottom} and {shoes}, sits on a small wooden chair at a low wooden table, seen from a three-quarter angle, one hand holding a sheet of white paper flat on the table, the other hand holding a thick red crayon whose tip touches the paper.",
+    "shown": "L’enfant dessine. L’enfant, en {top}, {bottom} et {shoes}, est assis sur une petite chaise en bois à une table basse en bois, vu de trois quarts, une main tenant une feuille blanche à plat sur la table, l’autre main tenant un gros crayon rouge dont la pointe touche la feuille.",
+    "picture": "drawing.jpg"
   },
   {
     "label": "lire une histoire",
@@ -158,8 +201,20 @@
       "raconte une histoire",
       "l'histoire du soir"
     ],
-    "scene": "The child looks at a picture book. The child sits in a big green armchair, seen from the front, a large open book on {their} lap, one hand holding each side of the book, looking down at the pages. The pages show only a painted cat and a painted tree.",
-    "shown": "L’enfant regarde un livre d’images. L’enfant est assis dans un grand fauteuil vert, vu de face, un grand livre ouvert sur les genoux, une main de chaque côté du livre, les yeux sur les pages. Les pages ne montrent qu’un chat peint et un arbre peint."
+    "scene": "Close to us, the child sits on the near cushion of a green sofa, whole and larger than anyone, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. On the other cushion, a little behind, {adult} holds an open picture book towards the child. Its page shows only a painted bear. The child looks at the page and points at the bear with one hand, the other hand flat on {their} knee.",
+    "shown": "Tout près de nous, l’enfant est assis sur un canapé vert, vu en entier et de trois quarts, en {top}, {bottom} et {shoes}. Sur l’autre coussin, un peu en retrait, {adult} tient un livre d’images ouvert vers l’enfant. La page ne montre qu’un ours peint. L’enfant regarde la page et montre l’ours du doigt, l’autre main à plat sur le genou.",
+    "picture": "reading-a-story.jpg",
+    "adult": 2
+  },
+  {
+    "label": "faire un câlin",
+    "kind": "action",
+    "child": true,
+    "aliases": ["faire un câlin", "fais un câlin", "fais-moi un câlin", "un câlin", "un gros câlin"],
+    "scene": "{Adult} kneels upright on the floor, seen from a three-quarter angle. The child stands close behind the adult, in {their} {top}, {bottom} and {shoes}, both arms around the adult's shoulders, {their} hands on the adult's chest, {their} cheek beside the adult's face. The adult smiles and looks back at the child, and the child smiles too.",
+    "shown": "{Adult} est à genoux par terre, vu de trois quarts. L’enfant est debout tout contre son dos, en {top}, {bottom} et {shoes}, les deux bras autour des épaules de l’adulte, les mains sur sa poitrine, la joue près de son visage. L’adulte sourit et regarde l’enfant, qui sourit aussi.",
+    "picture": "hugging.jpg",
+    "adult": 2
   },
   {
     "label": "donner la main",
@@ -175,15 +230,134 @@
     "child": true,
     "aliases": ["dire au revoir", "dis au revoir", "dit au revoir", "au revoir"],
     "scene": "The child stands facing us, seen from the front, smiling, in {their} {top}, {bottom} and {shoes}. One arm is raised high to the side, the palm open towards us, waving goodbye. The other arm hangs down by {their} side. Nothing else is in the picture.",
-    "shown": "L’enfant est debout face à nous, vu de face, souriant, en {top}, {bottom} et {shoes}. Un bras est levé haut sur le côté, la paume ouverte vers nous, pour dire au revoir. L’autre bras pend le long du corps. Il n’y a rien d’autre dans l’image."
+    "shown": "L’enfant est debout face à nous, vu de face, souriant, en {top}, {bottom} et {shoes}. Un bras est levé haut sur le côté, la paume ouverte vers nous, pour dire au revoir. L’autre bras pend le long du corps. Il n’y a rien d’autre dans l’image.",
+    "picture": "waving-goodbye.jpg"
   },
   {
-    "label": "faire un câlin",
+    "label": "monter l'escalier",
     "kind": "action",
     "child": true,
-    "aliases": ["faire un câlin", "fais un câlin", "fais-moi un câlin", "un câlin", "un gros câlin"],
-    "scene": "The child hugs {adult}. The adult kneels on the floor. The child stands facing the adult, both seen from the side, both of {their} arms around the adult's neck, {their} cheek on the adult's shoulder, {their} smiling face turned towards us.",
-    "shown": "L’enfant fait un câlin à {adult}. L’adulte est à genoux par terre. L’enfant est debout face à l’adulte, les deux vus de profil, ses deux bras autour du cou de l’adulte, la joue sur son épaule, son visage souriant tourné vers nous."
+    "aliases": [
+      "monter l'escalier",
+      "monte l'escalier",
+      "monter les escaliers",
+      "monte les escaliers",
+      "monter les marches",
+      "monte les marches"
+    ],
+    "scene": "The child climbs the stairs. The child, in {their} {top}, {bottom} and {shoes}, is at the foot of a short wooden staircase, seen from a three-quarter angle, one foot on the first step and the other still on the floor, one hand on the handrail, the other arm hanging down by {their} side, looking up the stairs.",
+    "shown": "L’enfant monte l’escalier. L’enfant, en {top}, {bottom} et {shoes}, est au pied d’un petit escalier en bois, vu de trois quarts, un pied sur la première marche et l’autre encore par terre, une main sur la rampe, l’autre bras le long du corps, et regarde vers le haut.",
+    "picture": "climbing-stairs.jpg"
+  },
+  {
+    "label": "nager",
+    "kind": "action",
+    "child": true,
+    "aliases": ["nager", "nage", "nages", "aller nager"],
+    "scene": "The child sits on the tiled edge of a swimming pool, seen from a three-quarter angle, in {their} {top} and {shoes}, with only {their} feet in the clear blue water, making a small splash. Both hands hold a yellow foam board on {their} lap. A metal ladder goes down into the water beside the child.",
+    "shown": "L’enfant est assis au bord carrelé d’une piscine, vu de trois quarts, en {top} et {shoes}, avec seulement les pieds dans l’eau bleue et claire, et fait une petite éclaboussure. Ses deux mains tiennent une planche en mousse jaune sur ses genoux. Une échelle en métal descend dans l’eau à côté.",
+    "picture": "swimming.jpg"
+  },
+  {
+    "label": "jouer dans la neige",
+    "kind": "action",
+    "child": true,
+    "aliases": ["jouer dans la neige", "joue dans la neige", "la neige", "il neige", "une boule de neige"],
+    "scene": "The child plays in the snow. The child sits cross-legged on thick snow, seen from the front, in {their} {coat}, {hat} and {gloves}, both hands holding a large round snowball in front of {them}. Snow covers the ground, and a few snowflakes fall.",
+    "shown": "L’enfant joue dans la neige. L’enfant est assis en tailleur sur une épaisse couche de neige, vu de face, en {coat}, {hat} et {gloves}, et tient une grosse boule de neige avec les deux mains. La neige couvre le sol, et quelques flocons tombent.",
+    "picture": "playing-in-snow.jpg"
+  },
+  {
+    "label": "acheter du pain",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "acheter du pain",
+      "achète du pain",
+      "acheter le pain",
+      "acheter une baguette",
+      "chercher le pain",
+      "chercher du pain"
+    ],
+    "scene": "In a bakery with shelves of bread behind a wooden counter, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, stands in front and holds a baguette in a paper bag against {their} chest with both hands. {Adult} stands right behind the child, one hand on the child's shoulder, and gives a coin to the baker, a man with short black hair, a white shirt and a blue apron, who is behind the counter.",
+    "shown": "Dans une boulangerie avec des étagères de pains derrière un comptoir en bois, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, est devant et tient une baguette dans un sac en papier contre sa poitrine avec les deux mains. {Adult} est juste derrière, une main sur l’épaule de l’enfant, et donne une pièce au boulanger, un homme aux cheveux noirs et courts, en chemise blanche et tablier bleu, qui est derrière le comptoir.",
+    "picture": "buying-bread.jpg",
+    "adult": 2
+  },
+  {
+    "label": "choisir un gâteau",
+    "kind": "action",
+    "child": true,
+    "aliases": ["choisir un gâteau", "choisis un gâteau", "choisir ton gâteau", "choisis ton gâteau"],
+    "scene": "In a bakery, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, stands in front of a curved glass counter full of cakes and points at a round chocolate cake with one hand, the other hand on the edge of the counter. {Adult} stands right behind the child, one hand on the child's shoulder, and looks at the same cake.",
+    "shown": "Dans une boulangerie, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, est devant une vitrine arrondie remplie de gâteaux et montre du doigt un gâteau au chocolat tout rond, l’autre main sur le bord de la vitrine. {Adult} est juste derrière, une main sur l’épaule de l’enfant, et regarde le même gâteau.",
+    "picture": "choosing-a-cake.jpg",
+    "adult": 1
+  },
+  {
+    "label": "dire merci à la boulangère",
+    "kind": "action",
+    "child": true,
+    "aliases": ["dire merci à la boulangère", "dis merci à la boulangère", "merci à la boulangère"],
+    "scene": "In a bakery, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, holds a baguette in a paper bag with both hands and looks up, smiling, at the baker, a woman with short black hair, a light blue jumper and a white apron, who leans over the wooden counter and smiles back. {Adult} stands right behind the child, one hand on the child's shoulder.",
+    "shown": "Dans une boulangerie, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, tient une baguette dans un sac en papier avec les deux mains et lève les yeux en souriant vers la boulangère, une femme aux cheveux noirs et courts, en pull bleu clair et tablier blanc, penchée sur le comptoir en bois, qui lui sourit aussi. {Adult} est juste derrière, une main sur l’épaule de l’enfant.",
+    "picture": "thanking-the-baker.jpg",
+    "adult": 2
+  },
+  {
+    "label": "choisir un livre",
+    "kind": "action",
+    "child": true,
+    "aliases": ["choisir un livre", "choisis un livre", "choisir ton livre", "choisis ton livre", "emprunter un livre"],
+    "scene": "In a library, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, takes a picture book with a painted duck on its cover from a tall wooden shelf full of books, with both hands. {Adult} stands right beside the child, one hand on the shelf, and looks at the book. Nothing is written on the books.",
+    "shown": "Dans une bibliothèque, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, prend avec les deux mains un livre d’images, un canard peint sur la couverture, sur une haute étagère en bois pleine de livres. {Adult} est juste à côté, une main sur l’étagère, et regarde le livre. Rien n’est écrit sur les livres.",
+    "picture": "choosing-a-book.jpg",
+    "adult": 1
+  },
+  {
+    "label": "donner à manger aux poules",
+    "kind": "action",
+    "child": true,
+    "aliases": ["donner à manger aux poules", "donne à manger aux poules", "nourrir les poules"],
+    "scene": "On the grass of a farm, seen from a three-quarter angle, with a red wooden barn and a white fence far behind, the child, in {their} {top}, {bottom} and {shoes}, tips a small metal bucket of grain with both hands into a yellow bowl on the ground, where three white and brown hens eat. {Adult} stands right behind the child, one hand on the child's back.",
+    "shown": "Sur l’herbe d’une ferme, vue de trois quarts, avec une grange en bois rouge et une clôture blanche au loin, l’enfant, en {top}, {bottom} et {shoes}, verse avec les deux mains un petit seau de grain en métal dans une bassine jaune posée par terre, où trois poules blanches et brunes mangent. {Adult} est juste derrière, une main dans le dos de l’enfant.",
+    "picture": "feeding-hens.jpg",
+    "adult": 1
+  },
+  {
+    "label": "caresser le lapin",
+    "kind": "action",
+    "child": true,
+    "aliases": ["caresser le lapin", "caresse le lapin", "caresser un lapin"],
+    "scene": "On the grass of a farm, seen from the front, with a red wooden barn and a white fence far behind, the child, in {their} {top}, {bottom} and {shoes}, sits cross-legged and strokes the back of a small light grey rabbit with one hand, the other hand on {their} knee. {Adult} kneels right beside the child and holds the rabbit gently with one hand, the other hand on the child's back.",
+    "shown": "Sur l’herbe d’une ferme, vue de face, avec une grange en bois rouge et une clôture blanche au loin, l’enfant, en {top}, {bottom} et {shoes}, est assis en tailleur et caresse d’une main le dos d’un petit lapin gris clair, l’autre main sur le genou. {Adult} est à genoux juste à côté et tient doucement le lapin d’une main, l’autre main dans le dos de l’enfant.",
+    "picture": "stroking-a-rabbit.jpg",
+    "adult": 1
+  },
+  {
+    "label": "regarder les vaches",
+    "kind": "action",
+    "child": true,
+    "aliases": ["regarder les vaches", "regarde les vaches", "voir les vaches"],
+    "scene": "At a farm, seen from a three-quarter angle, with a red wooden barn far behind, the child, in {their} {top}, {bottom} and {shoes}, stands at a white wooden fence, both hands on it, and looks at a black and white cow and a brown cow, close on the other side. {Adult} stands right beside the child, one hand on the child's back, and looks at the cows too.",
+    "shown": "Dans une ferme, vue de trois quarts, avec une grange en bois rouge au loin, l’enfant, en {top}, {bottom} et {shoes}, est debout devant une clôture en bois blanc, les deux mains dessus, et regarde une vache noire et blanche et une vache brune, tout près de l’autre côté. {Adult} est juste à côté, une main dans le dos de l’enfant, et regarde les vaches aussi.",
+    "picture": "watching-cows.jpg",
+    "adult": 2
+  },
+  {
+    "label": "ramasser des champignons",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "ramasser des champignons",
+      "ramasse les champignons",
+      "ramasser les champignons",
+      "chercher des champignons"
+    ],
+    "scene": "In a forest with tall trees and brown leaves on the grass, seen from the front, the child, in {their} {top}, {bottom} and {shoes}, sits cross-legged and closes one hand around the thick pale stem of a large brown mushroom, the other hand on {their} knee. A wicker basket with two more brown mushrooms is on the grass. {Adult} kneels right beside the child, one hand on the basket's handle, and looks at the mushroom.",
+    "shown": "Dans une forêt avec de grands arbres et des feuilles brunes sur l’herbe, vue de face, l’enfant, en {top}, {bottom} et {shoes}, est assis en tailleur et entoure d’une main le gros pied clair d’un grand champignon brun, l’autre main sur le genou. Un panier en osier avec deux autres champignons bruns est sur l’herbe. {Adult} est à genoux juste à côté, une main sur l’anse du panier, et regarde le champignon.",
+    "picture": "picking-mushrooms.jpg",
+    "adult": 2
   },
   {
     "label": "école",
@@ -193,7 +367,8 @@
     "scene": "Inside a lively nursery school classroom, seen from a three-quarter angle. On the wall behind, large and in plain sight, a wide whiteboard in a metal frame, on which the teacher, standing beside it in a grey dress and black tights, draws a big blue sun with a marker. In front, close to us, the child sits at a small school table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper, a red school bag hanging on the back of {their} chair. Behind {them}, smaller, six other children, each with other hair and other clothes, sit at rows of small tables and look at the whiteboard.",
     "shown": "L’intérieur d’une classe de maternelle animée, vue de trois quarts. Sur le mur du fond, grand et bien visible, un large tableau blanc au cadre en métal, sur lequel la maîtresse, debout à côté, en robe grise et collants noirs, dessine un grand soleil bleu au feutre. Devant, près de nous, l’enfant est assis à une petite table d’école, en entier, le visage tourné vers nous, en {top}, {bottom} et {shoes}, une main dessinant sur une feuille avec un gros crayon rouge, l’autre à plat sur la feuille, un cartable rouge accroché au dossier de sa chaise. Derrière, plus petits, six autres enfants, chacun avec d’autres cheveux et d’autres vêtements, sont assis à des rangées de petites tables et regardent le tableau.",
     "place": "a nursery school classroom, with a wide whiteboard in a metal frame on the wall, and rows of small wooden tables and chairs",
-    "placeShown": "une classe de maternelle, avec un large tableau blanc au cadre en métal sur le mur, et des rangées de petites tables et chaises en bois"
+    "placeShown": "une classe de maternelle, avec un large tableau blanc au cadre en métal sur le mur, et des rangées de petites tables et chaises en bois",
+    "picture": "school.jpg"
   },
   {
     "label": "cantine",
@@ -203,7 +378,8 @@
     "scene": "Inside a lively school canteen, seen from a three-quarter angle, with long low tables. In front, close to us, the child sits at a long table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand holding a fork over a big blue canteen tray with compartments, which holds pasta, carrots, a yoghurt and a piece of bread, the other hand flat on the table. Three other children eat at the same table, one right beside the child on each side and one at its end, each with the same blue tray, and four more sit at a table behind, all with other hair and other clothes. At the back, large and in plain sight, a cook in a white hat and a white apron stands behind a serving counter and holds out a tray.",
     "shown": "L’intérieur d’une cantine d’école animée, vue de trois quarts, avec de longues tables basses. Devant, près de nous, l’enfant est assis à une longue table, en entier, le visage tourné vers nous, en {top}, {bottom} et {shoes}, une main tenant une fourchette au-dessus d’un grand plateau bleu à compartiments, avec des pâtes, des carottes, un yaourt et un morceau de pain, l’autre main à plat sur la table. Trois autres enfants mangent à la même table, un de chaque côté de l’enfant et un au bout, chacun avec le même plateau bleu, et quatre autres sont à une table derrière, tous avec d’autres cheveux et d’autres vêtements. Au fond, grand et bien visible, un cuisinier en toque et tablier blancs, derrière un comptoir, tend un plateau.",
     "place": "a school canteen, with long low tables, big blue trays with compartments, and a serving counter at the back",
-    "placeShown": "une cantine d’école, avec de longues tables basses, de grands plateaux bleus à compartiments, et un comptoir au fond"
+    "placeShown": "une cantine d’école, avec de longues tables basses, de grands plateaux bleus à compartiments, et un comptoir au fond",
+    "picture": "canteen.jpg"
   },
   {
     "label": "maison",
@@ -236,6 +412,87 @@
     "placeShown": "un magasin d’alimentation, avec des rayons pleins de légumes, de fruits et de lait, et des chariots"
   },
   {
+    "label": "boulangerie",
+    "kind": "place",
+    "child": true,
+    "aliases": ["boulangerie", "chez le boulanger", "chez la boulangère"],
+    "scene": "Inside a bakery, seen from a three-quarter angle, with wooden shelves of round loaves, baskets of baguettes and a curved glass counter full of cakes. In front, the child, in {their} {top}, {bottom} and {shoes}, slides a baguette into a paper bag with both hands. {Adult} stands right beside the child, holding a round loaf and another paper bag.",
+    "shown": "L’intérieur d’une boulangerie, vu de trois quarts, avec des étagères en bois pleines de pains ronds, des paniers de baguettes et une vitrine arrondie remplie de gâteaux. Devant, l’enfant, en {top}, {bottom} et {shoes}, glisse une baguette dans un sac en papier avec les deux mains. {Adult} est juste à côté, un pain rond et un autre sac en papier dans les mains.",
+    "place": "a bakery, with wooden shelves of round loaves, baskets of baguettes and a curved glass counter full of cakes",
+    "placeShown": "une boulangerie, avec des étagères en bois pleines de pains ronds, des paniers de baguettes et une vitrine arrondie remplie de gâteaux",
+    "picture": "bakery.jpg",
+    "adult": 2
+  },
+  {
+    "label": "bibliothèque",
+    "kind": "place",
+    "child": true,
+    "aliases": ["bibliothèque", "médiathèque"],
+    "scene": "Inside a library, seen from a three-quarter angle: tall brown wooden shelves full of books on both sides, a wooden desk and a trolley of books. In the middle, the child, in {their} {top}, {bottom} and {shoes}, stands and looks at an open picture book held with both hands. {Adult} stands right beside the child and reads another book. Nothing is written anywhere.",
+    "shown": "L’intérieur d’une bibliothèque, vu de trois quarts : de hautes étagères en bois brun pleines de livres des deux côtés, un bureau en bois et un chariot de livres. Au milieu, l’enfant, en {top}, {bottom} et {shoes}, est debout et regarde un livre d’images ouvert tenu à deux mains. {Adult} est juste à côté et lit un autre livre. Rien n’est écrit nulle part.",
+    "place": "a library, with tall brown wooden shelves full of plain books, a wooden desk and a wooden floor",
+    "placeShown": "une bibliothèque, avec de hautes étagères en bois brun pleines de livres unis, un bureau en bois et un parquet",
+    "picture": "library.jpg",
+    "adult": 2
+  },
+  {
+    "label": "chez le médecin",
+    "kind": "place",
+    "child": true,
+    "aliases": ["chez le médecin", "médecin", "chez le docteur", "docteur"],
+    "scene": "Inside a doctor's room, seen from a three-quarter angle, with a large green examination couch. The child, in {their} {top}, {bottom} and {shoes}, sits calmly on the edge of the couch. On the right, a doctor with short black hair, in a white coat over a blue shirt, listens to the child's chest through {their} {top} with a stethoscope. On the left, {adult} stands close to the child and holds {their} hand.",
+    "shown": "L’intérieur d’un cabinet de médecin, vu de trois quarts, avec un grand divan d’examen vert. L’enfant, en {top}, {bottom} et {shoes}, est assis calmement au bord du divan. À droite, un médecin aux cheveux noirs et courts, en blouse blanche sur une chemise bleue, écoute son cœur avec un stéthoscope posé sur {top}. À gauche, {adult} est tout près de l’enfant et lui tient la main.",
+    "place": "a doctor's room, with a large green examination couch, a stool on wheels and white cupboards",
+    "placeShown": "un cabinet de médecin, avec un grand divan d’examen vert, un tabouret à roulettes et des placards blancs",
+    "picture": "doctor.jpg",
+    "adult": 1
+  },
+  {
+    "label": "la gare",
+    "kind": "place",
+    "child": true,
+    "aliases": ["la gare", "une gare", "le train", "un train", "prendre le train"],
+    "scene": "A long white train stands along the platform of a station, seen from a three-quarter angle, with its door open, under a roof on metal posts. The child, in {their} {top}, {bottom} and {shoes}, and {adult} get on together, hand in hand, seen from the side and turned towards the door. A yellow suitcase stands on the platform beside the child, and a blue one beside the adult. Nothing is written on the train or on the platform.",
+    "shown": "Un long train blanc est le long du quai d’une gare, vu de trois quarts, la porte ouverte, sous un toit à poteaux de métal. L’enfant, en {top}, {bottom} et {shoes}, et {adult} montent ensemble, main dans la main, vus de côté et tournés vers la porte. Une valise jaune est sur le quai à côté de l’enfant, et une bleue à côté de l’adulte. Rien n’est écrit sur le train ni sur le quai.",
+    "place": "a station, with a long white train along a paved platform, under a roof on metal posts",
+    "placeShown": "une gare, avec un long train blanc le long d’un quai pavé, sous un toit à poteaux de métal",
+    "picture": "station.jpg",
+    "adult": 2
+  },
+  {
+    "label": "la ferme",
+    "kind": "place",
+    "child": false,
+    "aliases": ["la ferme", "une ferme"],
+    "scene": "A farm, seen from a little above at a three-quarter angle: a large red wooden barn with its doors open on hay, a white wooden fence, and green grass with a black and white cow and two sheep. Three hens walk on a brown path beside the barn. The place is empty of people.",
+    "shown": "Une ferme, vue d’un peu au-dessus et de trois quarts : une grande grange en bois rouge, les portes ouvertes sur du foin, une clôture en bois blanc, et de l’herbe verte avec une vache noire et blanche et deux moutons. Trois poules marchent sur un chemin brun à côté de la grange. Il n’y a personne.",
+    "place": "a farm, with a large red wooden barn, a white wooden fence and green grass",
+    "placeShown": "une ferme, avec une grande grange en bois rouge, une clôture en bois blanc et de l’herbe verte",
+    "picture": "farm.jpg"
+  },
+  {
+    "label": "piscine",
+    "kind": "place",
+    "child": false,
+    "aliases": ["piscine"],
+    "scene": "An indoor swimming pool, seen from the edge at a three-quarter angle, a little from above: clear blue water with small ripples, one metal ladder going down into it, and a yellow foam board and an orange swimming ring on the tiled floor beside it. The place is empty.",
+    "shown": "Une piscine couverte, vue du bord, de trois quarts et un peu d’en haut : de l’eau bleue et claire avec de petites vagues, une échelle en métal qui descend dedans, et, sur le carrelage à côté, une planche en mousse jaune et une bouée orange. L’endroit est vide.",
+    "place": "an indoor swimming pool, with clear blue water, one metal ladder going down into it, and a tiled floor around it",
+    "placeShown": "une piscine couverte, avec de l’eau bleue et claire, une échelle en métal qui descend dedans, et du carrelage autour",
+    "picture": "swimming-pool.jpg"
+  },
+  {
+    "label": "plage",
+    "kind": "place",
+    "child": false,
+    "aliases": ["plage"],
+    "scene": "A wide beach, seen from a little above at a three-quarter angle: golden sand fills most of the picture, with a calm blue sea and small waves along the back. A large parasol with red and yellow stripes stands on the sand, with a red bucket and a yellow spade beside it. The place is empty.",
+    "shown": "Une grande plage, vue d’un peu au-dessus et de trois quarts : du sable doré remplit presque toute l’image, avec une mer bleue et calme et de petites vagues au fond. Un grand parasol à rayures rouges et jaunes est planté dans le sable, avec un seau rouge et une pelle jaune à côté. L’endroit est vide.",
+    "place": "a wide beach, with golden sand and a calm blue sea along the back",
+    "placeShown": "une grande plage, avec du sable doré et une mer bleue et calme au fond",
+    "picture": "beach.jpg"
+  },
+  {
     "label": "voiture",
     "kind": "object",
     "child": false,
@@ -249,7 +506,18 @@
     "child": true,
     "aliases": ["vélo"],
     "scene": "A small red bicycle with training wheels, seen whole from the side at a slight angle. The child, in {their} {top}, {bottom}, {shoes} and a blue helmet, sits on its saddle, both hands on the handlebar and one foot on the pedal we see.",
-    "shown": "Un petit vélo rouge à petites roues, vu en entier, de côté, légèrement de biais. L’enfant, en {top}, {bottom}, {shoes} et casque bleu, est assis sur la selle, les deux mains sur le guidon et un pied sur la pédale que l’on voit."
+    "shown": "Un petit vélo rouge à petites roues, vu en entier, de côté, légèrement de biais. L’enfant, en {top}, {bottom}, {shoes} et casque bleu, est assis sur la selle, les deux mains sur le guidon et un pied sur la pédale que l’on voit.",
+    "picture": "bicycle.jpg"
+  },
+  {
+    "label": "bus",
+    "kind": "object",
+    "child": true,
+    "aliases": ["bus", "prendre le bus", "l'autobus"],
+    "scene": "A large blue city bus fills most of the picture, seen whole from a three-quarter angle, with its front door open and rows of seats behind its wide windows. The child, in {their} {top}, {bottom} and {shoes}, and {adult} get on together, hand in hand, seen from the side and turned towards the door, each with one foot on the step. Nothing is written on the bus.",
+    "shown": "Un grand bus de ville bleu remplit presque toute l’image, vu en entier, de trois quarts, la porte avant ouverte et des rangées de sièges derrière ses grandes vitres. L’enfant, en {top}, {bottom} et {shoes}, et {adult} montent ensemble, main dans la main, vus de côté et tournés vers la porte, chacun un pied sur la marche. Rien n’est écrit sur le bus.",
+    "picture": "bus.jpg",
+    "adult": 2
   },
   {
     "label": "doudou",
@@ -257,17 +525,8 @@
     "child": true,
     "aliases": ["doudou"],
     "scene": "A soft toy rabbit, light grey, with long floppy ears, a little worn, its face and its ears fully visible. The child sits on the floor, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}, hugging it against {their} chest with both arms, {their} cheek on its head.",
-    "shown": "Un lapin en peluche gris clair, aux longues oreilles tombantes, un peu usé, le visage et les oreilles bien visibles. L’enfant est assis par terre, vu de trois quarts, en {top}, {bottom} et {shoes}, et le serre contre sa poitrine avec les deux bras, la joue sur sa tête."
-  },
-  {
-    "label": "piscine",
-    "kind": "place",
-    "child": false,
-    "aliases": ["piscine"],
-    "scene": "An indoor swimming pool, seen from the edge at a three-quarter angle, a little from above: clear blue water with small ripples, one metal ladder going down into it, and a yellow foam board and an orange swimming ring on the tiled floor beside it. The place is empty.",
-    "shown": "Une piscine couverte, vue du bord, de trois quarts et un peu d’en haut : de l’eau bleue et claire avec de petites vagues, une échelle en métal qui descend dedans, et, sur le carrelage à côté, une planche en mousse jaune et une bouée orange. L’endroit est vide.",
-    "place": "an indoor swimming pool, with clear blue water, one metal ladder going down into it, and a tiled floor around it",
-    "placeShown": "une piscine couverte, avec de l’eau bleue et claire, une échelle en métal qui descend dedans, et du carrelage autour"
+    "shown": "Un lapin en peluche gris clair, aux longues oreilles tombantes, un peu usé, le visage et les oreilles bien visibles. L’enfant est assis par terre, vu de trois quarts, en {top}, {bottom} et {shoes}, et le serre contre sa poitrine avec les deux bras, la joue sur sa tête.",
+    "picture": "soft-toy.jpg"
   },
   {
     "label": "bain",

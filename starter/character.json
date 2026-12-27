@@ -14,5 +14,17 @@
     "siblings": []
   },
   "style": "Realistic children's picture book illustration, natural proportions and anatomy, soft light, gentle colours, plain white background. Not a photo, not 3D, not a flat cartoon.",
-  "reference": "putting-on-shoes.jpg"
+  "reference": "putting-on-shoes.jpg",
+  "family": [
+    {
+      "id": 1,
+      "name": "Mum",
+      "description": "a woman with long brown hair tied in a ponytail, plain grey jumper, black trousers, black shoes"
+    },
+    {
+      "id": 2,
+      "name": "Dad",
+      "description": "a man with short brown hair and a short beard, plain brown jumper, beige trousers, brown shoes"
+    }
+  ]
 }

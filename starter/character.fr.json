@@ -9,5 +9,17 @@
     "hat": "bonnet de laine rose à pompon",
     "gloves": "gants de laine roses"
   },
-  "style": "Illustration réaliste de livre pour enfants, proportions et anatomie naturelles, lumière douce, couleurs tendres, fond blanc uni. Pas une photo, pas de 3D, pas un dessin animé aux couleurs plates."
+  "style": "Illustration réaliste de livre pour enfants, proportions et anatomie naturelles, lumière douce, couleurs tendres, fond blanc uni. Pas une photo, pas de 3D, pas un dessin animé aux couleurs plates.",
+  "family": [
+    {
+      "id": 1,
+      "name": "Maman",
+      "description": "une femme aux longs cheveux bruns attachés en queue de cheval, pull gris uni, pantalon noir, chaussures noires"
+    },
+    {
+      "id": 2,
+      "name": "Papa",
+      "description": "un homme aux cheveux bruns courts et à la barbe courte, pull marron uni, pantalon beige, chaussures marron"
+    }
+  ]
 }
