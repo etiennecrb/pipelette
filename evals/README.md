@@ -39,6 +39,8 @@ Its questions changed again the same day, to hold the child to their own clothes
 
 A third time, it was asked whether the adult is the one the family described. A first wording was too strict: it flagged a shirt collar and a doctor's own clothes, and had two pictures drawn again for nothing. The one kept flagged none of 8 new pictures, flagged both of 2 that were said to show the other adult, and still flagged the two rejected pictures 6 times out of 6. The approved pictures of a red coat and of yellow pyjamas are kept here for that: the starter has others since, in the colours of its clothes.
 
+It then wrote its reasons in French, in five looks at each picture. It flagged the rejected ones 9 times out of 10, 8 of them for the hands, and no approved one in 25 looks. The one it missed was an impossible hand. It cost $0.11.
+
 Add the pictures you reject to make it say more: only ones of an invented child, never a photo.
 
 ## The framings
@@ -75,7 +77,7 @@ What was learned by looking:
 
 A person marked nineteen of the pictures and approved 17. The two rejected, the school yard and the walk to the bakery, were drawn again in the last form: the school was rejected once more, for want of a clear sign. Then 15 more pictures were drawn, of 11 concepts, with the clothes that never change and the signs. The station was rejected. Then 8 more, of 6 concepts, with the adults of a made-up family. It was not blind, and each concept was drawn only once or twice in its last form. A picture cost $0.05 to $0.06 on average, what the model reads and thinks included. Then 4 more, of 3 concepts, with one forest for two of them and an older brother in the third. One, with a third arm, was flagged and drawn again. The same person then approved every picture of the last form that was not marked yet, and the two new ones of the starter: the green coat and the purple pyjamas.
 
-Since then, the writer also gives each scene in the language of the family, and the reviewer writes its reasons in it. Neither was measured again.
+Then the writer gave each scene in French too, and 6 more pictures were drawn, of 4 concepts. The mushrooms were brown. A scene typed in French was drawn as it says, then flagged and drawn again, since the adult stood out more than the child. No person marked these six. The French repeated "l’enfant" too often and named a place "chez le médecin": the writer was told otherwise, and 4 more scenes, not drawn, had neither fault.
 
 ## The matcher
 
