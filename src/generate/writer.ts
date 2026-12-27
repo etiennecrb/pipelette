@@ -77,7 +77,7 @@ const SCENE = { type: "string", description: "The scene, in English, with the pl
 const TRANSLATION = {
 	type: "string",
 	description:
-		"The scene again, whole and in the language of the adult, in plain words. The placeholders of the clothes, {adult}, {sibling} and {place} stay as they are, with no article before them. {their} and {them} are said in that language.",
+		"The scene again, whole and in the language of the adult, as they would write it, not word for word: name the child once, then use pronouns and possessives, unless it is unclear who is meant. The placeholders of the clothes, {adult}, {sibling} and {place} stay as they are, with no article before them. {their} and {them} are said in that language.",
 };
 
 const SHOWS_CHILD = {
@@ -108,7 +108,7 @@ const PLACE = {
 		name: {
 			type: "string",
 			description:
-				'The name of a place of the bank, as it is written there, or else a short new one in the language of the adult, such as "forêt"',
+				'The name of a place of the bank, as it is written there, or else a short new one in the language of the adult: a noun that says the place by itself, such as "forêt" or "cabinet du médecin", never "chez le médecin"',
 		},
 		looks: {
 			type: "string",
