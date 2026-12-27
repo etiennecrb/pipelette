@@ -27,6 +27,7 @@ const SECTIONS = [
 		{ href: "/studio/print", name: "print", icon: "print" },
 	],
 	[
+		{ href: "/studio/history", name: "history", icon: "history" },
 		{ href: "/studio/recipe", name: "character", icon: "character" },
 		{ href: "/studio/settings", name: "settings", icon: "settings" },
 	],

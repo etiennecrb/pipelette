@@ -45,6 +45,8 @@ When none is right:
 
 A scene that works says where each hand is and what it holds, at the start or the end of the gesture, never in its middle. A coat being put on gives a third arm; a zip being pulled up does not.
 
+**All pictures**, in the menu, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as rejected or set aside by the check, and by fault. Each one says what was noticed, the scene it was drawn from and the full request. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
+
 ## 5. Words that a scene does not show
 
 "Encore", "attends" or "fini" have no scene. **Pictograms**, a tab of **New picture**, searches [ARASAAC](https://arasaac.org), a free collection made for this, and suggests a first list. The pictograms are under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): keep their credit, which the studio and the printed sheets show, and do not sell what you make with them.

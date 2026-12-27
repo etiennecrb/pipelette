@@ -19,7 +19,7 @@ const DEFECT_TEXT = {
 	unclear: "defectUnclear",
 	impossible: "defectImpossible",
 } as const satisfies Record<Defect, Text>;
-const defectName = (defect: Defect, language: Language): string => t(language, DEFECT_TEXT[defect]);
+export const defectName = (defect: Defect, language: Language): string => t(language, DEFECT_TEXT[defect]);
 
 const QUESTION_TEXT = {
 	character_is_main_subject: "checkSubject",
@@ -58,7 +58,7 @@ export type ReviewView = {
 };
 
 /** What the reviewer found wrong, or that it could not look. Nothing when it found nothing: it misses some. */
-function Flags({ candidate, language }: { candidate: Candidate; language: Language }) {
+export function Flags({ candidate, language }: { candidate: Candidate; language: Language }) {
 	const { checks, problem, state } = candidate;
 	if (checks === undefined) {
 		const waiting = state === "drawn" ? "checking" : "notChecked";

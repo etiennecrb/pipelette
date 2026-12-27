@@ -20,6 +20,7 @@ import {
 	scenesOf,
 	toReview,
 } from "../src/generate/batches.ts";
+import { pastPictures } from "../src/generate/history.ts";
 import type { Text } from "../src/i18n.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
@@ -128,6 +129,8 @@ test("a picture of a child who is not fully dressed is deleted, and the batch sa
 	const id = harness.order({ label: "manger", by: BY });
 	await harness.settled(id);
 	const gone = candidatesOf(db, id).find(({ state }) => state === "deleted");
+	const past = pastPictures(db).find((one) => one.id === gone?.id);
+	assert.deepEqual([past?.outcome, past?.pictureId], ["deleted", null], "its place stays, without it");
 	assert.equal(gone?.pictureId, null);
 	assert.equal(gone?.problem, "problemNotDressed");
 	assert.equal(

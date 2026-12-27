@@ -65,6 +65,8 @@ These rules for writing one come from many failed pictures, and are in the write
 
 ## The harness
 
+**Every picture drawn is kept**, chosen or not, with its request, its checks and what a person said of it: a picture that failed teaches more about the scenes than one that worked. The page that shows them all is `src/generate/history.ts`. The one exception is a child who is not fully dressed: that picture is deleted at once, and only the reason stays.
+
 `src/generate/harness.ts` is one module, used by the studio and by the CLI.
 
 - **A person types a concept and clicks once.** The writer makes 3 different scenes, each is drawn once, and the reviewer checks each picture. One with a fault is drawn once more, its scene made tighter on that fault, and never a third time: the highest cost is known before the click. The new picture takes the place of the first, which stays in a fold.

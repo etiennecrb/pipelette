@@ -47,7 +47,8 @@ import {
 	sceneById,
 	toReview,
 } from "../../generate/batches.ts";
-import { isDefect } from "../../generate/checks.ts";
+import { type Defect, isDefect } from "../../generate/checks.ts";
+import { isOutcome, type Outcome, pastPictures } from "../../generate/history.ts";
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { sceneOf } from "../../recipe/prompt.ts";
@@ -69,6 +70,7 @@ import type { Send } from "../../shared/request.ts";
 import { compared, isSpokenLanguage } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
 import { BankPage, CardPage } from "../../ui/studio/bank.tsx";
+import { HistoryPage } from "../../ui/studio/history.tsx";
 import type { Frame } from "../../ui/studio/layout.tsx";
 import { type Filled, NewPage, SceneFields, UploadPage } from "../../ui/studio/new.tsx";
 import {
@@ -103,6 +105,8 @@ const imagesHost = (images: Provider<ImagesSetting>) => (typeof images === "obje
 
 /** The cards the bank shows before someone asks for the rest. */
 const CARDS_FIRST = 60;
+/** The same for every picture drawn, each with what was said of it. */
+const HISTORY_FIRST = 30;
 
 /** The form of a request, with every value of a name that comes several times. */
 const formOf = (c: Context): Promise<Record<string, unknown>> => c.req.parseBody({ all: true });
@@ -446,6 +450,38 @@ export function studioRoutes(
 			};
 		});
 		return page(c, <ToReviewPage frame={frameOf(c)} concepts={concepts} />);
+	});
+
+	app.get("/studio/history", (c) => {
+		const all = pastPictures(db);
+		const [outcome, defect] = [c.req.query("outcome"), c.req.query("defect")];
+		const chosen = { outcome: isOutcome(outcome) ? outcome : undefined, defect: isDefect(defect) ? defect : undefined };
+		const found = all.filter(
+			(past) =>
+				(chosen.outcome === undefined || past.outcome === chosen.outcome) &&
+				(chosen.defect === undefined || past.defects.includes(chosen.defect)),
+		);
+		const counts = new Map<Outcome | Defect, number>();
+		for (const one of all.flatMap((past) => [past.outcome, ...past.defects])) {
+			counts.set(one, (counts.get(one) ?? 0) + 1);
+		}
+		const whole = c.req.query("all") === "1" || found.length <= HISTORY_FIRST;
+		const address = new URLSearchParams({ outcome: chosen.outcome ?? "", defect: chosen.defect ?? "", all: "1" });
+		return page(
+			c,
+			<HistoryPage
+				frame={frameOf(c)}
+				pictures={(whole ? found : found.slice(0, HISTORY_FIRST)).map((past) => ({
+					...past,
+					shown: shownPicture(past.pictureId),
+					scene: past.sceneId === null ? undefined : sceneById(db, past.sceneId)?.text,
+				}))}
+				total={all.length}
+				{...chosen}
+				counts={counts}
+				more={whole ? undefined : { count: found.length - HISTORY_FIRST, href: `/studio/history?${address}` }}
+			/>,
+		);
 	});
 
 	app.get("/studio/concepts/:id", (c) => {
