@@ -7,9 +7,9 @@ import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
 import type { Scene } from "../recipe/prompt.ts";
-import { addRecipe, type Character, storedCharacter } from "../recipe/recipes.ts";
+import { addRecipe, type Character, currentRecipe, storedCharacter } from "../recipe/recipes.ts";
 import type { SpokenLanguage } from "../shared/speech/index.ts";
-import { type Checks, type Defect, failed } from "./checks.ts";
+import { type Checks, type Defect, failed, isFaulty } from "./checks.ts";
 
 export type SceneRow = Scene & { id: number; number: number; source: "starter" | "writer" | "person" | "tightened" };
 
@@ -26,6 +26,10 @@ export type Batch = {
 	/** The other child chosen for them, or `null` for whom the words name. */
 	sibling: number | null;
 	instruction: string | null;
+	/** What a person asked for in their own words: the whole picture, or a change to the one it starts from. */
+	asked: string | null;
+	/** A picture it starts from that is no candidate's: its composition is kept, or it is the one to change. */
+	modelId: number | null;
 	wanted: number;
 	state: "running" | "paused" | "done";
 	problem: Text | null;
@@ -107,8 +111,20 @@ export function keepScene(db: Database, conceptId: number, scene: Scene, source:
 }
 
 const BATCH = `SELECT id, concept_id AS conceptId, draft_id AS draftId, scene_id AS sceneId,
-	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, adult, sibling, instruction, wanted, state, problem
+	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, adult, sibling, instruction, asked,
+	model_id AS modelId, wanted, state, problem
 	FROM batches`;
+
+/** Whether a batch changes a picture that is there, rather than draw a scene. */
+export const isEdit = ({ instruction, modelId, asked }: Batch): boolean =>
+	instruction !== null || (modelId !== null && asked !== null);
+
+/** Whether a batch starts from a picture whose composition a person approved, which another scene would lose. */
+const startsFromPicture = (batch: Batch): boolean => isEdit(batch) || batch.modelId !== null;
+
+/** Whether an idea is drawn once more, from a scene that avoids what the reviewer found. */
+export const isRedrawn = (batch: Batch, { checks, round, sceneId }: Candidate): boolean =>
+	isFaulty(checks) && round === 1 && sceneId !== null && batch.conceptId !== null && !startsFromPicture(batch);
 
 export function batchOf(db: Database, id: number): Batch | undefined {
 	return db.get<Batch>(`${BATCH} WHERE id = :id`, { id });
@@ -146,11 +162,29 @@ export function candidateOf(db: Database, id: number): Candidate | undefined {
 	return row === undefined ? undefined : candidate(row);
 }
 
+/** The candidate that picture `pictureId` was drawn for, when it was drawn here. */
+export function candidateOfPicture(db: Database, pictureId: number): Candidate | undefined {
+	const row = db.get<CandidateRecord>(`${CANDIDATE} WHERE picture_id = :pictureId`, { pictureId });
+	return row === undefined ? undefined : candidate(row);
+}
+
 /** Every candidate that got a picture, one deleted since included, the latest first. */
 export function drawnCandidates(db: Database): Candidate[] {
 	return db
 		.all<CandidateRecord>(`${CANDIDATE} WHERE state IN ('drawn', 'ready', 'deleted') ORDER BY id DESC`)
 		.map(candidate);
+}
+
+/** The last batch of a concept from which someone added a picture to the bank: what came before waits for nobody. */
+const DECIDED = (conceptId: string) => `coalesce((SELECT max(approved.batch_id) FROM candidates AS approved
+	JOIN batches AS decided ON decided.id = approved.batch_id
+	WHERE approved.decision = 'approved' AND decided.concept_id = ${conceptId}), 0)`;
+
+/** A concept's batches since a person last added one of its pictures to the bank, the latest first. */
+export function openBatches(db: Database, conceptId: number): Batch[] {
+	return db.all<Batch>(`${BATCH} WHERE concept_id = :conceptId AND id > ${DECIDED(":conceptId")} ORDER BY id DESC`, {
+		conceptId,
+	});
 }
 
 /** How good a candidate looks to the reviewer: 0 for no flag, and one not checked comes after those. */
@@ -191,10 +225,7 @@ export function toReview(db: Database, at: number = Date.now()): { id: number; l
 						WHERE seen.batch_id = batches.id AND seen.picture_id IS NOT NULL)) AS failed
 			 FROM batches JOIN concepts ON concepts.id = batches.concept_id
 				LEFT JOIN candidates ON candidates.batch_id = batches.id
-			 WHERE batches.id > coalesce((SELECT max(approved.batch_id) FROM candidates AS approved
-				JOIN batches AS decided ON decided.id = approved.batch_id
-				WHERE approved.decision = 'approved' AND decided.concept_id = concepts.id), 0)
-				AND batches.problem IS NOT :suggestion
+			 WHERE batches.id > ${DECIDED("concepts.id")} AND batches.problem IS NOT :suggestion
 			 GROUP BY concepts.id HAVING undecided OR unfinished OR failed ORDER BY max(batches.id) DESC`,
 			{ since: new Date(at - FAILURE_MS).toISOString(), suggestion: SUGGESTION },
 		)
@@ -262,8 +293,10 @@ export function chooseCharacter(db: Database, draftId: number, candidateId: numb
 		) {
 			throw new Refused("gone");
 		}
-		const { character, style } = draft;
-		const version = addRecipe(db, { character, style, referenceId: chosen.pictureId, by });
+		// Only the child is new: the family may have changed since the drawing was asked for.
+		const { adults, siblings } = currentRecipe(db)?.character ?? draft.character;
+		const character = { ...draft.character, adults, siblings };
+		const version = addRecipe(db, { character, style: draft.style, referenceId: chosen.pictureId, by });
 		db.run("UPDATE candidates SET decision = 'approved', decided_by = :by, decided_at = :now WHERE id = :candidateId", {
 			candidateId,
 			by,
@@ -286,6 +319,15 @@ export function reject(db: Database, id: number, by: string, reason: Defect | un
 	if (changed === 0) {
 		throw new Refused("gone");
 	}
+}
+
+/** Takes a rejection back: the picture waits again. */
+export function reconsider(db: Database, id: number): void {
+	db.run(
+		`UPDATE candidates SET decision = NULL, reason = NULL, decided_by = NULL, decided_at = NULL
+		 WHERE id = :id AND decision = 'rejected'`,
+		{ id },
+	);
 }
 
 /** How long what a person lent to draw from, a photo or a drawing, waits for them to decide. */

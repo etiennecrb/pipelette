@@ -13,7 +13,14 @@ export const isKind = (value: unknown): value is Kind => (KINDS as readonly unkn
 /** The part of a picture a card shows, a square: its corner and its side, as parts of the picture's shorter side. */
 export type Crop = { x: number; y: number; size: number };
 
-export type Concept = { id: number; label: string; kind: Kind; aliases: string[] };
+export type Concept = {
+	id: number;
+	label: string;
+	kind: Kind;
+	aliases: string[];
+	/** The words that keep its card off the display: "voiture" does not show for "voiture de police". */
+	avoid: string[];
+};
 /** Where a card came from. `arasaac` is a pictogram from when the studio took them: none is added any more. */
 export type Source = "candidate" | "starter" | "upload" | "arasaac";
 
@@ -34,6 +41,7 @@ export type Card = {
 	approvedAt: string;
 	archivedAt: string | null;
 	aliases: string[];
+	avoid: string[];
 };
 
 export const LABEL_MAX = 60;
@@ -70,21 +78,23 @@ export function aliasesOf(texts: readonly string[], language: SpokenLanguage): s
 	return [...found.values()].slice(0, ALIASES_MAX);
 }
 
-/** Aliases as a person writes them, one on each line or between commas. */
-export const splitAliases = (text: string): string[] => text.split(/[\n,;]/);
-
-type ConceptRow = { id: number; label: string; kind: Kind; aliases: string };
-const concept = (row: ConceptRow): Concept => ({ ...row, aliases: JSON.parse(row.aliases) as string[] });
+type ConceptRow = Omit<Concept, "aliases" | "avoid"> & { aliases: string; avoid: string };
+const CONCEPT = "SELECT id, label, kind, aliases, avoid FROM concepts";
+const concept = (row: ConceptRow): Concept => ({
+	...row,
+	aliases: JSON.parse(row.aliases) as string[],
+	avoid: JSON.parse(row.avoid) as string[],
+});
 
 export function conceptOf(db: Database, id: number): Concept | undefined {
-	const row = db.get<ConceptRow>("SELECT id, label, kind, aliases FROM concepts WHERE id = :id", { id });
+	const row = db.get<ConceptRow>(`${CONCEPT} WHERE id = :id`, { id });
 	return row === undefined ? undefined : concept(row);
 }
 
 /** The concept `label` names, however it is spelt, or `undefined`. */
 export function findConcept(db: Database, label: string, language: SpokenLanguage): Concept | undefined {
 	const normal = compared(label, language);
-	const row = db.get<ConceptRow>("SELECT id, label, kind, aliases FROM concepts WHERE normal = :normal", { normal });
+	const row = db.get<ConceptRow>(`${CONCEPT} WHERE normal = :normal`, { normal });
 	return row === undefined ? undefined : concept(row);
 }
 
@@ -115,20 +125,22 @@ export function keepConcept(
 			now: now(),
 		},
 	);
-	return { id, label: clean, kind: kind ?? "action", aliases: list };
+	return { id, label: clean, kind: kind ?? "action", aliases: list, avoid: [] };
 }
 
 const CARD = `
 	SELECT cards.id, concept_id AS conceptId, concepts.label, concepts.kind, picture_id AS pictureId, width, height,
 		crop, source, candidate_id AS candidateId, recipe_version AS recipeVersion, credit, approved_by AS approvedBy,
 		approved_at AS approvedAt, archived_at AS archivedAt,
-		(SELECT json_group_array(text) FROM (SELECT text FROM aliases WHERE card_id = cards.id ORDER BY text)) AS aliases
+		(SELECT json_group_array(text) FROM (SELECT text FROM aliases WHERE card_id = cards.id ORDER BY text)) AS aliases,
+		avoid
 	FROM cards JOIN concepts ON concepts.id = concept_id JOIN pictures ON pictures.id = picture_id`;
 
-type CardRow = Omit<Card, "aliases" | "crop"> & { aliases: string; crop: string | null };
+type CardRow = Omit<Card, "aliases" | "avoid" | "crop"> & { aliases: string; avoid: string; crop: string | null };
 const card = (row: CardRow): Card => ({
 	...row,
 	aliases: JSON.parse(row.aliases) as string[],
+	avoid: JSON.parse(row.avoid) as string[],
 	crop: row.crop === null ? undefined : (JSON.parse(row.crop) as Crop),
 });
 
@@ -245,8 +257,6 @@ export type NewCard = {
 	source: Exclude<Source, "arasaac">;
 	candidateId?: number;
 	recipeVersion?: number;
-	/** What it answers to, and the concept from then on: the concept's own words otherwise. */
-	aliases?: readonly string[];
 	by: string;
 	replace: boolean;
 };
@@ -265,7 +275,7 @@ export function addCard(db: Database, added: NewCard, language: SpokenLanguage):
 		if (current !== undefined && !added.replace) {
 			throw new Refused("alreadyInBank", { label: of.label });
 		}
-		const aliases = aliasesOf([of.label, ...(added.aliases ?? of.aliases)], language);
+		const aliases = aliasesOf([of.label, ...of.aliases], language);
 		const taken = takenBy(db, aliases, of.id, language);
 		if (taken !== undefined) {
 			throw new Refused("aliasTaken", taken);
@@ -336,18 +346,28 @@ export function changeAliases(db: Database, id: number, texts: readonly string[]
 }
 
 /** Changes the aliases a concept's next card will have. */
-export function changeConceptAliases(
-	db: Database,
-	id: number,
-	texts: readonly string[],
-	language: SpokenLanguage,
-): void {
+function changeConceptAliases(db: Database, id: number, texts: readonly string[], language: SpokenLanguage): void {
 	const changed = conceptOf(db, id);
 	if (changed !== undefined) {
 		const aliases = JSON.stringify(aliasesOf([changed.label, ...texts], language));
 		db.run("UPDATE concepts SET aliases = :aliases WHERE id = :id", { id, aliases });
 	}
 }
+
+/** Changes the words that keep a concept's card off the display. Its own words are never among them. */
+export function changeAvoid(db: Database, id: number, texts: readonly string[], language: SpokenLanguage): void {
+	const changed = conceptOf(db, id);
+	if (changed === undefined) {
+		throw new Refused("gone");
+	}
+	const own = new Set([changed.label, ...changed.aliases].map((alias) => compared(alias, language)));
+	const avoid = aliasesOf(texts, language).filter((text) => !own.has(compared(text, language)));
+	db.run("UPDATE concepts SET avoid = :avoid WHERE id = :id", { id, avoid: JSON.stringify(avoid) });
+}
+
+/** Whether `words` still are only the label: nobody and nothing has said another way yet. */
+export const hasNoWords = ({ label, aliases }: Pick<Concept, "label" | "aliases">, language: SpokenLanguage): boolean =>
+	aliases.every((alias) => compared(alias, language) === compared(label, language));
 
 /** Changes what an active card shows of its picture, whose bytes stay as they are. */
 export function changeCrop(db: Database, id: number, crop: Crop | undefined): void {

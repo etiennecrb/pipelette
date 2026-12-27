@@ -1,0 +1,214 @@
+// Which cards still show the family and its places as they are, and what drawing one of them again keeps and changes.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { activeCard, addCard, keepConcept } from "../src/bank/bank.ts";
+import { keepPicture } from "../src/bank/pictures.ts";
+import { Refused } from "../src/bank/refused.ts";
+import type { Database } from "../src/db/database.ts";
+import { approve, batchOf, candidatesOf, reject } from "../src/generate/batches.ts";
+import { adultInsteadOf, outdatedCards, starterFits } from "../src/generate/likeness.ts";
+import { changePlace, places } from "../src/recipe/places.ts";
+import {
+	addRecipe,
+	type Character,
+	currentRecipe,
+	starterConcepts,
+	starterFamily,
+	starterPicture,
+} from "../src/recipe/recipes.ts";
+import { BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
+
+const change = (db: Database, character: Partial<Character>) => {
+	const recipe = currentRecipe(db);
+	assert.ok(recipe);
+	addRecipe(db, { ...recipe, character: { ...recipe.character, ...character }, by: BY });
+};
+const labels = (db: Database) => outdatedCards(db, "fr").map(({ label }) => label);
+
+/** Puts a picture that comes with the app in the bank, and gives its concept. */
+function addStarter(db: Database, label: string): number {
+	const starter = starterConcepts("fr").find((one) => one.label === label);
+	assert.ok(starter?.picture);
+	const { id: conceptId } = keepConcept(db, starter, "fr");
+	const pictureId = keepPicture(db, "starter", starterPicture(starter.picture));
+	addCard(db, { conceptId, pictureId, source: "starter", by: BY, replace: false, recipeVersion: 1 }, "fr");
+	return conceptId;
+}
+
+test("a card is out of date once the child, an adult who is in it, or its place has changed, and for nothing else", async () => {
+	const forest = { name: "forêt", description: "a forest, with tall green trees" };
+	const write = writer({ scene: "The child walks in {place} beside {adult}.", place: forest });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const id = harness.order({ label: "se promener", by: BY, wanted: 1, company: { adult: 1 } });
+	await harness.settled(id);
+	approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	assert.deepEqual(labels(db), []);
+	const { adults, siblings } = currentRecipe(db)?.character ?? { adults: [], siblings: [] };
+
+	change(db, {
+		siblings: [],
+		adults: adults.map((one) => (one.id === 2 ? { ...one, description: "a tall man, red hair" } : one)),
+	});
+	assert.deepEqual(labels(db), [], "nobody of theirs is in it");
+	change(db, {
+		adults: adults.map((one) => (one.id === 1 ? { ...one, description: "a woman with a blue dress" } : one)),
+	});
+	assert.deepEqual(labels(db), ["se promener"]);
+	change(db, { adults, siblings });
+	assert.deepEqual(labels(db), []);
+	change(db, { hat: "green hat" });
+	assert.deepEqual(labels(db), [], "nor is a hat");
+	change(db, { top: "red jumper" });
+	assert.deepEqual(labels(db), ["se promener"]);
+	change(db, { top: "plain yellow t-shirt" });
+
+	const [place] = places(db);
+	assert.ok(place);
+	changePlace(db, place.id, { name: "forêt", description: "a pine forest, with a red bridge" });
+	assert.deepEqual(labels(db), ["se promener"], "a place that changed is another place");
+});
+
+test("a ready picture drawn again keeps a mother for a mother and a father for a father, whatever they look like", () => {
+	const { db } = bench();
+	const adults = [
+		{ id: 4, name: "Papa", description: "un homme chauve, pull violet, jean bleu, chaussures jaunes" },
+		{ id: 7, name: "Maman", description: "une femme blonde, pull orange, jean bleu, chaussures blanches" },
+	];
+	change(db, { adults });
+	const { character } = currentRecipe(db) ?? assert.fail();
+	const shown = (id: number) => starterConcepts("fr").find(({ adult }) => adult === id) ?? assert.fail();
+	const [mother, father] = starterFamily("fr").map(({ id }) => adultInsteadOf(db, character, shown(id)));
+	assert.deepEqual([mother, father], [7, 4]);
+	const alone = { ...character, adults: [{ id: 1, name: "Mamie", description: "une dame aux cheveux blancs" }] };
+	assert.equal(adultInsteadOf(db, alone, shown(2)), undefined, "whoever there is, then");
+});
+
+test("a card is drawn again with the family and the place of today, from its own picture, and stays until someone chooses", async () => {
+	const draw = images();
+	const forest = { name: "forêt", description: "a forest, with tall green trees" };
+	const write = writer({ scene: "The child walks in {place} beside {adult}.", place: forest });
+	const look = reviewer([checksBut(), checksBut("character_is_main_subject")]);
+	const { db, harness } = bench({ images: draw.provider, writer: write.provider, reviewer: look.provider });
+	const first = harness.order({ label: "se promener", by: BY, wanted: 1, company: { adult: 1 } });
+	await harness.settled(first);
+	approve(db, candidatesOf(db, first)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	const conceptId = batchOf(db, first)?.conceptId ?? 0;
+	const card = activeCard(db, conceptId);
+	change(db, { adults: [{ id: 1, name: "Mamie", description: "a woman with a blue dress" }] });
+	changePlace(db, places(db)[0]?.id, { name: "forêt", description: "a pine forest, with a red bridge" });
+
+	const again = harness.restage(conceptId, BY);
+	await harness.settled(again);
+	const asked = draw.asked.at(-1);
+	assert.equal(asked?.pictures.length, 2, "the picture of the card, and the child's portrait");
+	assert.match(asked?.prompt ?? "", /The first picture already shows the scene below/);
+	assert.match(asked?.prompt ?? "", /The place is the one the scene describes/);
+	assert.match(
+		asked?.prompt ?? "",
+		/walks in a pine forest, with a red bridge beside an adult \(a woman with a blue dress\)/,
+	);
+	assert.equal(write.asked.length, 1, "nobody writes another scene");
+	assert.equal(draw.asked.length, 2, "nor is it drawn otherwise for a remark of the reviewer");
+	assert.equal(activeCard(db, conceptId)?.id, card?.id, "the child still sees the card they know");
+	const [fresh] = candidatesOf(db, again);
+	approve(db, fresh?.id ?? 0, { by: BY, replace: true }, "fr");
+	assert.deepEqual(labels(db), []);
+});
+
+test("a place with nobody in it is drawn again only when it changed", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider });
+	const farm = addStarter(db, "la ferme");
+	assert.deepEqual(labels(db), []);
+	assert.throws(
+		() => harness.restage(farm, BY),
+		(error) => error instanceof Refused && error.text === "nobodyToChange",
+	);
+	changePlace(db, undefined, { name: "ferme", description: "a small farm, with a blue barn" });
+	assert.deepEqual(labels(db), ["la ferme"]);
+	await harness.settled(harness.restage(farm, BY));
+	assert.match(draw.asked[0]?.prompt ?? "", /The place is a small farm, with a blue barn, wherever/);
+});
+
+test("a ready picture fits the family it shows, and is drawn again for any other", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider });
+	const shown = starterConcepts("fr").filter(({ picture }) => picture !== undefined);
+	const fits = () => shown.filter((concept) => starterFits(db, concept, "fr")).length;
+	const withAdult = shown.filter(({ adult }) => adult !== undefined).length;
+	assert.ok(withAdult > 5);
+	assert.equal(fits(), shown.length - withAdult, "the adults of this family are others");
+	change(db, { adults: starterFamily("fr") });
+	assert.equal(fits(), shown.length);
+	change(db, { description: "a 6-year-old boy with red curls", pronoun: "he" });
+	assert.equal(fits(), shown.filter(({ child }) => !child).length);
+
+	const bread = shown.find(({ label }) => label === "acheter du pain");
+	assert.ok(bread);
+	const batch = harness.restage(keepConcept(db, bread, "fr").id, BY);
+	await harness.settled(batch);
+	assert.match(draw.asked[0]?.prompt ?? "", /6-year-old boy with red curls/);
+	assert.equal(draw.asked[0]?.pictures.length, 2);
+	reject(db, candidatesOf(db, batch)[0]?.id ?? 0, BY, undefined);
+});
+
+test("a card's picture is changed on one thing, and a picture the family uploaded is never sent", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider });
+	const drink = addStarter(db, "boire");
+	await harness.settled(harness.changeCard(drink, BY, "le verre est vert"));
+	assert.match(
+		draw.asked[0]?.prompt ?? "",
+		/^Keep everything in the first picture identical, but: change this, .*le verre est vert/,
+	);
+	assert.throws(() => harness.changeCard(drink, BY, "l’enfant est en maillot de bain"), Refused);
+
+	change(db, { adults: starterFamily("fr") });
+	const story = starterConcepts("fr").find(({ label }) => label === "lire une histoire") ?? assert.fail();
+	await harness.settled(harness.changeCard(keepConcept(db, story, "fr").id, BY, "le canapé est rouge"));
+	assert.match(draw.asked[1]?.prompt ?? "", /an adult \(a man with short brown hair/, "the adult who is in it");
+
+	const own = keepConcept(db, { label: "doudou", kind: "object", aliases: [] }, "fr");
+	addCard(
+		db,
+		{ conceptId: own.id, pictureId: keepPicture(db, "upload", jpeg()), source: "upload", by: BY, replace: false },
+		"fr",
+	);
+	assert.throws(() => harness.changeCard(own.id, BY, "plus grand"), Refused);
+	assert.throws(() => harness.restage(own.id, BY), Refused);
+	assert.equal(draw.asked.length, 2);
+});
+
+test("a picture changed, then drawn again, keeps what was changed in it", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider });
+	const drink = addStarter(db, "boire");
+	const keep = async (batch: number) => {
+		await harness.settled(batch);
+		approve(db, candidatesOf(db, batch)[0]?.id ?? 0, { by: BY, replace: true }, "fr");
+	};
+	await keep(harness.changeCard(drink, BY, "le verre est vert"));
+	assert.deepEqual(labels(db), []);
+	change(db, { top: "red jumper" });
+	assert.deepEqual(labels(db), ["boire"], "the child in it is the one of before");
+	await keep(harness.restage(drink, BY));
+	const again = draw.asked.at(-1)?.prompt ?? "";
+	assert.match(again, /^Draw one illustration.*red jumper.*Changed since, as the family asked: le verre est vert/s);
+	assert.deepEqual(labels(db), []);
+	await harness.settled(harness.changeCard(drink, BY, "le mur est bleu"));
+	assert.match(draw.asked.at(-1)?.prompt ?? "", /le mur est bleu.*le verre est vert/s);
+});
+
+test("a card with a child who left is out of date only while another may take their place", async () => {
+	const { db, harness } = bench({ images: images().provider });
+	const scene = { text: "The child plays with {sibling_1}.", withCharacter: true };
+	const id = harness.order({ label: "jouer", by: BY, scene });
+	await harness.settled(id);
+	approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	const siblings = currentRecipe(db)?.character.siblings ?? [];
+	change(db, { siblings: siblings.slice(1) });
+	assert.deepEqual(labels(db), ["jouer"]);
+	change(db, { siblings: [] });
+	assert.deepEqual(labels(db), [], "nobody would be drawn there who is of the family");
+});

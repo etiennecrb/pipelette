@@ -3,10 +3,11 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { activeCard, activeCards, conceptOf, findConcept } from "../src/bank/bank.ts";
+import { activeCard, activeCards, changeKind, conceptOf, keepConcept } from "../src/bank/bank.ts";
 import { pictureOf } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import { Database } from "../src/db/database.ts";
+import { FakeAssistant } from "../src/generate/assistant.ts";
 import {
 	approve,
 	batchesOf,
@@ -24,7 +25,7 @@ import type { Company } from "../src/generate/harness.ts";
 import { pastPictures } from "../src/generate/history.ts";
 import type { Written } from "../src/generate/writer.ts";
 import type { Text } from "../src/i18n.ts";
-import { changePlaces, placed, places } from "../src/recipe/places.ts";
+import { changePlace, placed, places, removePlace } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe } from "../src/recipe/recipes.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
@@ -84,11 +85,11 @@ test("an abstract word stops before anything is drawn, for a person to sign it, 
 	assert.deepEqual(toReview(db), [{ id: 1, label: "encore" }]);
 });
 
-test("an abstract word is drawn at once when a person wrote its scene, gave a photo, or says it is something else", async () => {
+test("an abstract word is drawn at once when a person said what to draw, gave a photo, or says it is something else", async () => {
 	for (const said of [
 		{ scene: { text: "The child holds out both hands.", withCharacter: true } },
 		{ photo: jpeg() },
-		{ kind: "action" as const },
+		{ wish: "l’enfant tend les deux mains" },
 	]) {
 		const { db, harness } = bench({ images: images().provider, writer: writer({ kind: "core" }).provider });
 		const id = harness.order({ label: "encore", by: BY });
@@ -104,7 +105,8 @@ test("an abstract word is drawn at once when a person wrote its scene, gave a ph
 		assert.equal(batchOf(db, again)?.state, "done");
 	}
 	const { db, harness } = bench({ images: images().provider, writer: writer({ kind: "core" }).provider });
-	const id = harness.order({ label: "attendre le bus", by: BY, kind: "action" });
+	changeKind(db, keepConcept(db, { label: "attendre le bus", kind: undefined, aliases: [] }, "fr").id, "action");
+	const id = harness.order({ label: "attendre le bus", by: BY });
 	await harness.settled(id);
 	assert.equal(batchOf(db, id)?.state, "done", "the writer's word never beats a person's");
 });
@@ -114,10 +116,8 @@ test("an abstract word typed again keeps what is asked for now, and is drawn wit
 	const { db, harness } = bench({ images: draw.provider, writer: writer({ kind: "core" }).provider });
 	const id = harness.order({ label: "encore", by: BY });
 	await harness.settled(id);
-	const asked = { aliases: ["encore une fois"], company: { adult: 2 }, wanted: 2 };
-	assert.equal(harness.order({ label: "encore", by: BY, kind: "core", ...asked }), id);
+	assert.equal(harness.order({ label: "encore", by: BY, company: { adult: 2 }, wanted: 2 }), id);
 	assert.equal(draw.asked.length, 0);
-	assert.deepEqual(conceptOf(db, 1)?.aliases, ["encore", "encore une fois"]);
 	assert.deepEqual([batchOf(db, id)?.adult, batchOf(db, id)?.wanted], [2, 2]);
 	const { character, ...recipe } = currentRecipe(db) ?? assert.fail();
 	const version = addRecipe(db, { ...recipe, character: { ...character, top: "striped green jumper" }, by: BY });
@@ -301,8 +301,8 @@ test("an answer nobody can read is counted at what it cost, and one that never c
 		[new ProviderFailed("writer.example", "refused", "HTTP 400"), 0],
 		[new ProviderFailed("writer.example", "unknown", "TimeoutError"), 0.5],
 	] as const) {
-		const { harness, spending } = bench({ writer: failing(error) });
-		await assert.rejects(harness.write("sauter"));
+		const { harness, spending } = bench({ images: images().provider, writer: failing(error) });
+		await harness.settled(harness.order({ label: "sauter", by: BY }));
 		assert.equal(spending.today(), cost, error.message);
 	}
 });
@@ -398,33 +398,153 @@ test("a place may be drawn alone in one idea and with the child in another, and 
 
 test("the writer is told the kind a person chose, and nothing when nobody did", async () => {
 	const write = writer();
-	const { harness } = bench({ images: images().provider, writer: write.provider });
-	await harness.settled(harness.order({ label: "le marché", by: BY, kind: "place" }));
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	changeKind(db, keepConcept(db, { label: "le marché", kind: undefined, aliases: [] }, "fr").id, "place");
+	await harness.settled(harness.order({ label: "le marché", by: BY }));
 	await harness.settled(harness.order({ label: "sauter", by: BY }));
-	const told = write.asked.map(({ places: _, ...rest }) => rest);
+	const told = write.asked.map(({ places: _, wish: __, ...rest }) => rest);
 	assert.deepEqual(told, [
-		{ label: "le marché", kind: "place", namesAdult: false, withSibling: false },
-		{ label: "sauter", kind: undefined, namesAdult: false, withSibling: false },
+		{ label: "le marché", kind: "place", namesAdult: false, withAdult: false, withSibling: false },
+		{ label: "sauter", kind: undefined, namesAdult: false, withAdult: false, withSibling: false },
 	]);
 });
 
-test("another try brings ideas the concept has not had, and a scene a person edits is drawn once, as it is", async () => {
+test("another try brings ideas the concept has not had, and a picture a person describes is drawn once", async () => {
 	const [draw, write] = [images(), writer()];
 	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
 	await harness.settled(harness.order({ label: "manger", by: BY }));
 	await harness.settled(harness.retry(1, BY));
 	assert.equal(new Set(draw.asked.map(({ prompt }) => prompt)).size, 6);
 	assert.equal(write.others[1]?.length, 3, "the writer is told what was had");
-	await harness.settled(harness.redraw(1, BY, "The child eats a pear.", true));
+	const drawn = harness.imagine(1, BY, "The child eats a pear.");
+	await harness.settled(drawn);
 	assert.equal(draw.asked.length, 7);
-	assert.match(draw.asked[6]?.prompt ?? "", /eats a pear/);
-	assert.throws(() => harness.redraw(1, BY, "The child sits in the bath.", true), refusal("notDressed"));
+	assert.equal(write.asked.at(-1)?.wish, "The child eats a pear.", "the writer makes a scene of it");
+	assert.throws(() => harness.imagine(1, BY, "The child sits in the bath."), refusal("notDressed"));
 	assert.equal(batchesOf(db, 1).length, 3);
 	const alone = images();
 	const { harness: without } = bench({ db, images: alone.provider, recipe: false });
 	await without.settled(without.retry(1, BY));
-	assert.match(alone.asked[0]?.prompt ?? "", /eats a pear/, "without a writer, the last scene again");
-	assert.equal(alone.asked.length, 1);
+	assert.match(alone.asked[0]?.prompt ?? "", /The child jumps, seen/, "without a writer, the last scene again");
+	await without.settled(without.imagine(1, BY, "The child eats a pear."));
+	assert.match(alone.asked[1]?.prompt ?? "", /Scene: The child eats a pear\./, "and what they describe, as it is");
+	assert.equal(alone.asked.length, 2);
+});
+
+test("a detail is changed in the picture, each change on top of the last, and the checks are told of them all", async () => {
+	const [draw, look] = [images(), reviewer()];
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider });
+	const first = harness.order({ label: "manger", by: BY });
+	await harness.settled(first);
+	const change = async (from: number, typed: string) => {
+		const id = harness.fix(from, BY, [], typed);
+		await harness.settled(id);
+		return candidatesOf(db, id)[0] ?? assert.fail();
+	};
+	const [start = assert.fail()] = candidatesOf(db, first);
+	const bowl = await change(start.id, "le bol est vert");
+	const both = await change(bowl.id, "ajoute une cuillère");
+	const [, one, two] = draw.asked;
+	assert.match(one?.prompt ?? "", /^Keep everything in the first picture identical, but: .*le bol est vert/);
+	assert.match(two?.prompt ?? "", /^Keep everything in the first picture identical, but: .*ajoute une cuillère/);
+	assert.deepEqual(two?.pictures[0]?.data, pictureOf(db, bowl.pictureId ?? 0)?.data, "from the picture just made");
+	assert.match(look.asked.at(-1)?.scene ?? "", /le bol est vert.*ajoute une cuillère/s);
+	assert.equal(both.state, "ready");
+	assert.throws(() => harness.fix(both.id, BY, [], "l’enfant est tout nu"), refusal("notDressed"));
+});
+
+test("a change is held to the rules of what it makes of the scene, however long that is", async () => {
+	const [draw, look] = [images(), reviewer()];
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider });
+	const long = `The child plays on the floor. ${"The room is quiet and light. ".repeat(38)}`;
+	const id = harness.order({ label: "jouer", by: BY, scene: { text: long, withCharacter: true } });
+	await harness.settled(id);
+	const [played = assert.fail()] = candidatesOf(db, id);
+	const bath = `${"plus de jouets par terre, ".repeat(6)}le tout dans la baignoire`;
+	assert.throws(() => harness.fix(played.id, BY, [], bath), refusal("notDressed"));
+
+	const pool = harness.fix(played.id, BY, [], "mets tout ça à la piscine");
+	await harness.settled(pool);
+	assert.match(draw.asked.at(-1)?.prompt ?? "", /one-piece sun suit.*No other swimwear/s);
+	assert.equal(look.asked.at(-1)?.guard, "swimwear");
+	const [swum = assert.fail()] = candidatesOf(db, pool);
+	assert.throws(() => harness.fix(swum.id, BY, [], "ajoute Bébé à côté"), refusal("notDressed"), "only the child");
+});
+
+test("a picture that is changed keeps everyone as they were drawn, and a name never leaves", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider });
+	const id = harness.order({
+		label: "jouer",
+		by: BY,
+		scene: { text: "The child plays with {adult_1}, in {their} {top}.", withCharacter: true },
+	});
+	await harness.settled(id);
+	const recipe = currentRecipe(db) ?? assert.fail();
+	const [, uncle = assert.fail()] = ADULTS;
+	const adults = [
+		{ ...uncle, name: "Oncle" },
+		{ id: 3, name: "Nounou", description: "a woman, red hair" },
+	];
+	addRecipe(db, { ...recipe, character: { ...recipe.character, top: "red jumper", adults }, by: BY });
+	const typed = "mamie donne la main à Nounou, près de tonton l’oncle";
+	await harness.settled(harness.fix(candidatesOf(db, id)[0]?.id ?? 0, BY, [], typed));
+	const prompt = draw.asked.at(-1)?.prompt ?? "";
+	assert.match(prompt, /yellow t-shirt/);
+	assert.match(prompt, /short white hair.* donne la main à \(a woman, red hair\)/);
+	assert.doesNotMatch(prompt, /red jumper|mamie|nounou|tonton|oncle/i);
+});
+
+test("a wish is as long as it was typed, not as the descriptions its names stand for", async () => {
+	const { harness } = bench({ images: images().provider });
+	const typed = `Mamie et Tonton, puis Mamie et Tonton. ${"L’enfant saute. ".repeat(27)}`;
+	assert.ok(typed.length < 600);
+	await harness.settled(harness.order({ label: "sauter", by: BY, wish: typed }));
+	assert.throws(() => harness.order({ label: "sauter", by: BY, wish: typed.repeat(2) }), refusal("askedTooLong"));
+});
+
+test("a place described with its bath stops a picture of the child there, and says that it is the place", async () => {
+	const { db, harness } = bench({ images: images().provider });
+	const id = changePlace(db, undefined, { name: "Salle de bain", description: "a blue room with a white bathtub" });
+	const text = `The child brushes {their} teeth in {place_${id}}.`;
+	const batch = harness.order({ label: "se brosser les dents", by: BY, scene: { text, withCharacter: true } });
+	await harness.settled(batch);
+	assert.deepEqual([batchOf(db, batch)?.state, batchOf(db, batch)?.problem], ["paused", "placeNotDressed"]);
+	changePlace(db, id, { name: "Salle de bain", description: "a blue room with a white sink" });
+	harness.goOn(batch);
+	await harness.settled(batch);
+	assert.equal(batchOf(db, batch)?.state, "done");
+});
+
+test("a description is checked by plain code even when the assistant gives no answer, and is never lost", async () => {
+	class Down extends FakeAssistant {
+		override advise = () => Promise.reject(new ProviderFailed("assistant.example", "unknown", "TimeoutError"));
+	}
+	const { harness, logged } = bench({ assistant: new Down() });
+	const { remarks, advice } = await harness.check(
+		{ subject: "adult", fields: { description: "une dame" }, others: [] },
+		"fr",
+	);
+	assert.ok(remarks.length > 0);
+	assert.deepEqual(advice, { fields: {}, problems: [] });
+	assert.equal(logged.length, 1);
+	assert.doesNotMatch(logged.join(), /une dame/, "what a family writes is in no log");
+	await assert.rejects(
+		bench().harness.advise({ mode: "complete", others: [], subject: "adult", fields: {} }, "fr"),
+		refusal("noAssistant"),
+	);
+});
+
+test("what the assistant suggests for a person is dropped when it is not one a child may be drawn in", async () => {
+	class Beach extends FakeAssistant {
+		override advise = async () => ({
+			value: { fields: { top: "a bikini", bottom: "blue trousers" }, problems: [] },
+			cost: 0,
+		});
+	}
+	const { harness } = bench({ assistant: new Beach() });
+	const { fields } = await harness.advise({ mode: "complete", others: [], subject: "child", fields: {} }, "en");
+	assert.deepEqual(fields, { bottom: "blue trousers" });
 });
 
 test("fix sends one picture and an instruction the app wrote, and links the result to it", async () => {
@@ -600,18 +720,19 @@ test("a place is described once, and is the same in every scene that happens the
 	);
 
 	const [kept] = places(db);
-	changePlaces(db, [{ id: kept?.id, name: "Forêt", description: "une forêt de sapins" }]);
-	const walk = findConcept(db, "se balader en forêt", "fr")?.id ?? 0;
-	const again = harness.redraw(walk, BY, scenesOf(db, walk)[0]?.text ?? "", true);
+	changePlace(db, kept?.id, { name: "Forêt", description: "une forêt de sapins" });
+	const again = harness.order({ label: "se balader en forêt", by: BY, wanted: 1 });
 	await harness.settled(again);
 	assert.match(candidatesOf(db, again)[0]?.prompt ?? "", /une forêt de sapins/, "changed for the next pictures");
 	assert.deepEqual(
 		places(db).map(({ description }) => description),
-		["une forêt de sapins"],
+		["une forêt de sapins", places(db)[1]?.description],
+		"and no other place",
 	);
-	changePlaces(db, []);
+	removePlace(db, kept?.id ?? 0);
+	assert.ok(!places(db).some(({ name }) => name === "Forêt"));
 	assert.equal(placed(db, `In {place_${kept?.id}}.`), "In une forêt de sapins.", "an old scene keeps it");
-	assert.throws(() => changePlaces(db, [{ id: undefined, name: "Forêt", description: " " }]), /placesMissing/);
+	assert.throws(() => changePlace(db, undefined, { name: "Forêt", description: " " }), refusal("placeMissing"));
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -720,15 +841,17 @@ test("a drawing nobody decided about is deleted after a day", async () => {
 test("the writer gives a word no other card has, and a kind nobody chose", async () => {
 	const write = writer({ kind: "place", aliases: ["les tableaux", "au lit"] });
 	const { db, harness } = bench({ images: images().provider, writer: write.provider });
-	await harness.settled(harness.order({ label: "se coucher", by: BY, aliases: ["au lit"] }));
+	keepConcept(db, { label: "se coucher", kind: undefined, aliases: ["au lit"] }, "fr");
+	await harness.settled(harness.order({ label: "se coucher", by: BY }));
 	approve(db, candidatesOf(db, 1)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
 	const museum = harness.order({ label: "musée", by: BY });
 	await harness.settled(museum);
 	const concept = conceptOf(db, batchOf(db, museum)?.conceptId ?? 0);
 	assert.deepEqual([concept?.aliases, concept?.kind], [["musée", "les tableaux"], "place"]);
-	const chosen = harness.order({ label: "courir", by: BY, kind: "action" });
-	await harness.settled(chosen);
-	assert.equal(conceptOf(db, batchOf(db, chosen)?.conceptId ?? 0)?.kind, "action", "what a person chose stays");
+	const { id: chosen } = keepConcept(db, { label: "courir", kind: undefined, aliases: [] }, "fr");
+	changeKind(db, chosen, "action");
+	await harness.settled(harness.order({ label: "courir", by: BY }));
+	assert.equal(conceptOf(db, chosen)?.kind, "action", "what a person chose stays");
 });
 
 test("the cost shown at the start includes a second drawing of each idea, and no batch ever costs more", async () => {

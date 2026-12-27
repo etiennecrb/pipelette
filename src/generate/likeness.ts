@@ -1,0 +1,186 @@
+// Whether a picture still shows the family and its places as they are described today. One drawn before the child, an
+// adult or a place changed shows another: it is offered again with the same scene, drawn anew (`Harness.restage`).
+
+import { activeCards, type Card } from "../bank/bank.ts";
+import type { Database } from "../db/database.ts";
+import { englishOf, saysTheSame } from "../recipe/english.ts";
+import { meantBy } from "../recipe/kin.ts";
+import { familyPlace, hasPlace, placeIn } from "../recipe/places.ts";
+import { type CheckedScene, clothesIn, hasRelative, relativeIn, sceneOf } from "../recipe/prompt.ts";
+import {
+	type Character,
+	currentRecipe,
+	hasStarterPortrait,
+	type Recipe,
+	type Relative,
+	ROLES,
+	type Role,
+	recipes,
+	recipeVersion,
+	type StarterConcept,
+	starterConcepts,
+	starterFamily,
+	starterRecipe,
+} from "../recipe/recipes.ts";
+import { onOneLine } from "../shared/language.ts";
+import { compared, type SpokenLanguage } from "../shared/speech/index.ts";
+import { batchOf, type Candidate, candidateOf, candidatesOf, isEdit, openBatches, sceneById } from "./batches.ts";
+
+const line = (text: string) => onOneLine(text).toLowerCase();
+
+/** The concept that ships for `label`, if it is one of the starter's. */
+export function starterFor(label: string, language: SpokenLanguage): StarterConcept | undefined {
+	const normal = compared(label, language);
+	return starterConcepts(language).find((starter) => compared(starter.label, language) === normal);
+}
+
+/** The adult of `character` who looks like the one a starter's picture shows. */
+export function starterAdultIn(db: Database, character: Character, { adult }: StarterConcept): number | undefined {
+	const shown = starterFamily("en").find(({ id }) => id === adult);
+	return shown && character.adults.find(({ description }) => saysTheSame(db, description, shown.description))?.id;
+}
+
+/** The adult of `character` who takes their place when the picture is drawn again: a mother for a mother, if there is one. */
+export function adultInsteadOf(db: Database, character: Character, concept: StarterConcept): number | undefined {
+	const shown = starterFamily("en").find(({ id }) => id === concept.adult);
+	return starterAdultIn(db, character, concept) ?? (shown && meantBy(shown.name, "adult", character.adults)?.id);
+}
+
+const sameChild = (db: Database, scene: CheckedScene, one: Character, other: Character) =>
+	saysTheSame(db, one.description, other.description) &&
+	one.pronoun === other.pronoun &&
+	line(clothesIn(scene, one)) === line(clothesIn(scene, other));
+
+/** The family's own version of the place a starter's concept is, when it describes it otherwise. */
+export function ownPlaceOf(db: Database, { label, place }: StarterConcept, language: SpokenLanguage) {
+	const own = place === undefined ? undefined : familyPlace(db, language, label);
+	return own !== undefined && !saysTheSame(db, own.description, place ?? "") ? own : undefined;
+}
+
+/** Whether the ready picture of a starter's concept shows this family: its own child and place, and an adult it still has. */
+export function starterFits(db: Database, concept: StarterConcept, language: SpokenLanguage): boolean {
+	const character = currentRecipe(db)?.character;
+	if (concept.picture === undefined || character === undefined || ownPlaceOf(db, concept, language) !== undefined) {
+		return false;
+	}
+	if (!concept.child) {
+		return true;
+	}
+	const scene = sceneOf(concept.label, concept.scene, true);
+	return (
+		hasStarterPortrait(db) &&
+		sameChild(db, scene, starterRecipe().character, character) &&
+		(concept.adult === undefined || starterAdultIn(db, character, concept) !== undefined)
+	);
+}
+
+/** Where a card's picture comes from, when it is known: the scene it can be drawn from again. */
+export type Origin = { scene: CheckedScene; starter?: StarterConcept; candidate?: Candidate };
+
+export function originOf(db: Database, card: Card, language: SpokenLanguage): Origin | undefined {
+	if (card.source === "starter") {
+		const starter = starterFor(card.label, language);
+		return starter === undefined ? undefined : { scene: sceneOf(starter.label, starter.scene, starter.child), starter };
+	}
+	const candidate = card.candidateId === null ? undefined : candidateOf(db, card.candidateId);
+	const row = candidate === undefined || candidate.sceneId === null ? undefined : sceneById(db, candidate.sceneId);
+	return row && { scene: sceneOf(card.label, row.text, row.withCharacter), candidate };
+}
+
+/**
+ * What a card's picture, which is `first`'s, was first drawn from. A change to one thing keeps everyone as they were, whatever the family is
+ * by then: it is the picture it started from that says who is in it.
+ */
+function drawnFrom(
+	db: Database,
+	card: Card,
+	first: Candidate | undefined,
+): { prompt: string | null; version: number | null } {
+	let candidate = first;
+	let batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
+	while (batch !== undefined && isEdit(batch) && batch.parentId !== null) {
+		candidate = candidateOf(db, batch.parentId);
+		batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
+	}
+	// A change to a picture that came with the app says nothing of who is in it.
+	const prompt = batch === undefined || isEdit(batch) ? null : (candidate?.prompt ?? null);
+	return { prompt, version: batch?.recipeVersion ?? card.recipeVersion };
+}
+
+/** Whether `prompt` described someone or a place in today's words, as they were typed or in English. */
+const said = (db: Database, prompt: string, description: string) =>
+	[description, englishOf(db, description)].some((words) => line(prompt).includes(line(words)));
+
+/**
+ * Whether `card` shows the family and its place as they are. An uploaded picture does: the family chose what is in it.
+ * `now` and `versionAt` are for who asks about many cards: every recipe is read once.
+ */
+export function cardFits(
+	db: Database,
+	card: Card,
+	language: SpokenLanguage,
+	now: Recipe | undefined = currentRecipe(db),
+	versionAt = (version: number) => recipeVersion(db, version),
+): boolean {
+	const origin = originOf(db, card, language);
+	if (origin === undefined || now === undefined) {
+		return true;
+	}
+	const { scene, starter } = origin;
+	if (starter !== undefined) {
+		return starterFits(db, starter, language);
+	}
+	const { prompt, version } = drawnFrom(db, card, origin.candidate);
+	const place = placeIn(db, scene.text);
+	if (prompt !== null && place !== undefined && !said(db, prompt, place.description)) {
+		return false;
+	}
+	const then = version === null ? undefined : versionAt(version);
+	/** Whether the picture shows `person` as they are: its request says so, or else the family it was made for. */
+	const shows = (role: Role, { id, description }: Relative) =>
+		prompt === null
+			? then?.character[`${role}s`].some((one) => one.id === id && saysTheSame(db, one.description, description))
+			: said(db, prompt, description);
+	return (
+		!scene.withCharacter ||
+		then === undefined ||
+		(then.referenceId === now.referenceId &&
+			sameChild(db, scene, then.character, now.character) &&
+			ROLES.every((role) => {
+				const people = now.character[`${role}s`];
+				const id = relativeIn(role, scene.text);
+				const person = people.find((one) => one.id === id || id === undefined);
+				// One who left the family is in no new picture, unless there is nobody to take their place. One nobody ever
+				// described may look like anybody.
+				return (
+					!hasRelative(role, scene.text) ||
+					(person === undefined ? id === undefined || people.length === 0 : shows(role, person))
+				);
+			}))
+	);
+}
+
+/** Whether there is anything of the family's in `scene` that another drawing would show as it is today. */
+export const canRefresh = ({ text, withCharacter }: Pick<CheckedScene, "text" | "withCharacter">): boolean =>
+	withCharacter || hasPlace(text);
+
+/** Whether a concept's picture was drawn again with the family of today, and waits for a person. */
+function isUpdated(db: Database, conceptId: number): boolean {
+	const version = currentRecipe(db)?.version;
+	return openBatches(db, conceptId).some(
+		(batch) =>
+			batch.modelId !== null &&
+			!isEdit(batch) &&
+			batch.recipeVersion === version &&
+			(batch.state !== "done" ||
+				candidatesOf(db, batch.id).some(({ decision, pictureId }) => decision === null && pictureId !== null)),
+	);
+}
+
+/** The cards that show the family, or a place, as it was before, and whose new picture is not there yet. */
+export function outdatedCards(db: Database, language: SpokenLanguage): Card[] {
+	const now = currentRecipe(db);
+	const versions = new Map(recipes(db).map((one) => [one.version, one]));
+	const fits = (card: Card) => cardFits(db, card, language, now, (version) => versions.get(version));
+	return activeCards(db).filter((card) => !fits(card) && !isUpdated(db, card.conceptId));
+}

@@ -3,6 +3,7 @@
 
 import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
+import { onOneLine } from "../shared/language.ts";
 import { comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
 import { starterConcepts } from "./recipes.ts";
 
@@ -16,8 +17,6 @@ export const PLACE_LOOKS_MAX = 300;
 
 const PLACE = /\{(p)lace(?:_(\d+))?\}/gi;
 
-const line = (text: string) => text.replaceAll(/\s+/g, " ").trim();
-
 export function places(db: Database): KeptPlace[] {
 	return db.all<KeptPlace>("SELECT id, name, description FROM places WHERE removed_at IS NULL ORDER BY id");
 }
@@ -26,6 +25,10 @@ const same = (language: SpokenLanguage, name: string) => {
 	const normal = comparedName(name, language);
 	return (place: Place) => comparedName(place.name, language) === normal;
 };
+
+/** The family's own place of that name, when it has one. */
+export const familyPlace = (db: Database, language: SpokenLanguage, name: string): KeptPlace | undefined =>
+	places(db).find(same(language, name));
 
 /** Every place whose look is known: the family's, then those of the starter's scenes. */
 export function knownPlaces(db: Database, language: SpokenLanguage): Place[] {
@@ -38,7 +41,7 @@ export function knownPlaces(db: Database, language: SpokenLanguage): Place[] {
 
 /** The place a writer named, as it is known, or as it was just described. None when it says too little, or too much. */
 export function placeNamed(db: Database, language: SpokenLanguage, given: Place | undefined): Place | undefined {
-	const [name, description] = [line(given?.name ?? ""), line(given?.description ?? "")];
+	const [name, description] = [onOneLine(given?.name ?? ""), onOneLine(given?.description ?? "")];
 	const known = name === "" ? undefined : knownPlaces(db, language).find(same(language, name));
 	if (known !== undefined) {
 		return known;
@@ -50,7 +53,7 @@ export function placeNamed(db: Database, language: SpokenLanguage, given: Place 
 /** Remembers a place, or finds it, and gives its number. */
 export function keepPlace(db: Database, language: SpokenLanguage, place: Place): number {
 	const { name, description } = place;
-	return places(db).find(same(language, name))?.id ?? insert(db, { name, description });
+	return familyPlace(db, language, name)?.id ?? insert(db, { name, description });
 }
 
 const insert = (db: Database, place: Place) =>
@@ -59,27 +62,32 @@ const insert = (db: Database, place: Place) =>
 		now: new Date().toISOString(),
 	});
 
-/** Makes `given` the places of the family. One left out is forgotten, but the scenes that have it keep its look. */
-export function changePlaces(db: Database, given: readonly (Place & { id: number | undefined })[]): void {
-	const kept = given.map(({ id, name, description }) => ({ id, name: line(name), description: line(description) }));
-	const said = kept.every(
-		({ name, description }) =>
-			name !== "" && name.length <= PLACE_NAME_MAX && description !== "" && description.length <= PLACE_LOOKS_MAX,
-	);
-	if (!said || kept.length > PLACES_MAX) {
-		throw new Refused("placesMissing", { max: PLACES_MAX });
+/** Writes one place of the family, a new one when it has no `id`, and gives its number. */
+export function changePlace(db: Database, id: number | undefined, given: Place): number {
+	const place = { name: onOneLine(given.name), description: onOneLine(given.description) };
+	const said =
+		place.name !== "" &&
+		place.name.length <= PLACE_NAME_MAX &&
+		place.description !== "" &&
+		place.description.length <= PLACE_LOOKS_MAX;
+	if (!said) {
+		throw new Refused("placeMissing", { max: PLACE_LOOKS_MAX });
 	}
-	db.transaction(() => {
-		for (const { id } of places(db).filter((place) => !kept.some((one) => one.id === place.id))) {
-			db.run("UPDATE places SET removed_at = :now WHERE id = :id", { id, now: new Date().toISOString() });
+	if (id === undefined) {
+		if (places(db).length >= PLACES_MAX) {
+			throw new Refused("placesMany", { max: PLACES_MAX });
 		}
-		for (const { id, ...place } of kept) {
-			if (id !== undefined && places(db).some((one) => one.id === id)) {
-				db.run("UPDATE places SET name = :name, description = :description WHERE id = :id", { id, ...place });
-			} else {
-				insert(db, place);
-			}
-		}
+		return insert(db, place);
+	}
+	db.run("UPDATE places SET name = :name, description = :description WHERE id = :id", { id, ...place });
+	return id;
+}
+
+/** Forgets a place. The scenes that have it keep its look. */
+export function removePlace(db: Database, id: number): void {
+	db.run("UPDATE places SET removed_at = :now WHERE id = :id AND removed_at IS NULL", {
+		id,
+		now: new Date().toISOString(),
 	});
 }
 
@@ -108,6 +116,6 @@ export function placeIn(db: Database, scene: string): Place | undefined {
 		: db.get<Place>("SELECT name, description FROM places WHERE id = :id", { id: Number(id) });
 }
 
-/** `scene` as it is drawn and checked, its place described. */
-export const placed = (db: Database, scene: string): string =>
-	describePlace(scene, placeIn(db, scene)?.description ?? "the place");
+/** `scene` as it is drawn and checked, its place described, in the words `told` makes of what a person typed. */
+export const placed = (db: Database, scene: string, told = (text: string) => text): string =>
+	describePlace(scene, told(placeIn(db, scene)?.description ?? "the place"));

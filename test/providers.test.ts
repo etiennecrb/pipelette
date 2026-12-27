@@ -3,6 +3,7 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatSetting, ImagesSetting } from "../src/config.ts";
+import { ChatAssistant } from "../src/generate/assistant.ts";
 import { QUESTIONS } from "../src/generate/checks.ts";
 import { FRAMINGS } from "../src/generate/framings.ts";
 import { imageProvider } from "../src/generate/images/provider.ts";
@@ -289,6 +290,30 @@ test("the writer is given the framings that work, and its ideas say each whether
 	assert.match(bodyOf<{ messages: { content: string }[] }>(jump.sent).messages[1]?.content ?? "", /in each of them/);
 });
 
+test("the assistant keeps to the fields it was asked for, and a translation too few is no answer", async () => {
+	const answer = {
+		fields: { description: "  un homme  brun ", pronoun: "it", top: "x".repeat(400), shoes: 3, other: "no" },
+		problems: [{ field: "top", problem: "Trop long." }, { field: "other", problem: "?" }, null],
+	};
+	const { sent, send } = sender(says(JSON.stringify(answer)));
+	const draft = { subject: "child", fields: { top: "pull" }, others: ["a red dress"], mode: "complete" } as const;
+	const { value } = await new ChatAssistant(CHAT, send).advise(draft, "fr");
+	assert.deepEqual(value, {
+		fields: { description: "un homme brun" },
+		problems: [{ field: "top", text: "Trop long." }],
+	});
+	assert.match(JSON.stringify(sent[0]), /a red dress/);
+
+	const words = sender(says(JSON.stringify({ kind: "place", aliases: ["parc", 3, "au parc"] })));
+	const found = await new ChatAssistant(CHAT, words.send).words("parc", "fr");
+	assert.deepEqual(found.value, { kind: "place", aliases: ["parc", "au parc"] });
+
+	const both = { translations: ["a man", "a park"] };
+	const read = new ChatAssistant(CHAT, sender(says(JSON.stringify(both))).send);
+	assert.deepEqual((await read.translate(["un homme", "un parc"])).value, ["a man", "a park"]);
+	await assert.rejects(read.translate(["un homme"]), failure("unreadable"));
+});
+
 test("the reviewer sees the picture then the reference, and must answer every question", async () => {
 	const answers = Object.fromEntries(QUESTIONS.map((question) => [question, { ok: true, reason: "fine" }]));
 	const { send, sent } = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
@@ -316,6 +341,9 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 		JSON.stringify(bodyOf(pool.sent)),
 		/true to fully_dressed only when the shoulders, chest, belly, waist, back/,
 	);
+	const portrait = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+	await new ChatReviewer(CHAT, portrait.send).review({ ...asked, reference: undefined });
+	assert.match(JSON.stringify(bodyOf(portrait.sent)), /Its main subject: the child/, "a portrait has no reference");
 	const missing = sender(says(JSON.stringify({ ...answers, no_text: undefined })));
 	await assert.rejects(new ChatReviewer(CHAT, missing.send).review(asked), failure("unreadable"));
 });

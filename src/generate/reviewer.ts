@@ -91,7 +91,7 @@ function subjectOf(kind: Kind, withChild: boolean): string {
 
 function questionOf({ picture, reference, label, kind, scene, clothes, guard, language }: ToReview): ChatQuestion {
 	const parts = [`The picture should show: ${JSON.stringify(label)}`, `Its scene: ${scene}`];
-	parts.push(`Its main subject: ${subjectOf(kind, reference !== undefined)}.`);
+	parts.push(`Its main subject: ${subjectOf(kind, clothes !== undefined)}.`);
 	parts.push(
 		reference === undefined
 			? "There is no reference picture."

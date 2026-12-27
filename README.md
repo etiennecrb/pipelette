@@ -6,7 +6,7 @@ A child who has difficulties understanding speech is helped by a picture shown a
 
 It is for what can be seen: actions above all, even complex ones, then places and objects. An abstract word, such as "encore" or "attends", is better said with a sign.
 
-- **The studio.** An adult writes "se brosser les dents", clicks once, and picks among three different ideas, with the same invented child in the same style, each one checked for a third arm. There is no chat: when none is right, one asks for other ideas, fixes with a button, or edits the scene.
+- **The studio.** An adult writes "se brosser les dents", clicks once, and picks among three different ideas, with the same invented child in the same style, each one checked for a third arm. There is no chat: when none is right, one asks for other ideas, says which detail to change, or describes the picture. More than forty pictures come with the app, and can be drawn again with a family's own people.
 - **The live display.** A parent holds a button and speaks. "Après on va à la piscine" shows the pool. "On ne va pas à la piscine" shows nothing.
 
 Each family hosts its own, with its own character, its own pictures and its own providers.

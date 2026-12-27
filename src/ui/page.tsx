@@ -6,6 +6,8 @@ const HTMX = JSON.stringify({
 	allowEval: false,
 	allowScriptTags: false,
 	includeIndicatorStyles: false,
+	// Not `style`: the page's policy refuses one written in it, such as that of a field someone made larger.
+	attributesToSettle: ["class", "width", "height"],
 	historyCacheSize: 0,
 	selfRequestsOnly: true,
 });

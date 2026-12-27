@@ -1,17 +1,17 @@
-// The three ways to add a picture, as the tabs of one page: have it drawn, bring one, or start from a list of ideas.
+// The three ways to add a picture, as the tabs of one page: have it drawn, bring one, or take those that are ready.
 // The last one is in others.tsx.
 
 import type { Child } from "hono/jsx";
-import type { Kind } from "../../bank/bank.ts";
-import { ALIAS_MAX, LABEL_MAX } from "../../bank/bank.ts";
+import type { Card } from "../../bank/bank.ts";
+import { LABEL_MAX } from "../../bank/bank.ts";
+import { ASKED_MAX } from "../../generate/harness.ts";
 import { type Text, t } from "../../i18n.ts";
-import { SCENE_MAX } from "../../recipe/prompt.ts";
-import type { Character, Relative, Role } from "../../recipe/recipes.ts";
-import { wordsToUse } from "../../recipe/wording.ts";
-import { dollars, type Language } from "../../shared/language.ts";
+import type { Family } from "../../recipe/recipes.ts";
+import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
-import { KindSelect } from "./bank.tsx";
-import { Check, Field, FilePick, Fold, type Frame, Heading, Studio, Warning } from "./layout.tsx";
+import { PictureView } from "../picture.tsx";
+import { Check, Field, FilePick, Fold, type Frame, Heading, Notice, Studio } from "./layout.tsx";
+import { WhoChips } from "./review.tsx";
 
 const TABS = [
 	["/studio/new", "generate"],
@@ -40,126 +40,76 @@ export function AddPage({ frame, at, children }: { frame: Frame; at: (typeof TAB
 	);
 }
 
-/** What is known of a concept before its pictures: its scene and its aliases, or nothing yet. */
-export type Filled = {
-	kind: Kind;
-	withCharacter: boolean;
-	scene: string;
-	aliases: readonly string[];
-	/** It has a card already. */
-	inBank: boolean;
-	/** The concept these fields were filled for: they are not used for another one. */
-	label: string;
-};
-
-/** The scene and the aliases as plain fields, replaced when the concept typed is a known one or the writer answers. */
-export function SceneFields({
-	filled,
-	canWrite,
+/** Said under the words, once they are those of a card or of pictures that wait: nothing is lost by going on. */
+export function Known({
+	card,
+	waitingAt,
+	replace = false,
 	language,
 }: {
-	filled: Filled | undefined;
-	canWrite: boolean;
+	card?: Card | undefined;
+	/** The concept whose pictures wait for a person. */
+	waitingAt?: number | undefined;
+	/** The picture is a card at once: the person says whether it takes the place of this one. */
+	replace?: boolean;
 	language: Language;
 }) {
 	return (
-		<div id="scene-fields" class="grid gap-5">
-			<input type="hidden" name="filledFor" value={filled?.label ?? ""} />
-			{filled?.inBank === true && (
-				<Warning>
-					<p>{t(language, "inBankAlready")}</p>
-				</Warning>
-			)}
-			<div class="grid gap-3">
-				<Field
-					id="scene"
-					label={t(language, "scene")}
-					tip={t(language, canWrite ? "sceneTipWriter" : "sceneTip", { words: wordsToUse(language) })}
-				>
-					<textarea id="scene" class="textarea" name="scene" rows={5} maxlength={SCENE_MAX}>
-						{filled?.scene ?? ""}
-					</textarea>
-				</Field>
-				<div class="flex flex-wrap items-center justify-between gap-3">
-					<Check name="withCharacter" checked={filled?.withCharacter ?? true}>
-						{t(language, "sceneWithCharacter")}
-					</Check>
-					{canWrite && (
-						<button
-							class="btn"
-							data-variant="outline"
-							data-size="sm"
-							type="button"
-							hx-post="/studio/new/write"
-							hx-params="label"
-							hx-target="#scene-fields"
-							hx-swap="outerHTML"
-							hx-disabled-elt="this"
-						>
-							{t(language, "writeScene")}
-						</button>
-					)}
+		<div id="known">
+			{card !== undefined && (
+				<div class="advice">
+					<div class="flex flex-wrap items-center gap-4">
+						<PictureView shown={card} label={card.label} from="/studio" class="size-20 shrink-0 rounded-lg" />
+						<div class="grid flex-1 gap-1.5">
+							<p class="font-medium">{t(language, "knownCard", { label: card.label })}</p>
+							{replace ? (
+								<Check name="replace">{t(language, "knownReplace")}</Check>
+							) : (
+								<p class="text-sm">{t(language, "knownStays")}</p>
+							)}
+						</div>
+						<a class="btn" data-variant="outline" data-size="sm" href={`/studio/cards/${card.id}`}>
+							{t(language, "cardSee")}
+						</a>
+					</div>
 				</div>
-			</div>
-			<Field id="aliases" label={t(language, "aliases")} tip={t(language, "aliasesTip")}>
-				<textarea id="aliases" class="textarea" name="aliases" rows={4}>
-					{filled?.aliases.join("\n") ?? ""}
-				</textarea>
-			</Field>
-			<Field id="kind" label={t(language, "kind")}>
-				<KindSelect id="kind" kind={filled?.kind} language={language} />
-			</Field>
+			)}
+			{card === undefined && waitingAt !== undefined && (
+				<Notice text={t(language, "knownWaiting")} href={`/studio/concepts/${waitingAt}`}>
+					{t(language, "review")}
+				</Notice>
+			)}
 		</div>
 	);
 }
 
-/** Who is with the child, or else `none` of them in particular. */
-function WhoSelect({
-	who,
-	of,
-	none,
-	language,
-}: {
-	who: Role;
-	of: readonly Relative[];
-	none: Text;
-	language: Language;
-}) {
-	return (
-		<Field id={who} label={t(language, `${who}With`)}>
-			<select id={who} class="select" name={who}>
-				<option value="">{t(language, none)}</option>
-				{of.map(({ id, name }) => (
-					<option value={id}>{name}</option>
-				))}
-			</select>
-		</Field>
-	);
-}
+/** Asks what is known of the words as soon as they are typed. */
+const asks = (upload = false) => ({
+	"hx-get": `/studio/new/known${upload ? "?replace=1" : ""}`,
+	"hx-trigger": "change, input changed delay:400ms",
+	"hx-target": "#known",
+	"hx-swap": "outerHTML",
+	"hx-params": "label",
+	"hx-disabled-elt": "unset",
+});
 
 export function NewPage({
 	frame,
 	label,
-	filled,
-	cost,
-	wanted,
+	known,
 	canDraw,
-	canWrite,
 	imagesHost,
 	family,
 	unmatched,
 }: {
 	frame: Frame;
 	label: string;
-	filled: Filled | undefined;
-	cost: number;
-	wanted: number;
+	known: Child;
 	canDraw: boolean;
-	canWrite: boolean;
 	/** Where the pictures are asked for, and so where a photo goes. */
 	imagesHost: string;
 	/** Who may be with the child. */
-	family: Pick<Character, "adults" | "siblings">;
+	family: Family;
 	/** What was said on the live display and matched no card. */
 	unmatched: readonly { id: number; text: string }[];
 }) {
@@ -170,62 +120,53 @@ export function NewPage({
 				{canDraw ? (
 					<form
 						id="order"
-						class="grid gap-6"
+						class="grid gap-7"
 						hx-post="/studio/upload/order"
 						hx-encoding="multipart/form-data"
 						hx-disabled-elt="find button[type=submit]"
-						hx-disinherit="hx-disabled-elt"
 					>
 						<div class="grid gap-3">
 							<label for="label" class="text-lg font-semibold">
 								{t(language, "concept")}
 							</label>
-							<div class="flex gap-2 max-sm:flex-col">
-								<input
-									id="label"
-									class="input order-label"
-									type="text"
-									name="label"
-									value={label}
-									placeholder={t(language, "conceptExample")}
-									maxlength={LABEL_MAX}
-									required
-									autocomplete="off"
-									hx-get="/studio/new/fields"
-									hx-trigger="change"
-									hx-target="#scene-fields"
-									hx-swap="outerHTML"
-									hx-include="[name=filledFor]"
-								/>
-								<button class="btn order-send" type="submit">
-									{t(language, "generate")}
-								</button>
-							</div>
-							<p class="text-sm text-muted-foreground">
-								{t(language, wanted === 1 ? "costOne" : "costAtMost", { count: wanted, cost: dollars(cost, language) })}
-							</p>
+							<input
+								id="label"
+								class="input order-label"
+								type="text"
+								name="label"
+								value={label}
+								placeholder={t(language, "conceptExample")}
+								maxlength={LABEL_MAX}
+								required
+								autocomplete="off"
+								autofocus
+								{...asks()}
+							/>
+							{known}
 						</div>
-						{(family.adults.length > 1 || family.siblings.length > 0) && (
-							<div class="grid w-fit gap-x-6 gap-y-4 sm:grid-cols-2">
-								{family.adults.length > 1 && (
-									<WhoSelect who="adult" of={family.adults} none="adultInTurn" language={language} />
-								)}
-								{family.siblings.length > 0 && (
-									<WhoSelect who="sibling" of={family.siblings} none="siblingInWords" language={language} />
-								)}
+						<Field id="wish" label={t(language, "wishOptional")} hint={t(language, "wishOptionalHint")}>
+							<textarea
+								id="wish"
+								class="textarea"
+								name="wish"
+								rows={3}
+								maxlength={ASKED_MAX}
+								placeholder={t(language, "wishExample")}
+							/>
+						</Field>
+						<WhoChips who="adult" family={family} language={language} />
+						<WhoChips who="sibling" family={family} language={language} />
+						<Fold title={t(language, "photo")}>
+							<div class="grid gap-3">
+								<p class="text-sm text-muted-foreground">{t(language, "photoWhy")}</p>
+								<FilePick name="photo" label={t(language, "photoPick")} language={language} />
+								<p class="text-sm text-muted-foreground">{t(language, "photoGoes", { host: imagesHost })}</p>
 							</div>
-						)}
-						<div class="grid gap-3">
-							<Fold title={t(language, "sceneAndWords")} open={filled !== undefined}>
-								<SceneFields filled={filled} canWrite={canWrite} language={language} />
-							</Fold>
-							<Fold title={t(language, "photo")}>
-								<div class="grid gap-3">
-									<FilePick name="photo" label={t(language, "photoPick")} language={language} />
-									<p class="text-sm text-muted-foreground">{t(language, "photoGoes", { host: imagesHost })}</p>
-								</div>
-							</Fold>
-						</div>
+						</Fold>
+						<button class="btn order-send w-fit max-sm:w-full" type="submit">
+							<Icon name="retouch" />
+							{t(language, "generate")}
+						</button>
 					</form>
 				) : (
 					<p>{t(language, "noImages")}</p>
@@ -233,6 +174,7 @@ export function NewPage({
 				{unmatched.length > 0 && (
 					<section class="grid gap-2">
 						<h2 class="font-semibold">{t(language, "unmatched")}</h2>
+						<p class="text-sm text-muted-foreground">{t(language, "unmatchedText")}</p>
 						<ul class="-mx-2 grid">
 							{unmatched.map(({ id, text }) => (
 								<li class="flex items-center rounded-md hover:bg-card">
@@ -264,7 +206,7 @@ export function NewPage({
 	);
 }
 
-export function UploadPage({ frame, label, kind }: { frame: Frame; label: string; kind: Kind }) {
+export function UploadPage({ frame, label, known }: { frame: Frame; label: string; known: Child }) {
 	const { language } = frame;
 	return (
 		<AddPage frame={frame} at="/studio/upload">
@@ -272,6 +214,7 @@ export function UploadPage({ frame, label, kind }: { frame: Frame; label: string
 				class="grid items-start gap-8 md:grid-cols-2 lg:gap-12"
 				hx-post="/studio/upload/card"
 				hx-encoding="multipart/form-data"
+				hx-disabled-elt="find button[type=submit]"
 			>
 				<div class="grid gap-3">
 					<FilePick name="picture" label={t(language, "picturePick")} required language={language} />
@@ -279,16 +222,20 @@ export function UploadPage({ frame, label, kind }: { frame: Frame; label: string
 				</div>
 				<div class="grid gap-5">
 					<Field id="label" label={t(language, "concept")}>
-						<input id="label" class="input" type="text" name="label" value={label} maxlength={LABEL_MAX} required />
+						<input
+							id="label"
+							class="input"
+							type="text"
+							name="label"
+							value={label}
+							placeholder={t(language, "uploadExample")}
+							maxlength={LABEL_MAX}
+							required
+							autocomplete="off"
+							{...asks(true)}
+						/>
 					</Field>
-					<Field id="aliases" label={t(language, "aliases")} tip={t(language, "aliasesTip")}>
-						<textarea id="aliases" class="textarea" name="aliases" rows={4} maxlength={ALIAS_MAX * 30} />
-					</Field>
-					<Field id="kind" label={t(language, "kind")}>
-						<KindSelect id="kind" kind={kind} language={language} />
-						<input type="hidden" name="kindShown" value={kind} />
-					</Field>
-					<Check name="replace">{t(language, "replaceIfAny")}</Check>
+					{known}
 					<button class="btn w-fit" type="submit">
 						{t(language, "addToBank")}
 					</button>

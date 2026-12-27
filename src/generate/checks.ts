@@ -18,6 +18,9 @@ export type Checks = Record<Question, Check>;
 
 export const failed = (checks: Checks): Question[] => QUESTIONS.filter((question) => !checks[question].ok);
 
+/** Whether the reviewer found something wrong. One that could not look found nothing. */
+export const isFaulty = (checks: Checks | undefined): boolean => checks !== undefined && failed(checks).length > 0;
+
 /** What a person ticks to have a picture fixed, or to say why they reject it. */
 export const DEFECTS = [
 	"hands",
@@ -61,6 +64,12 @@ export function defectsOf(checks: Checks | undefined): Defect[] {
 	return DEFECTS.filter((defect) => found.includes(defect));
 }
 
-/** The one instruction that fixes `defects`, written by the app: nobody types one. */
+/** What `defects` ask of the next picture, in the words of the app: nothing when there are none. */
 export const repairOf = (defects: readonly Defect[]): string =>
-	`${defects.map((defect) => REPAIRS[defect]).join("; ")}.`;
+	defects.length === 0 ? "" : `${defects.map((defect) => REPAIRS[defect]).join("; ")}.`;
+
+/** The one instruction that changes a picture: what a person asks for, and what puts its faults right. */
+export const changeOf = (asked: string | undefined, repair: string): string =>
+	[asked === undefined ? "" : `change this, which the family asks for: ${JSON.stringify(asked)}.`, repair]
+		.filter((part) => part !== "")
+		.join(" Also, ");

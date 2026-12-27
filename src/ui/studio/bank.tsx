@@ -1,10 +1,26 @@
+import type { Child } from "hono/jsx";
 import type { Card, Kind } from "../../bank/bank.ts";
 import { KINDS } from "../../bank/bank.ts";
-import { t } from "../../i18n.ts";
+import { type Text, t } from "../../i18n.ts";
+import type { Family } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
-import { Icon } from "../icons.tsx";
+import { Icon, type IconName } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
-import { CropFields, Field, Fold, type Frame, Heading, Studio, Warning } from "./layout.tsx";
+import {
+	Choice,
+	ConfirmDialog,
+	CropButton,
+	CropDialog,
+	Field,
+	Fold,
+	type Frame,
+	Heading,
+	Notice,
+	Studio,
+	Warning,
+	WordChips,
+} from "./layout.tsx";
+import { EditDialog, WishDialog } from "./review.tsx";
 
 /** A card as it looks: its picture and its word, on white paper. It leads to its page. */
 export function CardTile({ card }: { card: Card }) {
@@ -13,6 +29,27 @@ export function CardTile({ card }: { card: Card }) {
 			<PictureView shown={card} label={card.label} from="/studio" />
 			<span class="tile-word">{card.label}</span>
 		</a>
+	);
+}
+
+/** A card to tick, among others. */
+export function CardPick({
+	card,
+	name,
+	value,
+	checked = false,
+}: {
+	card: Card;
+	name: string;
+	value: number;
+	checked?: boolean;
+}) {
+	return (
+		<label class="tile tile-pick">
+			<input class="input" type="checkbox" name={name} value={value} checked={checked} />
+			<PictureView shown={card} label={card.label} from="/studio" />
+			<span class="tile-word">{card.label}</span>
+		</label>
 	);
 }
 
@@ -30,25 +67,16 @@ export function Credits({ cards }: { cards: readonly Card[] }) {
 	);
 }
 
-const KIND_TEXT = { action: "kindAction", place: "kindPlace", object: "kindObject", core: "kindCore" } as const;
+const KIND_TEXT = {
+	action: "kindAction",
+	place: "kindPlace",
+	object: "kindObject",
+	core: "kindCore",
+} as const satisfies Record<Kind, Text>;
 export const kindName = (kind: Kind, language: Language): string => t(language, KIND_TEXT[kind]);
 
-/** `kind` chosen, or left to the writer when there is none yet. */
-export function KindSelect({ id, kind, language }: { id: string; kind: Kind | undefined; language: Language }) {
-	return (
-		<select id={id} name="kind" class="select">
-			{kind === undefined && <option value="">{t(language, "kindAuto")}</option>}
-			{KINDS.map((name) => (
-				<option value={name} selected={name === kind}>
-					{kindName(name, language)}
-				</option>
-			))}
-		</select>
-	);
-}
-
 /** Nothing here yet: what it will give, and how to begin. */
-export function Empty({ title, text, children }: { title: string; text: string; children?: unknown }) {
+export function Empty({ title, text, children }: { title: string; text: string; children?: Child }) {
 	return (
 		<div class="empty min-h-[60vh]">
 			<header>
@@ -67,6 +95,7 @@ export function BankPage({
 	more,
 	query,
 	kind,
+	outdated,
 }: {
 	frame: Frame;
 	cards: readonly Card[];
@@ -76,6 +105,8 @@ export function BankPage({
 	more: { count: number; href: string } | undefined;
 	query: string;
 	kind: Kind | undefined;
+	/** How many cards show the family, or a place, as it was before. */
+	outdated: number;
 }) {
 	const { language } = frame;
 	if (total === 0) {
@@ -136,6 +167,15 @@ export function BankPage({
 					</a>
 				</div>
 			</Heading>
+			{outdated > 0 && (
+				<a
+					class="mb-5 flex w-fit items-start gap-2 text-sm font-medium text-primary hover:underline"
+					href="/studio/family/pictures"
+				>
+					<Icon name="redraw" class="mt-0.5 size-4 shrink-0" />
+					{t(language, outdated === 1 ? "outdatedBankOne" : "outdatedBank", { count: outdated })}
+				</a>
+			)}
 			<div id="cards">
 				{cards.length === 0 ? (
 					<p class="py-16 text-center text-muted-foreground">{t(language, "bankNothing")}</p>
@@ -166,40 +206,72 @@ const SOURCE_TEXT = {
 	arasaac: "sourceArasaac",
 } as const;
 
+/** One way to change a card's picture: what it does is said before it is done. */
+function Way({
+	icon,
+	title,
+	text,
+	main = false,
+	...button
+}: {
+	icon: IconName;
+	title: string;
+	text: string;
+	main?: boolean;
+	"data-open"?: string;
+	"hx-post"?: string;
+}) {
+	return (
+		<button class="way" type="button" data-main={main ? "true" : undefined} hx-disabled-elt="this" {...button}>
+			<Icon name={icon} class="size-5" />
+			<span class="grid gap-0.5">
+				<span class="font-medium">{title}</span>
+				<span class="text-sm text-muted-foreground">{text}</span>
+			</span>
+		</button>
+	);
+}
+
+/** What can be done about the picture of a card. */
+export type CardWays = {
+	/** What it shows is known, so one thing of it can be changed. */
+	known: boolean;
+	/** Someone of the family, or one of its places, is in it: as they are today or as they were before. */
+	shows: "nobody" | "today" | "before";
+	/** How many new pictures of it wait for a person. */
+	waiting: number;
+	canDraw: boolean;
+	family: Family;
+};
+
 export function CardPage({
 	frame,
 	card,
 	earlier,
 	origin,
+	ways,
 }: {
 	frame: Frame;
 	card: Card;
 	earlier: readonly Card[];
 	/** What the picture was made with, when a model made it. */
 	origin: { provider: string; model: string; prompt: string } | undefined;
+	ways: CardWays;
 }) {
 	const { language } = frame;
 	const active = card.archivedAt === null;
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long" }).format(new Date(card.approvedAt));
 	const base = `/studio/cards/${card.id}`;
+	const concept = `/studio/concepts/${card.conceptId}`;
+	const { known, shows, waiting, canDraw, family } = ways;
 	return (
 		<Studio frame={frame} title={card.label} at="/studio">
 			<Heading title={card.label} back={{ href: "/studio", label: t(language, "bank") }}>
 				{active && (
-					<div class="flex flex-wrap gap-2">
-						<a class="btn" data-variant="outline" href={`/studio/concepts/${card.conceptId}`}>
-							{t(language, "cardReplace")}
-						</a>
-						<button
-							class="btn"
-							data-variant="outline"
-							type="button"
-							hx-post={`${base}/archive`}
-							hx-confirm={t(language, "archiveConfirm", { label: card.label })}
-						>
-							{t(language, "archive")}
-						</button>
-					</div>
+					<button class="btn text-muted-foreground" data-variant="ghost" type="button" data-open="archive">
+						<Icon name="delete" />
+						{t(language, "archive")}
+					</button>
 				)}
 			</Heading>
 			{!active && (
@@ -212,88 +284,132 @@ export function CardPage({
 					</Warning>
 				</div>
 			)}
+			{active && waiting > 0 && (
+				<Notice
+					text={t(language, waiting === 1 ? "cardWaitingOne" : "cardWaiting", { count: waiting })}
+					href={concept}
+					class="mb-6"
+				>
+					{t(language, "review")}
+					<Icon name="next" />
+				</Notice>
+			)}
 			<div class="grid items-start gap-8 md:grid-cols-2 lg:gap-12">
-				<div>
-					<div class="tile relative">
-						<div id="card-picture">
-							<PictureView shown={card} label={card.label} from="/studio" />
-						</div>
-						{active && <CropButton panel="card-crop" language={language} />}
-					</div>
-					{active && (
-						<form id="card-crop" class="mt-4 grid gap-3" hx-post={`${base}/crop`} hidden>
-							<CropFields target="card-picture" shown={card} language={language} />
-							<div class="flex gap-2">
-								<button class="btn" data-variant="outline" data-size="sm" type="submit">
-									{t(language, "cropSave")}
-								</button>
-								<button class="btn" data-variant="ghost" data-size="sm" type="submit" name="whole" value="1">
-									{t(language, "cropWhole")}
-								</button>
-							</div>
-						</form>
-					)}
+				<div class="tile relative">
+					<PictureView shown={card} label={card.label} from="/studio" />
+					{active && <CropButton dialog="crop" language={language} />}
 				</div>
 				<div class="grid gap-8">
-					{active && (
-						<form class="grid gap-5" hx-post={`${base}/words`}>
-							<Field id="aliases" label={t(language, "aliases")} tip={t(language, "aliasesTip")}>
-								<textarea id="aliases" class="textarea" name="aliases" rows={7}>
-									{card.aliases.filter((alias) => alias !== card.label).join("\n")}
-								</textarea>
-							</Field>
-							<Field id="kind" label={t(language, "kind")}>
-								<KindSelect id="kind" kind={card.kind} language={language} />
-							</Field>
-							<button class="btn w-fit" type="submit">
-								{t(language, "save")}
-							</button>
-						</form>
-					)}
-					<Fold title={t(language, "cardOrigin")}>
-						<div class="grid gap-2 text-sm">
-							<p>{t(language, SOURCE_TEXT[card.source])}</p>
-							<p>{t(language, "approvedBy", { name: card.approvedBy, day })}</p>
-							{card.recipeVersion !== null && <p>{t(language, "characterVersion", { version: card.recipeVersion })}</p>}
-							{origin !== undefined && (
-								<>
-									<p>{t(language, "drawnBy", { model: origin.model, provider: origin.provider })}</p>
-									<pre class="overflow-x-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{origin.prompt}</pre>
-								</>
-							)}
-						</div>
-					</Fold>
-					{earlier.length > 0 && (
+					{active && canDraw && (
 						<section class="grid gap-3">
-							<h2 class="font-semibold">{t(language, "cardEarlier")}</h2>
-							<div class="grid grid-cols-3 gap-3">
-								{earlier.map((old) => (
-									<CardTile card={old} />
-								))}
+							<div>
+								<h2 class="text-lg font-semibold">{t(language, "cardChange")}</h2>
+								<p class="text-sm text-muted-foreground">{t(language, "cardChangeText")}</p>
 							</div>
+							{shows === "before" && (
+								<Way
+									icon="redraw"
+									main
+									title={t(language, "refresh")}
+									text={t(language, "refreshNeeded")}
+									hx-post={`${concept}/restage`}
+								/>
+							)}
+							{known && (
+								<Way icon="retouch" title={t(language, "edit")} text={t(language, "cardEditText")} data-open="edit" />
+							)}
+							<Way
+								icon="ideas"
+								title={t(language, "otherIdeas")}
+								text={t(language, "cardIdeasText")}
+								hx-post={`${concept}/retry`}
+							/>
+							<Way
+								icon="describe"
+								title={t(language, "wishOpen")}
+								text={t(language, "cardWishText")}
+								data-open="wish"
+							/>
+							{shows === "today" && (
+								<Way
+									icon="redraw"
+									title={t(language, "refresh")}
+									text={t(language, "refreshText")}
+									hx-post={`${concept}/restage`}
+								/>
+							)}
 						</section>
 					)}
+					<div class="grid gap-3">
+						{active && (
+							<Fold title={t(language, "cardWords")}>
+								<form class="grid gap-6" hx-post={`${base}/words`} hx-disabled-elt="find button[type=submit]">
+									<p class="text-sm text-muted-foreground">{t(language, "cardWordsText")}</p>
+									<Field id="alias" label={t(language, "aliases")} hint={t(language, "aliasesHint")}>
+										<WordChips
+											id="alias"
+											words={card.aliases.filter((alias) => alias !== card.label)}
+											language={language}
+										/>
+									</Field>
+									<Field id="avoid" label={t(language, "avoid")} hint={t(language, "avoidHint")}>
+										<WordChips id="avoid" words={card.avoid} language={language} />
+									</Field>
+									<Choice
+										name="kind"
+										label={t(language, "kind")}
+										chosen={card.kind}
+										options={KINDS.map((value) => ({ value, label: kindName(value, language) }))}
+									/>
+									<button class="btn w-fit" type="submit">
+										{t(language, "save")}
+									</button>
+								</form>
+							</Fold>
+						)}
+						<Fold title={t(language, "cardOrigin")}>
+							<div class="grid gap-2 text-sm">
+								<p>{t(language, SOURCE_TEXT[card.source])}</p>
+								<p>{t(language, "approvedBy", { name: card.approvedBy, day })}</p>
+								{origin !== undefined && (
+									<>
+										<p>{t(language, "drawnBy", { model: origin.model, provider: origin.provider })}</p>
+										<pre class="overflow-x-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
+											{origin.prompt}
+										</pre>
+									</>
+								)}
+							</div>
+						</Fold>
+						{earlier.length > 0 && (
+							<Fold title={t(language, "cardEarlier")}>
+								<p class="mb-3 text-sm text-muted-foreground">{t(language, "cardEarlierText")}</p>
+								<div class="grid grid-cols-3 gap-3">
+									{earlier.map((old) => (
+										<CardTile card={old} />
+									))}
+								</div>
+							</Fold>
+						)}
+					</div>
 				</div>
 			</div>
+			{active && (
+				<>
+					<CropDialog id="crop" shown={card} path={`${base}/crop`} language={language} />
+					<ConfirmDialog
+						id="archive"
+						title={t(language, "archiveTitle", { label: card.label })}
+						text={t(language, "archiveText")}
+						action={t(language, "archive")}
+						path={`${base}/archive`}
+						language={language}
+					/>
+					{canDraw && known && <EditDialog id="edit" path={`${concept}/change`} shown={card} language={language} />}
+					{canDraw && <WishDialog conceptId={card.conceptId} family={family} language={language} />}
+				</>
+			)}
 			<Credits cards={[card]} />
 		</Studio>
-	);
-}
-
-/** Opens the ranges of `panel`, from the corner of the picture they crop. */
-export function CropButton({ panel, language }: { panel: string; language: Language }) {
-	return (
-		<button
-			class="btn absolute end-2 top-2"
-			data-variant="ghost"
-			data-size="icon-sm"
-			type="button"
-			aria-label={t(language, "crop")}
-			aria-controls={panel}
-			aria-expanded="false"
-			data-reveal
-		>
-			<Icon name="crop" />
-		</button>
 	);
 }

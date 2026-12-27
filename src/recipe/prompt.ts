@@ -3,6 +3,7 @@
 
 import type { Kind } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
+import { onOneLine } from "../shared/language.ts";
 import { HIDDEN, isAboutSwimming, neverWithAChild, POOL_SHOES, showsSomeone, sunSuit } from "./decency.ts";
 import { type Character, ROLES, type Role } from "./recipes.ts";
 
@@ -77,7 +78,7 @@ export function fillScene(scene: string, character: Character): string {
 			return `an adult (${adult?.description ?? ANY_ADULT})`;
 		},
 		sibling: (id) => {
-			const sibling = character.siblings.find((one) => String(one.id) === id);
+			const sibling = character.siblings.find((one) => String(one.id) === id || id === undefined);
 			return `another child (${sibling?.description ?? ANY_SIBLING})`;
 		},
 	};
@@ -122,26 +123,41 @@ export function clothesIn({ text, guard }: CheckedScene, character: Character): 
 /** Whether the child wears something else than in the reference picture, whose clothes must then not be copied. */
 const inOtherClothes = ({ text, guard }: CheckedScene) => guard === "swimwear" || /\{pyjamas\}/i.test(text);
 
-/** `text` as a scene for `label`, or a refusal: see `decency.ts` for what a child is never drawn in. */
+/** What a picture of `text` must be held to, or a refusal: see `decency.ts` for what a child is never drawn in. */
+function guardOf(label: string, { text, withCharacter }: Scene): Guard | undefined {
+	const about = [label, text];
+	const bare = about.some(neverWithAChild);
+	const swimming = about.some(isAboutSwimming);
+	// Only the character gets the swimwear: anyone else at the pool would be drawn in anything.
+	const nobody = bare || (swimming && !withCharacter);
+	if ((nobody && (withCharacter || showsSomeone(text))) || (swimming && hasRelative("sibling", text))) {
+		throw new Refused("notDressed");
+	}
+	const covered = swimming ? "swimwear" : undefined;
+	return nobody ? "nobody" : covered;
+}
+
+/** `text` as a scene for `label`, or a refusal. */
 export function sceneOf(label: string, text: string, withCharacter: boolean): CheckedScene {
-	const clean = text.replaceAll(/\s+/g, " ").trim();
+	const clean = onOneLine(text);
 	if (clean === "") {
 		throw new Refused("sceneMissing");
 	}
 	if (clean.length > SCENE_MAX) {
 		throw new Refused("sceneTooLong", { max: SCENE_MAX });
 	}
-	const about = [label, clean];
-	const bare = about.some(neverWithAChild);
-	const swimming = about.some(isAboutSwimming);
-	// Only the character gets the swimwear: anyone else at the pool would be drawn in anything.
-	const nobody = bare || (swimming && !withCharacter);
-	if ((nobody && (withCharacter || showsSomeone(clean))) || (swimming && hasRelative("sibling", clean))) {
-		throw new Refused("notDressed");
-	}
-	const covered = swimming ? "swimwear" : undefined;
-	return { text: clean, withCharacter, guard: nobody ? "nobody" : covered };
+	return { text: clean, withCharacter, guard: guardOf(label, { text: clean, withCharacter }) };
 }
+
+/** `scene` with what was changed in its picture since, which the scene does not say. */
+export const changed = (scene: string, changes: readonly string[]): string =>
+	changes.length === 0 ? scene : `${scene} Changed since, as the family asked: ${changes.join(" ")}`;
+
+/** `scene` held to what it is with `changes` made to its picture: a child they send to the pool wears the sun suit. */
+export const guardedWith = (label: string, scene: Scene, changes: readonly string[]): CheckedScene => ({
+	...scene,
+	guard: guardOf(label, { ...scene, text: changed(scene.text, changes) }),
+});
 
 const PLACE_RULES = [
 	"There is nobody in the picture: no child, no adult.",
@@ -192,27 +208,44 @@ const SAME_SIBLING =
 	"hair and those clothes, fully dressed. That child is not the one of the reference picture: never the same face, " +
 	"hair or clothes, and a little less in view.";
 
+/** What a request for a picture is built from: its recipe, and the picture that goes with it. */
+export type With = { photo?: boolean; model?: boolean | "place" };
+
 /**
  * The request for a picture of `scene`, for a concept of `kind`. `photo` says that a photo of the real place or object
- * goes with it.
+ * goes with it, and `model` that the first picture sent already shows the scene, with other people, or in a `place`
+ * that may have changed too.
  */
 export function picturePrompt(
 	recipe: { character: Character; style: string; rules: string },
 	scene: CheckedScene,
 	kind: Kind,
-	photo: boolean,
+	{ photo = false, model = false }: With = {},
 ): string {
 	const { character } = recipe;
 	const swimming = scene.guard === "swimwear";
 	const clothes = clothesIn(scene, character);
 	const parts = ["Draw one illustration for a young child's picture bank."];
+	if (model) {
+		parts.push(
+			"The first picture already shows the scene below, as it looked before. Draw that picture again: the same " +
+				"composition, the same objects, the same angle and distance" +
+				(scene.withCharacter
+					? ", and the same pose for each one, with every hand where it is. The people are the ones described here, " +
+						"with their own hair and their own clothes: nothing of the look of the people in the first picture stays."
+					: ".") +
+				(model === "place"
+					? " The place is the one the scene describes, with its own things, shapes and colours, wherever the first picture differs."
+					: ""),
+		);
+	}
 	if (scene.withCharacter) {
 		const kept = inOtherClothes(scene)
 			? "the same face and the same hair, in the clothes named here and not in those of the reference."
 			: "the same face, the same hair and the same clothes.";
 		parts.push(
-			`Character: ${character.description}, in ${clothes}. This is the child of the reference picture: keep ${kept} ` +
-				"Take the pose from the scene, not from the reference.",
+			`Character: ${character.description}, in ${clothes}. This is the child of the ${model ? "second picture, the reference" : "reference picture"}: keep ${kept} ` +
+				`Take the pose from ${model ? "the first picture" : "the scene"}, not from the reference.`,
 		);
 	}
 	if (photo) {
@@ -254,7 +287,7 @@ export function fixPrompt(
 	} else {
 		parts.push("There is nobody in the picture.");
 	}
-	parts.push(`The picture shows this scene: ${wordsFor(scene, character)}`);
+	parts.push(`The picture shows this scene, but for that change: ${wordsFor(scene, character)}`);
 	parts.push(`Style: ${recipe.style}\n${ALWAYS}`);
 	return parts.join("\n\n");
 }

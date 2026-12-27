@@ -1,5 +1,5 @@
-// The studio's page: what goes wrong is said, a picture is made smaller before it leaves, the crop shows as it moves,
-// and the keyboard decides. Everything else is the server's.
+// The studio's page: what goes wrong is said, a picture is made smaller before it leaves, what the assistant writes
+// goes in the form, and the keyboard decides. The crop is in `crop.js`. Everything else is the server's.
 
 const problem = document.getElementById("problem");
 const saved = document.getElementById("saved");
@@ -24,6 +24,16 @@ function say(element, text) {
 document.addEventListener("htmx:responseError", ({ detail }) => say(problem, detail.xhr.responseText));
 document.addEventListener("htmx:sendError", () => say(problem, problem.dataset.offline));
 document.addEventListener("saved", () => say(saved));
+
+// What a page asks for by itself waits while a dialog is open: the answer would take the dialog away with what it is in.
+for (const name of ["htmx:beforeRequest", "htmx:beforeSwap"]) {
+	document.addEventListener(name, (event) => {
+		const asked = event.detail.requestConfig.elt.matches("[hx-trigger^=every]");
+		if (asked && document.querySelector("dialog[open]") !== null) {
+			event.preventDefault();
+		}
+	});
+}
 
 /** The longest side of a picture that leaves the page. */
 const SIDE_MAX = 1600;
@@ -89,73 +99,205 @@ document.addEventListener("htmx:confirm", (event) => {
 	}
 });
 
-/** Shows the square the ranges of `fields` choose, as the server will read it (`cropFrom`). */
-function showCrop(fields) {
-	const width = Number(fields.dataset.width);
-	const height = Number(fields.dataset.height);
-	const side = Math.min(width, height);
-	const value = (name) => Number(fields.querySelector(`[name=${name}]`).value);
-	const size = value("size") * side;
-	const box = [value("x") * (width - size), value("y") * (height - size), size, size].join(" ");
-	const target = fields.dataset.crop;
-	for (const picture of document.querySelectorAll(`#${target} svg, [data-crop-too="${target}"] svg`)) {
-		picture.setAttribute("viewBox", box);
-	}
-}
-
-/** The cost of what is ticked, at most. */
-function showTotal(form) {
-	const total = form.querySelector("[data-total]");
-	if (total === null) {
-		return;
-	}
-	const ticked = [...form.querySelectorAll("[data-cost]:checked")];
-	const cost = ticked.reduce((sum, { dataset }) => sum + Number(dataset.cost), 0);
-	const money = new Intl.NumberFormat(document.documentElement.lang, { style: "currency", currency: "USD" });
-	total.dataset.none ??= total.textContent;
-	total.textContent =
-		ticked.length === 0
-			? total.dataset.none
-			: total.dataset.total.replace("{count}", ticked.length).replace("{cost}", money.format(cost));
-}
-
-document.addEventListener("input", ({ target }) => {
-	const fields = target.closest("[data-crop]");
-	if (fields !== null) {
-		fields.querySelector("[name=cropped]").value = "1";
-		showCrop(fields);
-	}
-	if (target.matches("[data-cost]")) {
-		showTotal(target.form);
+// What a person has written is not lost by a wrong click: a page left with it unsaved asks first.
+let unsaved = false;
+let leaving = false;
+const guard = (element) => {
+	unsaved ||= element.closest("form[data-guard]") !== null;
+};
+document.addEventListener("input", ({ target }) => guard(target));
+document.addEventListener("htmx:beforeOnLoad", ({ detail: { xhr } }) => {
+	leaving ||= ["HX-Redirect", "HX-Refresh"].some((name) => xhr.getResponseHeader(name) !== null);
+});
+window.addEventListener("beforeunload", (event) => {
+	if (unsaved && !leaving) {
+		event.preventDefault();
 	}
 });
 
+/** The field of `draft` that the assistant knows as `name`. A choice is several, of which one is ticked. */
+const fieldsOf = (draft, name) => [...draft.querySelectorAll(`[data-as="${name}"], [name="${name}"]:not([data-as])`)];
+function valueIn(draft, name) {
+	const fields = fieldsOf(draft, name);
+	return (fields[0]?.type === "radio" ? fields.find(({ checked }) => checked) : fields[0])?.value ?? "";
+}
+function fill(draft, name, value) {
+	const fields = fieldsOf(draft, name);
+	if (fields[0]?.type === "radio") {
+		for (const field of fields) {
+			field.checked = field.value === value;
+		}
+	} else if (fields[0] !== undefined) {
+		fields[0].value = value;
+		guard(fields[0]);
+	}
+}
+
+// The assistant is told the fields of the description it stands in, and nothing else of the form.
+document.addEventListener("htmx:configRequest", ({ detail }) => {
+	if (!detail.elt.matches("[data-assist]")) {
+		return;
+	}
+	const draft = detail.elt.closest("[data-draft]");
+	const names = new Set([...draft.querySelectorAll("[name]")].map(({ dataset, name }) => dataset.as ?? name));
+	names.delete("name");
+	names.delete("drawing");
+	const told = new FormData();
+	for (const name of names) {
+		told.set(name, valueIn(draft, name));
+	}
+	detail.parameters = told;
+});
+
+/** The description that `line`, something the assistant says, is about. */
+function draftOf(line) {
+	const drafts = [...line.closest("form").querySelectorAll("[data-draft]")].filter(
+		(draft) => draft.closest("[data-removed]") === null,
+	);
+	return line.closest("[data-draft]") ?? drafts[Number(line.dataset.of ?? 0)];
+}
+
+/** Puts what `line` suggests in its field, and keeps what was there, to be put back by the same button. */
+function swap(line) {
+	const { field, value } = line.dataset;
+	const draft = draftOf(line);
+	line.dataset.value = valueIn(draft, field);
+	fill(draft, field, value);
+	line.toggleAttribute("data-taken");
+}
+function takeOrUndo(line) {
+	const button = line.querySelector("[data-swap]");
+	swap(line);
+	const text = button.textContent;
+	button.textContent = button.dataset.again;
+	button.dataset.again = text;
+}
+document.addEventListener("htmx:load", ({ detail }) => {
+	if (detail.elt.matches?.("[data-apply]")) {
+		for (const line of detail.elt.querySelectorAll(".advice-line")) {
+			swap(line);
+		}
+	}
+	if (detail.elt.matches?.("[data-checked], [data-apply]")) {
+		detail.elt.scrollIntoView({ block: "nearest" });
+	}
+});
+
+/** What can be ticked in a form that counts it. Its other checkboxes are options. */
+const CHOICES = ":is(.tile, .chip) input[type=checkbox]:not(:disabled)";
+
+/** Tells the button that sends what is ticked how much that is. */
+function showCount(form) {
+	const button = form?.querySelector("button[data-count]");
+	if (button) {
+		const count = [...form.querySelectorAll(CHOICES)].filter(({ checked }) => checked).length;
+		button.textContent = button.dataset.count.replace("{count}", count);
+		button.disabled = count === 0;
+	}
+}
+const ticksOf = (button) => [...button.closest("[data-ticks]").querySelectorAll(CHOICES)];
+/** Says whether the button ticks them all, or none. */
+function showTicks(scope) {
+	for (const button of scope.querySelectorAll("[data-tick-all]")) {
+		const ticks = ticksOf(button);
+		button.textContent = ticks.every(({ checked }) => checked) ? button.dataset.tickNone : button.dataset.tickAll;
+	}
+}
+for (const form of document.querySelectorAll("form[data-ticks]")) {
+	showCount(form);
+	showTicks(form);
+}
+document.addEventListener("change", ({ target }) => {
+	const form = target.closest("form[data-ticks]");
+	if (form !== null) {
+		showCount(form);
+		showTicks(form);
+	}
+});
+
+/** Makes words of what is typed in `input`. */
+function addWords(input) {
+	const box = input.closest("[data-words]");
+	const had = [...box.querySelectorAll("input[type=hidden]")].map(({ value }) => value.toLowerCase());
+	for (const word of input.value.split(/[,;\n]/).map((one) => one.trim())) {
+		if (word !== "" && !had.includes(word.toLowerCase())) {
+			const chip = box.querySelector("template").content.cloneNode(true);
+			chip.querySelector("[data-text]").textContent = word;
+			chip.querySelector("input").value = word;
+			const remove = chip.querySelector("[data-unword]");
+			remove.setAttribute("aria-label", remove.getAttribute("aria-label").replace("{word}", word));
+			input.before(chip);
+		}
+	}
+	input.value = "";
+}
+document.addEventListener("focusout", ({ target }) => {
+	if (target.matches("[data-words] > input[type=text]")) {
+		addWords(target);
+	}
+});
+document.addEventListener("keydown", (event) => {
+	const { target, key } = event;
+	if (!target.matches("[data-words] > input[type=text]") || event.isComposing) {
+		return;
+	}
+	if ((key === "Enter" || key === ",") && target.value.trim() !== "") {
+		event.preventDefault();
+		addWords(target);
+	} else if (key === "Backspace" && target.value === "") {
+		target.previousElementSibling?.closest(".word-chip")?.remove();
+	}
+});
+
+/** Someone taken out of a form: their fields are not sent, and one click puts them back. */
+function removed(person, out) {
+	person.toggleAttribute("data-removed", out);
+	person.querySelector("[data-gone]").hidden = !out;
+	person.querySelector("[data-gone-name]").textContent = person.querySelector("[name$=Name]").value;
+	person.querySelector("[data-here]").hidden = out;
+	for (const field of person.querySelectorAll("[data-here] :is(input, textarea)")) {
+		field.disabled = out;
+	}
+	guard(person);
+}
+
+let added = 0;
 /** What a button of the page does, by the attribute it has. */
 const ACTIONS = {
 	open: (button) => document.getElementById(button.dataset.open).showModal(),
-	scene({ dataset }) {
-		const sheet = document.getElementById("scene-sheet");
-		sheet.querySelector("textarea").value = dataset.scene;
-		sheet.querySelector("[name=withCharacter]").checked = dataset.character === "1";
-		for (const who of sheet.querySelectorAll("[name=adult], [name=sibling]")) {
-			who.value = dataset[who.name];
-			who.closest(".field").hidden = who.value === "";
-		}
-		sheet.showModal();
-	},
 	close: (button) => button.closest("dialog").close(),
 	add(button) {
-		button.before(document.getElementById(button.dataset.add).content.cloneNode(true));
-		button.previousElementSibling.querySelector("[name$=Name]").focus();
+		const piece = document.getElementById(button.dataset.add).content.cloneNode(true);
+		added++;
+		for (const field of piece.querySelectorAll("[id], label[for]")) {
+			const name = field.id === "" ? "htmlFor" : "id";
+			field[name] = `${field[name]}-${added}`;
+		}
+		button.before(piece);
+		const person = button.previousElementSibling;
+		window.htmx.process(person);
+		person.querySelector("[name$=Name]").focus();
 	},
-	remove: (button) => button.closest(button.dataset.remove).remove(),
+	remove: (button) => removed(button.closest("[data-person]"), true),
+	putBack: (button) => removed(button.closest("[data-person]"), false),
+	unword: (button) => button.closest(".word-chip").remove(),
+	swap: (button) => takeOrUndo(button.closest(".advice-line")),
+	undoAll(button) {
+		for (const line of button.closest("[data-apply]").querySelectorAll(".advice-line:not([data-taken])")) {
+			takeOrUndo(line);
+		}
+	},
+	tickAll(button) {
+		const ticks = ticksOf(button);
+		const all = !ticks.every(({ checked }) => checked);
+		for (const tick of ticks) {
+			tick.checked = all;
+		}
+		showCount(button.closest("form"));
+		showTicks(button.closest("form"));
+	},
 	print: () => window.print(),
 	menu: () => document.getElementById("sidebar").toggle(),
-	reveal(button) {
-		const panel = document.getElementById(button.getAttribute("aria-controls"));
-		panel.hidden = !panel.hidden;
-		button.setAttribute("aria-expanded", String(!panel.hidden));
-	},
 	unpick(button) {
 		const input = button.closest(".file-pick").querySelector("input");
 		input.value = "";
@@ -163,9 +305,13 @@ const ACTIONS = {
 		input.focus();
 	},
 };
+let pressed;
+document.addEventListener("pointerdown", ({ target }) => {
+	pressed = target;
+});
 document.addEventListener("click", ({ target }) => {
-	// Outside the panel of a sheet or a dialog, its backdrop closes it.
-	if (target.matches("dialog")) {
+	// Outside the panel of a sheet or a dialog, its backdrop closes it: not when what one selects or drags ends there.
+	if (target.matches("dialog") && pressed === target) {
 		target.close();
 	}
 	const button = target.closest("button");
@@ -173,6 +319,13 @@ document.addEventListener("click", ({ target }) => {
 		if (button?.dataset[name] !== undefined) {
 			act(button);
 		}
+	}
+});
+// A dialog that asked for a picture closes once it is on its way.
+document.addEventListener("htmx:afterRequest", ({ detail }) => {
+	if (detail.successful && detail.elt.matches("form[data-closes]")) {
+		detail.elt.closest("dialog").close();
+		detail.elt.reset();
 	}
 });
 
@@ -196,13 +349,11 @@ document.addEventListener("keydown", (event) => {
 		move(key === "ArrowRight" ? 1 : -1);
 		return;
 	}
-	const candidate = target.closest("[data-candidate]");
-	const button = /^[arf]$/i.test(key) ? candidate?.querySelector(`[data-key=${key.toLowerCase()}]`) : undefined;
+	const button = /^[amr]$/i.test(key)
+		? target.closest("[data-candidate]")?.querySelector(`[data-key=${key.toLowerCase()}]`)
+		: undefined;
 	if (button) {
 		event.preventDefault();
 		button.click();
-		return;
 	}
-	const reasons = candidate?.querySelectorAll("[data-key=r][aria-expanded=true] + [data-popover] button") ?? [];
-	reasons[Number(key) - 1]?.click();
 });

@@ -53,6 +53,7 @@ test("a concept is the same however it is spelt, and keeps its label and its ali
 		label: "Mettre ses chaussures",
 		kind: "action",
 		aliases: ["Mettre ses chaussures", "mets tes chaussures"],
+		avoid: [],
 	});
 	assert.throws(() => keepConcept(db, { label: " ?! ", kind: "action", aliases: [] }, "fr"), refusal("labelMissing"));
 });
@@ -83,13 +84,15 @@ test("the words last given to a concept are those its next card answers to", asy
 	const { id: conceptId } = keepConcept(db, { label: "dormir", kind: "action", aliases: [] }, "fr");
 	const pictureId = keepPicture(db, "upload", await png());
 	const added = { conceptId, pictureId, source: "upload" as const, by: BY, replace: true };
-	const second = addCard(db, { ...added, aliases: ["au lit"] }, "fr");
+	changeAliases(db, first, ["au lit"], "fr");
+	const second = addCard(db, added, "fr");
 	assert.deepEqual(cardOf(db, second)?.aliases, ["au lit", "dormir"]);
+	changeAliases(db, second, ["dodo"], "fr");
 	const third = addCard(db, added, "fr");
-	assert.deepEqual(cardOf(db, third)?.aliases, ["au lit", "dormir"]);
+	assert.deepEqual(cardOf(db, third)?.aliases, ["dodo", "dormir"]);
 	archiveCard(db, third);
 	restoreCard(db, first, "fr");
-	assert.deepEqual(conceptOf(db, conceptId)?.aliases.toSorted(), ["dormir", "dors"]);
+	assert.deepEqual(conceptOf(db, conceptId)?.aliases.toSorted(), ["au lit", "dormir"]);
 });
 
 test("one word leads to one card: a second is refused with the name of the first", async () => {
