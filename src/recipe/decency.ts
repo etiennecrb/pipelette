@@ -11,7 +11,12 @@ const wordsOf = (text: string) =>
 		.replaceAll(/[^\p{L}\p{N}]+/gu, " ")
 		.trim()} `;
 
-/** What has the words below, and is something else: a tree's trunk, a shoe, a pot of paint, a ball. */
+/** An animal that swims, on a screen or in a pond: it says nothing of what the child wears. */
+const ANIMALS =
+	"whales?|fish(?:es)?|dolphins?|sharks?|turtles?|ducks?|ducklings?|swans?|seals?|penguins?|frogs?|octopus(?:es)?|" +
+	"baleines?|poissons?|dauphins?|requins?|tortues?|canards?|canetons?|cygnes?|phoques?|pingouins?|manchots?|grenouilles?|pieuvres?";
+
+/** What has the words below, and is something else: a tree's trunk, a shoe, a pot of paint, a ball, a fish that swims. */
 const ELSE = new RegExp(
 	`\\b(?:${[
 		"(?:tree|elephant|elephants|palm|pine|oak|birch|car) trunks",
@@ -19,6 +24,7 @@ const ELSE = new RegExp(
 		"(?:rain|snow|meteor) showers?",
 		"pots? (?:de|a) (?:fleurs?|peinture|confiture|miel|yaourt|creme|colle|terre|glace|epices|eau|lait)",
 		"beach balls?|ball pools?|pool tables?|ballons? de plage|piscines? a balles",
+		`(?:${ANIMALS})(?: (?:is|are|that|which|qui|en train de))? (?:swims?|swimming|nage|nagent|nager)`,
 	].join("|")})\\b`,
 	"g",
 );

@@ -259,10 +259,15 @@ test("a word that means something else here is no bath and no pool", () => {
 		"The child puts on {their} slip-on shoes.",
 		"The child jumps in a ball pool.",
 		"The child runs under a rain shower with an umbrella.",
+		"Seen from behind, the child and {sibling} watch a cartoon of a big whale swimming in the sea.",
+		"The child points at two ducks that swim on the pond.",
 	]) {
 		assert.equal(sceneOf("jouer", scene, true).guard, undefined, scene);
 	}
 	assert.equal(sceneOf("jouer", "The child kicks a beach ball on the beach.", true).guard, "swimwear");
+	for (const scene of ["The child swims with a big fish.", "A fish swims next to the child, who is swimming too."]) {
+		assert.equal(sceneOf("jouer", scene, true).guard, "swimwear", scene);
+	}
 	for (const label of ["le pot de fleurs", "manger un petit pot", "elle se couche", "jouer avec un ballon de plage"]) {
 		assert.equal(sceneOf(label, "The child smiles.", true).guard, undefined, label);
 	}
