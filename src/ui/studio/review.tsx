@@ -33,10 +33,13 @@ const QUESTION_TEXT = {
 	fully_dressed: "checkDressed",
 } as const satisfies Record<Question, Text>;
 
+/** A scene, and its words for the person who may change it. */
+type ShownScene = SceneRow & { words: string };
+
 /** A batch with what the page shows of it. */
 export type BatchView = {
 	batch: Batch;
-	candidates: readonly (Candidate & { shown: Shown | undefined; scene: SceneRow | undefined })[];
+	candidates: readonly (Candidate & { shown: Shown | undefined; scene: ShownScene | undefined })[];
 };
 
 export type ReviewView = {
@@ -230,10 +233,10 @@ function Decide({
 }
 
 /** Opens the panel that changes a picture's scene, with that scene in it. */
-function EditScene({ scene, icon, language }: { scene: SceneRow; icon?: boolean; language: Language }) {
+function EditScene({ scene, icon, language }: { scene: ShownScene; icon?: boolean; language: Language }) {
 	const label = t(language, "sceneEdit");
 	const told = {
-		"data-scene": scene.text,
+		"data-scene": scene.words,
 		"data-character": scene.withCharacter ? "1" : "0",
 		...Object.fromEntries(ROLES.map((role) => [`data-${role}`, relativeIn(role, scene.text) ?? ""])),
 	};

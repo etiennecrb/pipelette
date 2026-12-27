@@ -49,7 +49,7 @@ When none is right:
 
 - **Other ideas**: three more, unlike those you have seen. Without a writer, or with a photo, it is **Retry**: one new picture of the same scene.
 - **Fix**, on one picture: tick what is wrong, and the rest stays the same.
-- **Edit the scene**, the pencil on a picture: write that picture's scene otherwise, and one new picture is made. The earlier ones stay.
+- **Edit the scene**, the pencil on a picture: write that picture's scene otherwise, in your language, and one new picture is made. The earlier ones stay. `{haut}` or `{manteau}` stand for the clothes of the **Character** page, and the name of someone you described there puts them in the picture.
 
 A scene that works says where each hand is and what it holds, at the start or the end of the gesture, never in its middle. A coat being put on gives a third arm; a zip being pulled up does not.
 

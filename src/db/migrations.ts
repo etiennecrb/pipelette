@@ -193,4 +193,14 @@ export const MIGRATIONS: readonly string[] = [
 		removed_at TEXT
 	) STRICT;
 	`,
+	`
+	-- What a text the writer made in English is in the language of the family, who read and change that one.
+	CREATE TABLE wordings (
+		id INTEGER PRIMARY KEY,
+		language TEXT NOT NULL,
+		text TEXT NOT NULL,
+		shown TEXT NOT NULL,
+		UNIQUE (language, text)
+	) STRICT;
+	`,
 ];

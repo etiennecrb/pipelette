@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { changeSettings, DEFAULT_SETTINGS, readSettings } from "../src/bank/settings.ts";
 import { backUp, Database, DataInUse, lockData } from "../src/db/database.ts";
 import { MIGRATIONS } from "../src/db/migrations.ts";
+import { keepWording, shownIn } from "../src/recipe/wording.ts";
 
 const dir = process.env.DATA_DIR ?? "";
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -64,6 +65,19 @@ test("migrations 2 and 3 let a batch have its adult and its other child, and lea
 	old.close();
 	const db = new Database(path);
 	assert.deepEqual(db.all("SELECT wanted, adult, sibling FROM batches"), [{ wanted: 3, adult: null, sibling: null }]);
+	db.close();
+});
+
+test("migration 5 leaves a scene from before as it was, shown as it was written", () => {
+	const path = join(dir, "wording.sqlite");
+	const old = new Database(path, 4);
+	old.run("INSERT INTO places (name, description, created_at) VALUES ('parc', 'a park', :NOW)", { NOW });
+	old.close();
+	const db = new Database(path);
+	assert.equal(db.get<{ description: string }>("SELECT description FROM places")?.description, "a park");
+	assert.equal(shownIn(db, "fr", "a park"), "a park");
+	keepWording(db, "fr", "a park", "un parc");
+	assert.equal(shownIn(db, "fr", "a park"), "un parc");
 	db.close();
 });
 

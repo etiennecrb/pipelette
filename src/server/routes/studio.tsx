@@ -52,9 +52,10 @@ import { isOutcome, type Outcome, pastPictures } from "../../generate/history.ts
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { changePlaces, places } from "../../recipe/places.ts";
-import { sceneOf } from "../../recipe/prompt.ts";
+import { relativeIn, sceneOf } from "../../recipe/prompt.ts";
 import {
 	addRecipe,
+	type Character,
 	characterOf,
 	currentRecipe,
 	type Relative,
@@ -68,7 +69,8 @@ import {
 	styleOf,
 	useStarterRecipe,
 } from "../../recipe/recipes.ts";
-import { isLanguage } from "../../shared/language.ts";
+import { keptFrom, sameScene, sceneShown, sceneTyped, shownIn } from "../../recipe/wording.ts";
+import { isLanguage, type Language } from "../../shared/language.ts";
 import type { Send } from "../../shared/request.ts";
 import { compared, isSpokenLanguage } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
@@ -170,13 +172,19 @@ export function studioRoutes(
 		return db.get<Shown>("SELECT id AS pictureId, width, height FROM pictures WHERE id = :id", { id });
 	}
 
-	function batchView(batch: Batch): BatchView {
+	/** A candidate's scene, with the words a person may change it from. */
+	function sceneFor({ sceneId }: Candidate, language: Language) {
+		const scene = sceneId === null ? undefined : sceneById(db, sceneId);
+		return scene === undefined ? undefined : { ...scene, words: sceneShown(db, language, scene.text, true) };
+	}
+
+	function batchView(batch: Batch, language: Language): BatchView {
 		return {
 			batch,
 			candidates: candidatesOf(db, batch.id).map((candidate) => ({
 				...candidate,
 				shown: shownPicture(candidate.pictureId),
-				scene: candidate.sceneId === null ? undefined : sceneById(db, candidate.sceneId),
+				scene: sceneFor(candidate, language),
 			})),
 		};
 	}
@@ -208,8 +216,8 @@ export function studioRoutes(
 		return card;
 	}
 
-	function reviewOf(concept: Concept): ReviewView {
-		const batches = batchesOf(db, concept.id).map(batchView);
+	function reviewOf(concept: Concept, language: Language): ReviewView {
+		const batches = batchesOf(db, concept.id).map((batch) => batchView(batch, language));
 		return {
 			concept,
 			card: activeCard(db, concept.id),
@@ -225,6 +233,20 @@ export function studioRoutes(
 			limit: spending.limit,
 			version: versionOf(batches),
 		};
+	}
+
+	/** A text the app keeps, as the person reads it, and what they sent, as the app keeps it. */
+	const shown = (c: Context, text: string) => shownIn(db, c.get("language"), text);
+	const kept = (c: Context, text: string) => keptFrom(db, c.get("language"), text);
+
+	const readable = (c: Context, filled: Filled | undefined): Filled | undefined =>
+		filled === undefined ? undefined : { ...filled, scene: sceneShown(db, c.get("language"), filled.scene, true) };
+
+	function readableRecipe<R extends { character: Character; style: string }>(c: Context, recipe: R): R {
+		const { description, top, bottom, shoes, pyjamas, coat, hat, gloves } = recipe.character;
+		const words = Object.entries({ description, top, bottom, shoes, pyjamas, coat, hat, gloves });
+		const read = Object.fromEntries(words.map(([name, text]) => [name, shown(c, text)]));
+		return { ...recipe, character: { ...recipe.character, ...read }, style: shown(c, recipe.style) };
 	}
 
 	/** What the app already knows of `label`: its last scene, or the starter's. */
@@ -373,7 +395,7 @@ export function studioRoutes(
 		if (filled === undefined && (c.req.query("filledFor") ?? "") === "") {
 			return c.body(null, 204);
 		}
-		return c.html(<SceneFields filled={filled} canWrite={canWrite} language={c.get("language")} />);
+		return c.html(<SceneFields filled={readable(c, filled)} canWrite={canWrite} language={c.get("language")} />);
 	});
 
 	app.post("/studio/new/write", async (c) => {
@@ -381,7 +403,11 @@ export function studioRoutes(
 		const written = await harness.write(label);
 		const inBank = filledFor(c, label)?.inBank ?? false;
 		return c.html(
-			<SceneFields filled={{ ...written, label, inBank }} canWrite={canWrite} language={c.get("language")} />,
+			<SceneFields
+				filled={readable(c, { ...written, label, inBank })}
+				canWrite={canWrite}
+				language={c.get("language")}
+			/>,
 		);
 	});
 
@@ -394,9 +420,9 @@ export function studioRoutes(
 		const typed = field(form, "filledFor");
 		const theirs = typed === "" || compared(typed, spoken(c)) === compared(label, spoken(c));
 		const known = filledFor(c, label);
-		const text = field(form, "scene").replaceAll(/\s+/g, " ");
+		const text = sceneTyped(db, c.get("language"), field(form, "scene"));
 		const withCharacter = field(form, "withCharacter") === "1";
-		const changed = text !== "" && (text !== known?.scene || withCharacter !== known.withCharacter);
+		const changed = text !== "" && (!sameScene(text, known?.scene ?? "") || withCharacter !== known?.withCharacter);
 		const aliases = splitAliases(field(form, "aliases")).filter((alias) => alias.trim() !== "");
 		const kind = field(form, "kind");
 		const id = harness.order({
@@ -406,7 +432,7 @@ export function studioRoutes(
 			aliases: theirs && (aliases.length > 0 || typed !== "") ? aliases : undefined,
 			kind: theirs && isKind(kind) ? kind : undefined,
 			photo,
-			company: companyFrom(form),
+			company: companyFrom(form, theirs && changed ? text : "", known?.scene),
 		});
 		return goTo(c, `/studio/concepts/${batchOf(db, id)?.conceptId}`);
 	});
@@ -456,7 +482,7 @@ export function studioRoutes(
 
 	app.get("/studio/review", (c) => {
 		const concepts = toReview(db).map(({ id, label }) => {
-			const batches = batchesOf(db, id).map(batchView);
+			const batches = batchesOf(db, id).map((batch) => batchView(batch, c.get("language")));
 			const pictures = batches
 				.flatMap(({ candidates }) => candidates.filter(({ replaced, decision }) => !replaced && decision === null))
 				.flatMap(({ shown }) => shown ?? []);
@@ -492,7 +518,10 @@ export function studioRoutes(
 				pictures={(whole ? found : found.slice(0, HISTORY_FIRST)).map((past) => ({
 					...past,
 					shown: shownPicture(past.pictureId),
-					scene: past.sceneId === null ? undefined : sceneById(db, past.sceneId)?.text,
+					scene:
+						past.sceneId === null
+							? undefined
+							: sceneShown(db, c.get("language"), sceneById(db, past.sceneId)?.text ?? ""),
 				}))}
 				total={all.length}
 				{...chosen}
@@ -508,12 +537,16 @@ export function studioRoutes(
 			? c.notFound()
 			: page(
 					c,
-					<ReviewPage frame={frameOf(c)} view={reviewOf(concept)} closest={closestCards(db, concept, spoken(c))} />,
+					<ReviewPage
+						frame={frameOf(c)}
+						view={reviewOf(concept, c.get("language"))}
+						closest={closestCards(db, concept, spoken(c))}
+					/>,
 				);
 	});
 
 	app.get("/studio/concepts/:id/batches", (c) => {
-		const view = reviewOf(conceptAt(c));
+		const view = reviewOf(conceptAt(c), c.get("language"));
 		const language = c.get("language");
 		c.header("Cache-Control", "no-store");
 		if (c.req.query("seen") === view.version) {
@@ -537,7 +570,8 @@ export function studioRoutes(
 		described();
 		const form = await formOf(c);
 		const withCharacter = field(form, "withCharacter") === "1";
-		harness.redraw(conceptAt(c).id, c.get("person"), field(form, "scene"), withCharacter, companyFrom(form));
+		const text = sceneTyped(db, c.get("language"), field(form, "scene"));
+		harness.redraw(conceptAt(c).id, c.get("person"), text, withCharacter, companyFrom(form, text));
 		return reload(c);
 	});
 
@@ -581,11 +615,11 @@ export function studioRoutes(
 			c,
 			<RecipePage
 				frame={frameOf(c)}
-				recipe={recipe}
-				places={places(db)}
-				earlier={earlier}
+				recipe={recipe === undefined ? undefined : readableRecipe(c, recipe)}
+				places={places(db).map((place) => ({ ...place, description: shown(c, place.description) }))}
+				earlier={earlier.map((one) => readableRecipe(c, one))}
 				reference={shownPicture(recipe?.referenceId ?? null)}
-				starter={starterRecipe()}
+				starter={readableRecipe(c, starterRecipe())}
 				cost={harness.characterCost()}
 				canDraw={canDraw}
 				imagesHost={imagesHost(providers.images)}
@@ -604,23 +638,25 @@ export function studioRoutes(
 			return { id, name, description: looks[index] ?? "" };
 		});
 	}
-	const companyFrom = (form: Record<string, unknown>) => ({
-		adult: idOf(field(form, "adult")),
-		sibling: idOf(field(form, "sibling")),
-	});
+	/** Who is with the child: whom the scene names, or was chosen beside it, or was in the scene before. */
+	const companyFrom = (form: Record<string, unknown>, scene: string, before = "") => {
+		const who = (role: Role) =>
+			relativeIn(role, scene) ?? idOf(field(form, role)) ?? (scene === "" ? undefined : relativeIn(role, before));
+		return { adult: who("adult"), sibling: who("sibling") };
+	};
 
-	const characterFrom = (form: Record<string, unknown>): Parameters<typeof characterOf>[0] => ({
+	const characterFrom = (c: Context, form: Record<string, unknown>): Parameters<typeof characterOf>[0] => ({
 		adults: relativesFrom(form, "adult"),
 		siblings: relativesFrom(form, "sibling"),
-		description: field(form, "description"),
+		description: kept(c, field(form, "description")),
 		pronoun: field(form, "pronoun"),
-		top: field(form, "top"),
-		bottom: field(form, "bottom"),
-		shoes: field(form, "shoes"),
-		pyjamas: field(form, "pyjamas"),
-		coat: field(form, "coat"),
-		hat: field(form, "hat"),
-		gloves: field(form, "gloves"),
+		top: kept(c, field(form, "top")),
+		bottom: kept(c, field(form, "bottom")),
+		shoes: kept(c, field(form, "shoes")),
+		pyjamas: kept(c, field(form, "pyjamas")),
+		coat: kept(c, field(form, "coat")),
+		hat: kept(c, field(form, "hat")),
+		gloves: kept(c, field(form, "gloves")),
 		swimsuit: field(form, "swimsuit"),
 	});
 
@@ -642,8 +678,8 @@ export function studioRoutes(
 			throw new Refused("noRecipe");
 		}
 		const form = await formOf(c);
-		const character = characterOf(characterFrom(form));
-		const style = styleOf(field(form, "style"));
+		const character = characterOf(characterFrom(c, form));
+		const style = styleOf(kept(c, field(form, "style")));
 		addRecipe(db, { character, style, referenceId: current.referenceId, by: c.get("person") });
 		return reload(c);
 	});
@@ -658,7 +694,7 @@ export function studioRoutes(
 			column("placeName").map((name, index) => ({
 				id: idOf(ids[index] ?? ""),
 				name,
-				description: looks[index] ?? "",
+				description: kept(c, looks[index] ?? ""),
 			})),
 		);
 		return reload(c);
@@ -669,8 +705,8 @@ export function studioRoutes(
 		const form = await formOf(c);
 		const drawing = await fileOf(form, "drawing");
 		const draftId = harness.propose({
-			character: characterOf(characterFrom(form)),
-			style: field(form, "style"),
+			character: characterOf(characterFrom(c, form)),
+			style: kept(c, field(form, "style")),
 			by: c.get("person"),
 			drawing,
 		});
@@ -683,7 +719,7 @@ export function studioRoutes(
 		if (batch === undefined) {
 			return undefined;
 		}
-		const view = batchView(batch);
+		const view = batchView(batch, c.get("language"));
 		const version = versionOf([view]);
 		const language = c.get("language");
 		return {

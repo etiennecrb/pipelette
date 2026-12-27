@@ -183,6 +183,63 @@ test("a photo goes with the order, and is deleted once a picture is added", asyn
 	assert.equal(db.all("SELECT id FROM photos").length, 0);
 });
 
+test("in French, all a person reads and changes is in French, and what they leave keeps the English it was tried in", async () => {
+	const { app, db, harness } = start();
+	const french = { "accept-language": "fr" };
+	const read = async (path: string) => (await app.request(path, { headers: { ...HTML, ...french } })).text();
+	const send = async (path: string, fields: Record<string, string>) => {
+		const body = new URLSearchParams(fields);
+		const response = await app.request(path, { method: "POST", headers: { ...WRITE, ...french }, body });
+		await harness.idle();
+		return response;
+	};
+	const recipePage = await read("/studio/recipe");
+	assert.match(recipePage, /value="t-shirt jaune uni"/);
+	assert.match(recipePage, /Illustration réaliste/);
+	assert.doesNotMatch(recipePage, /plain yellow|picture book|two arms|anglais/);
+	const before = currentRecipe(db)?.character ?? assert.fail();
+	const fields = {
+		...{
+			description: "une fille de 4 ans aux cheveux bruns mi-longs, avec une frange",
+			pronoun: "she",
+			top: "pull rayé",
+		},
+		...{
+			bottom: "pantalon bleu",
+			shoes: "chaussures rouges",
+			coat: "manteau vert à capuche, avec une fermeture éclair",
+		},
+		pyjamas: "pyjama violet uni, avec un haut à col rond et à manches longues, et un pantalon long assorti",
+		...{
+			hat: "bonnet de laine rose à pompon",
+			gloves: "gants de laine roses",
+			swimsuit: "orange",
+			style: "Aquarelle.",
+		},
+		...{ adultId: "1", adultName: "Mamie", adultLooks: "une femme aux cheveux blancs" },
+	};
+	assert.ok((await send("/studio/recipe", fields)).status < 400);
+	const after = currentRecipe(db)?.character;
+	assert.deepEqual([after?.description, after?.coat, after?.top], [before.description, before.coat, "pull rayé"]);
+
+	const path =
+		(await send("/studio/upload/order", { label: "sauter dans les flaques" })).headers.get("hx-redirect") ?? "";
+	const page = await read(path);
+	const scenes = [...page.matchAll(/data-scene="([^"]*)"/g)].map(([, words = ""]) => words);
+	assert.doesNotMatch(scenes.join(), /child|adult|\{top\}/i);
+	const scene = scenes.find((words) => words.startsWith("L’enfant")) ?? "";
+	assert.match(scene, /^L’enfant .* en \{haut\} et \{bas\}/);
+	const drawn = () => pastPictures(db)[0]?.prompt ?? "";
+	await send(`${path}/scene`, { scene, withCharacter: "1" });
+	assert.match(drawn(), /Scene: The child stands/);
+	await send(`${path}/scene`, { scene: "L’enfant saute avec mamie, en {haut}.", withCharacter: "1" });
+	assert.match(drawn(), /Scene: L’enfant saute avec an adult \(une femme aux cheveux blancs\), en pull rayé\./);
+	assert.doesNotMatch(await read("/studio/history"), /<p>[^<]*The child/);
+	assert.match(await read("/studio/new/fields?label=boire"), /L’enfant boit de l’eau/);
+	const bath = await send(`${path}/scene`, { scene: "L’enfant est dans son bain.", withCharacter: "1" });
+	assert.equal(bath.status, 422);
+});
+
 test("a family's own picture becomes a card, and a file that is not one is refused by its content", async () => {
 	const { post, db } = start();
 	const fake = new Blob(["<svg onload=alert(1)>"], { type: "image/jpeg" });

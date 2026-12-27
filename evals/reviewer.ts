@@ -68,6 +68,7 @@ for (const tested of cases) {
 		clothes: clothesIn(checked, wearer),
 		kind: "action" as const,
 		guard: undefined,
+		language: "fr" as const,
 	};
 	const expected = expectedOf(tested);
 	const runs = await Promise.all(Array.from({ length: times }, () => review(asked, picture)));

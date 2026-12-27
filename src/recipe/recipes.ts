@@ -16,7 +16,7 @@ import { isAboutSwimming, neverWithAChild, SUIT_COLOURS, type SuitColour } from 
 export const PRONOUNS = ["she", "he", "they"] as const;
 export type Pronoun = (typeof PRONOUNS)[number];
 /**
- * Who the pictures show, in English, as the prompts are. Always dressed, so each piece of clothing has its own field,
+ * Who the pictures show. The starter is in English, as the prompts are, and a family writes its own in its language. Always dressed, so each piece of clothing has its own field,
  * and always the same way: whatever a scene needs them in is chosen here once, and no scene names its own. In the
  * starter each colour stands for one idea, such as purple for the night, and pink for the cold on the hat and the gloves.
  */
@@ -201,8 +201,11 @@ export type StarterConcept = {
 	child: boolean;
 	aliases: string[];
 	scene: string;
+	/** The scene in the language of the list, for a person to read. */
+	shown: string;
 	/** What the place of the scene looks like, for the other scenes that happen there. */
 	place?: string;
+	placeShown?: string;
 	picture?: string;
 	crop?: Crop;
 };

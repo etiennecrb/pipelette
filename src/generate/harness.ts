@@ -55,6 +55,7 @@ import {
 	starterConcepts,
 	styleOf,
 } from "../recipe/recipes.ts";
+import { keepWording, wordingOf } from "../recipe/wording.ts";
 import { ProviderFailed } from "../shared/request.ts";
 import { compared, type SpokenLanguage } from "../shared/speech/index.ts";
 import {
@@ -137,7 +138,11 @@ function problemOf(error: unknown): Text {
 }
 
 /** What a candidate is drawn from, and what it is checked against. */
-type Request = Omit<ToReview, "picture"> & { prompt: string; pictures: Picture[]; referenceId: number | null };
+type Request = Omit<ToReview, "picture" | "language"> & {
+	prompt: string;
+	pictures: Picture[];
+	referenceId: number | null;
+};
 
 /** The scene of a family's own place or object, when nobody writes one. */
 const PHOTO_SCENE = "The place or the object of the photo, seen from the same angle. The place is empty.";
@@ -257,13 +262,20 @@ export class Harness {
 	 * The text of an idea, its place remembered. It is checked as it will be drawn, so before the place is kept. With a
 	 * photo the place is the one of the photo.
 	 */
-	#settled(label: string, { scene, withCharacter, place: named }: Idea, withPhoto = false): string {
+	#settled(label: string, { scene, shown, withCharacter, place: named }: Idea, withPhoto = false): string {
 		const [db, language] = [this.#db, this.#language()];
 		const place = withPhoto || !hasPlace(scene) ? undefined : placeNamed(db, language, named);
 		sceneOf(label, describePlace(scene, place?.description ?? "the place"), withCharacter);
-		const text =
-			place === undefined ? describePlace(scene, "the place") : withPlace(scene, keepPlace(db, language, place));
-		return sceneOf(label, text, withCharacter).text;
+		if (place === undefined) {
+			const text = sceneOf(label, describePlace(scene, "the place"), withCharacter).text;
+			keepWording(db, language, text, shown === undefined ? undefined : describePlace(shown, "le lieu"));
+			return text;
+		}
+		if (named !== undefined && place.description === named.description.replaceAll(/\s+/g, " ").trim()) {
+			keepWording(db, language, place.description, named.shown);
+		}
+		keepWording(db, language, scene, shown);
+		return sceneOf(label, withPlace(scene, keepPlace(db, language, place)), withCharacter).text;
 	}
 
 	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
@@ -498,9 +510,15 @@ export class Harness {
 
 	/** The text of `scene` with another child in it, whom a scene written for two may still have left out. */
 	#joined({ text, withCharacter }: Scene, sibling: number | undefined): string {
-		return sibling === undefined || !withCharacter || hasRelative("sibling", text)
-			? text
-			: `${text} {Sibling} is right beside the child and does the same.`;
+		if (sibling === undefined || !withCharacter || hasRelative("sibling", text)) {
+			return text;
+		}
+		const [db, language] = [this.#db, this.#language()];
+		const joined = `${text} {Sibling} is right beside the child and does the same.`;
+		const shown = wordingOf(db, language, text);
+		const both = `${shown} {Sibling} est juste à côté de l’enfant et fait la même chose.`;
+		keepWording(db, language, joined, shown === undefined ? undefined : both);
+		return joined;
 	}
 
 	/** What the writer wrote for `batch`, with the family's own people in it. */
@@ -663,12 +681,14 @@ export class Harness {
 				.slice(0, SCENES_SHOWN)
 				.map(({ text, withCharacter }) => ({ ...withoutPlace(db, withAnyone(text)), withCharacter }));
 			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-				this.#gate(() => writer.others(this.#told(concept.label, concept.kind, companyOf(batch)), shown, count)),
+				this.#gate(() =>
+					writer.others(this.#told(concept.label, concept.kind, companyOf(batch)), shown, count, this.#language()),
+				),
 			);
-			const kept = value.flatMap(({ scene: written, withCharacter: shown, place }) => {
+			const kept = value.flatMap(({ withCharacter: withChild, ...idea }) => {
 				try {
-					const withCharacter = shown && !neverWithAChild(concept.label);
-					const scene = this.#settled(concept.label, { scene: written, withCharacter, place });
+					const withCharacter = withChild && !neverWithAChild(concept.label);
+					const scene = this.#settled(concept.label, { ...idea, withCharacter });
 					const text = this.#companied(batch, concept.label, { text: scene, withCharacter });
 					return keepScene(db, id, sceneOf(concept.label, text, withCharacter), "writer");
 				} catch (error) {
@@ -875,7 +895,7 @@ export class Harness {
 		if (reviewer !== undefined) {
 			try {
 				const answer = await this.#spending.pay("reviewer", reviewer.model, reviewer.highest, () =>
-					reviewer.review({ picture, reference, label, kind, scene, clothes, guard }),
+					reviewer.review({ picture, reference, label, kind, scene, clothes, guard, language: this.#language() }),
 				);
 				({ checks, cost } = answer);
 			} catch (error) {
@@ -922,10 +942,11 @@ export class Harness {
 		const problems = failed(checks).map((question) => `${question}: ${checks[question].reason}`);
 		try {
 			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-				this.#gate(() => writer.tighten(concept.label, scene.text, problems)),
+				this.#gate(() => writer.tighten(concept.label, scene.text, problems, this.#language())),
 			);
 			const [adult, sibling] = [relativeIn("adult", scene.text), relativeIn("sibling", scene.text)];
-			const text = this.#accompanied(value, concept.label, { adult, sibling });
+			const text = this.#accompanied(value.scene, concept.label, { adult, sibling });
+			keepWording(db, this.#language(), text, value.shown);
 			return keepScene(db, conceptId, sceneOf(concept.label, text, scene.withCharacter), "tightened");
 		} catch (error) {
 			if (error instanceof LimitReached) {

@@ -5,8 +5,9 @@ import type { Child } from "hono/jsx";
 import type { Kind } from "../../bank/bank.ts";
 import { ALIAS_MAX, LABEL_MAX } from "../../bank/bank.ts";
 import { type Text, t } from "../../i18n.ts";
-import { PLACEHOLDERS, SCENE_MAX } from "../../recipe/prompt.ts";
+import { SCENE_MAX } from "../../recipe/prompt.ts";
 import type { Character, Relative, Role } from "../../recipe/recipes.ts";
+import { wordsToUse } from "../../recipe/wording.ts";
 import { dollars, type Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { KindSelect } from "./bank.tsx";
@@ -74,7 +75,7 @@ export function SceneFields({
 				<Field
 					id="scene"
 					label={t(language, "scene")}
-					tip={t(language, canWrite ? "sceneTipWriter" : "sceneTip", { words: PLACEHOLDERS.join(" ") })}
+					tip={t(language, canWrite ? "sceneTipWriter" : "sceneTip", { words: wordsToUse(language) })}
 				>
 					<textarea id="scene" class="textarea" name="scene" rows={5} maxlength={SCENE_MAX}>
 						{filled?.scene ?? ""}

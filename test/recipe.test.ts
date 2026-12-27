@@ -7,7 +7,7 @@ import { Database } from "../src/db/database.ts";
 import { DEFECTS, repairOf } from "../src/generate/checks.ts";
 import { FRAMINGS } from "../src/generate/framings.ts";
 import { neverWithAChild, POOL_SHOES, showsSomeone, sunSuit } from "../src/recipe/decency.ts";
-import { characterPrompt, fillScene, fixPrompt, picturePrompt, sceneOf } from "../src/recipe/prompt.ts";
+import { characterPrompt, fillScene, fixPrompt, picturePrompt, sceneOf, wordsFor } from "../src/recipe/prompt.ts";
 import {
 	addRecipe,
 	characterOf,
@@ -20,6 +20,7 @@ import {
 	storedCharacter,
 	useStarterRecipe,
 } from "../src/recipe/recipes.ts";
+import { keepWording, keptFrom, sceneShown, sceneTyped, shownIn, wordingOf } from "../src/recipe/wording.ts";
 import { ADULTS, BY, SIBLINGS } from "./fixtures.ts";
 
 const { character: child, style } = starterRecipe();
@@ -113,6 +114,83 @@ test("a bath, a toilet or undressing is never drawn with a child, whoever writes
 	}
 	assert.equal(neverWithAChild("The child washes her hands at a bathroom sink, one foot bare."), false);
 	assert.equal(neverWithAChild("se coucher"), false);
+});
+
+test("a scene a person writes in French is held to the same rules", () => {
+	for (const scene of [
+		"L’enfant est assis dans la baignoire.",
+		"L’enfant est sur le pot.",
+		"L’enfant court tout nu.",
+		"L’enfant joue en culotte.",
+		"L’enfant est en maillot de bain.",
+		"L’enfant est debout, sans vêtements.",
+	]) {
+		assert.throws(() => sceneOf("jouer", scene, true), undressed, scene);
+	}
+	for (const someone of [
+		"Un bébé",
+		"Une fille",
+		"Le garçon",
+		"Sa sœur",
+		"Une personne",
+		"Le grand frère",
+		"Elle est",
+		"Il joue",
+		"{Adult_2}",
+	]) {
+		assert.throws(() => sceneOf("bain", `${someone} dans une baignoire de mousse.`, false), undressed, someone);
+		assert.throws(() => sceneOf("piscine", `${someone} au bord de la piscine.`, false), undressed, someone);
+	}
+	for (const alone of [
+		"Une baignoire et son canard, pleine de mousse. Il n’y a personne.",
+		"Une piscine vide, sans enfants.",
+		"Des toilettes, avec un siège pour enfant.",
+	]) {
+		assert.equal(sceneOf("x", alone, false).guard, "nobody", alone);
+	}
+	const pool = sceneOf("nager", "L’enfant est assis au bord, en {top} et {bottom}.", true);
+	assert.equal(pool.guard, "swimwear");
+	assert.doesNotMatch(wordsFor(pool, character), /t-shirt jaune|yellow|trousers|\{/);
+});
+
+test("the starter says all it has in French too, which a person may change and still have drawn", () => {
+	const db = new Database(":memory:");
+	const { character, style } = starterRecipe();
+	for (const text of [character.description, character.top, character.pyjamas, character.gloves, style]) {
+		const shown = wordingOf(db, "fr", text) ?? assert.fail(text);
+		assert.equal(keptFrom(db, "fr", shown), text);
+		assert.equal(shownIn(db, "en", text), text);
+	}
+	for (const { label, scene, shown, child, place } of starterConcepts("fr")) {
+		const read = sceneShown(db, "fr", scene);
+		assert.doesNotMatch(read, /\{(?:their|them|top|bottom|adult)\}/i, label);
+		assert.equal(sceneTyped(db, "fr", read), scene, "left as it is, it keeps the English that was tried");
+		assert.equal(sceneOf(label, `${shown} Voilà.`, child).withCharacter, child, label);
+		assert.ok(place === undefined || wordingOf(db, "fr", place) !== undefined, label);
+	}
+});
+
+test("a scene names people and clothes in the words of the family", () => {
+	const db = new Database(":memory:");
+	useStarterRecipe(db, BY, { adults: ADULTS, siblings: SIBLINGS });
+	assert.equal(
+		sceneTyped(db, "fr", "{Tonton} aide l’enfant, en {haut} et {Bas}."),
+		"{adult_2} aide l’enfant, en {top} et {Bottom}.",
+	);
+	assert.equal(
+		sceneTyped(db, "fr", "Le grand frère de l’enfant et mamie."),
+		"Le {sibling_1} de l’enfant et {adult_1}.",
+	);
+	assert.equal(
+		sceneTyped(db, "fr", "Un {truc} et {adult_2}."),
+		"Un truc et {adult}.",
+		"a number is never a person's to give",
+	);
+	keepWording(db, "fr", "{Adult_1} hugs {them}.", "{Adult_1} fait un câlin à l’enfant.");
+	assert.equal(sceneShown(db, "fr", "{Adult_2} hugs {them}."), "{Tonton} fait un câlin à l’enfant.");
+	assert.equal(sceneShown(db, "fr", "{Adult_2} hugs {them}.", true), "{Adulte} fait un câlin à l’enfant.");
+	assert.equal(sceneTyped(db, "fr", "{Mamie} fait un câlin  à l’enfant."), "{Adult_1} hugs {them}.");
+	assert.equal(sceneTyped(db, "fr", "{Mamie} fait un bisou à l’enfant."), "{adult_1} fait un bisou à l’enfant.");
 });
 
 test("a word that means something else here is no bath and no pool", () => {

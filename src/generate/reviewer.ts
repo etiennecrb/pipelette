@@ -9,6 +9,7 @@ import { HIDDEN, SUIT } from "../recipe/decency.ts";
 import type { Guard } from "../recipe/prompt.ts";
 import { ask, type Question as ChatQuestion, type Fields, highestCost } from "../shared/chat.ts";
 import type { Send } from "../shared/request.ts";
+import { SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "../shared/speech/index.ts";
 import { type Checks, QUESTIONS, type Question } from "./checks.ts";
 
 /** A picture to check: what it should show, in full, and the reference when it shows the character. */
@@ -23,6 +24,8 @@ export type ToReview = {
 	clothes: string | undefined;
 	/** What it must be held to, if anything. */
 	guard: Guard | undefined;
+	/** The language of the reasons, which a person reads. */
+	language: SpokenLanguage;
 };
 
 export type Reviewer = {
@@ -86,7 +89,7 @@ function subjectOf(kind: Kind, withChild: boolean): string {
 	}[kind];
 }
 
-function questionOf({ picture, reference, label, kind, scene, clothes, guard }: ToReview): ChatQuestion {
+function questionOf({ picture, reference, label, kind, scene, clothes, guard, language }: ToReview): ChatQuestion {
 	const parts = [`The picture should show: ${JSON.stringify(label)}`, `Its scene: ${scene}`];
 	parts.push(`Its main subject: ${subjectOf(kind, reference !== undefined)}.`);
 	parts.push(
@@ -107,6 +110,7 @@ function questionOf({ picture, reference, label, kind, scene, clothes, guard }: 
 			`The child is at the water, in ${SUIT}, not in the clothes of the reference, and with no adult: that is no fault. Answer true to fully_dressed only when the ${HIDDEN} are covered by it, or hidden by the water. Any other swimwear, bare skin there, or anyone else in the picture makes it false.`,
 		);
 	}
+	parts.push(`Write each reason in plain ${SPOKEN_LANGUAGE_NAMES[language]}.`);
 	return {
 		system: SYSTEM,
 		text: parts.join("\n\n"),
@@ -147,6 +151,7 @@ export class ChatReviewer implements Reviewer {
 			scene: "x".repeat(2_600),
 			clothes: "x".repeat(1_000),
 			guard: "swimwear",
+			language: "fr",
 		});
 		this.highest = highestCost(setting, longest);
 		this.#setting = setting;
@@ -170,7 +175,9 @@ export class FakeReviewer implements Reviewer {
 		const checks = Object.fromEntries(
 			QUESTIONS.map((question) => [
 				question,
-				question === flagged ? { ok: false, reason: "A made-up flag, to try the studio." } : { ok: true, reason: "" },
+				question === flagged
+					? { ok: false, reason: "Une remarque inventée, pour essayer le studio." }
+					: { ok: true, reason: "" },
 			]),
 		) as Checks;
 		return { checks, cost: 0 };
