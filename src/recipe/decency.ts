@@ -1,0 +1,80 @@
+// A generated child is always covered. The words here are the last guard before a request leaves, whoever wrote it, a
+// person or a model: the bath, the toilet and anything of that sort are drawn as the place or the object, with nobody
+// in it. At the pool or the beach a child may be there, in the swimwear of this file and no other: it covers them from
+// the neck to the knees. No setting turns this off.
+
+/** `text` as whole words without case or accents, between spaces. */
+const wordsOf = (text: string) =>
+	` ${text
+		.toLowerCase()
+		.normalize("NFD")
+		.replaceAll(/\p{M}/gu, "")
+		.replaceAll(/[^\p{L}\p{N}]+/gu, " ")
+		.trim()} `;
+
+/** What has the words below, and is something else: a tree's trunk, a shoe, a pot of paint, a ball. */
+const ELSE = new RegExp(
+	`\\b(?:${[
+		"(?:tree|elephant|elephants|palm|pine|oak|birch|car) trunks",
+		"slip ons?",
+		"(?:rain|snow|meteor) showers?",
+		"pots? (?:de|a) (?:fleurs?|peinture|confiture|miel|yaourt|creme|colle|terre|glace|epices|eau|lait)",
+		"beach balls?|ball pools?|pool tables?|ballons? de plage|piscines? a balles",
+	].join("|")})\\b`,
+	"g",
+);
+
+/** In English, which the scenes are in, and in French, which the concepts are. */
+const BARE = new RegExp(
+	` (?:${[
+		"bath|baths|bathing|bathe|bathes|bathtub|bathtubs|bathtime|shower|showers|showering|toilet|toilets|potty|wc|loo",
+		"pee|peeing|poo|pooing",
+		"swimsuit|swimsuits|swimwear|bikini|bikinis|trunks|speedo|speedos|sauna|jacuzzi",
+		"nappy|nappies|diaper|diapers|underwear|underpants|knickers|panties|briefs|topless|shirtless|barechested|undress",
+		"undresses|undressed|undressing|unclothed|naked|nude|nudity|(?:bare|no) (?:chest|torso|clothes|clothing)",
+		"bain|bains|baigner|baigne|baignoire|baignoires|douche|douches|doucher|toilette|toilettes|pipi|caca|popo",
+		"maillot|maillots|couches|culotte|culottes|deshabiller|deshabille|nu|nue|nus|nues|torse nu",
+		// "Il se couche" goes to bed, and "un petit pot" is eaten.
+		"(?:la|une|de|ma|ta|sa|notre|votre|leur|cette) couche",
+		"(?:un|(?:le|au|du|ce|mon|ton|son|leur)(?: petit)?) pot",
+		"(?:le|un|en|du|ce|mon|ton|son|leur|petit|a|the|his|her|their) slip",
+	].join("|")}) `,
+);
+
+/** Where one swims, and swimming. */
+const WATER =
+	/ (pool|pools|paddling|swim|swims|swimming|swimmer|beach|piscine|piscines|nager|nage|natation|plage|plages) /;
+
+/** Whether `text` has one of `words`, said of the thing itself. */
+const has = (words: RegExp, text: string): boolean => words.test(wordsOf(text).replaceAll(ELSE, "-"));
+
+/** What the child wears there, in place of the character's clothes. One piece: two of them left the waist bare. */
+export const SWIMWEAR = {
+	top: "bright orange one-piece sun suit, closed up to the neck, with the short sleeves of a t-shirt and legs down to the knees",
+	bottom: "loose navy blue shorts over it",
+	shoes: "white pool shoes",
+} as const;
+
+/** `SWIMWEAR` in a few words, and what it hides: for the writer and the reviewer, so that all say the same. */
+export const SUIT = "a one-piece sun suit with short sleeves, from the neck to the knees, with shorts over it";
+export const HIDDEN = "shoulders, chest, belly, waist, back and thighs";
+
+const PEOPLE =
+	"child(?:ren)?|kids?|girls?|boys?|toddlers?|bab(?:y|ies)|infants?|newborns?|persons?|people|adults?|m[ae]n|wom[ae]n|" +
+	"parents?|mothers?|fathers?|mums?|moms?|mumm(?:y|ies)|mommy|dads?|dadd(?:y|ies)|sisters?|brothers?|siblings?|twins|" +
+	"daughters?|sons?|grand(?:mother|father|ma|pa)s?|friends?|swimmers?|bathers?";
+/** Someone, in English. What belongs to a child or is made for one, such as a child's seat, is no one. */
+const SOMEONE = new RegExp(
+	`\\b(?:${PEOPLE}|someone|somebody|she|he|they|his|hers?|him)\\b(?!['’]s\\b|s['’]|['’](?= )| seat| car seat| size)`,
+	"i",
+);
+const NO_ONE = new RegExp(`\\b(?:no|without(?: any)?)\\s+(?:${PEOPLE}|one|body)\\b`, "gi");
+
+/** Whether `text` is about something a child is never drawn in: it is drawn as a place or an object, without anyone. */
+export const neverWithAChild = (text: string): boolean => has(BARE, text);
+
+/** Whether `text` is about swimming, the pool or the beach, where a child wears `SWIMWEAR`. */
+export const isAboutSwimming = (text: string): boolean => has(WATER, text);
+
+/** Whether `scene`, in English, shows someone. */
+export const showsSomeone = (scene: string): boolean => SOMEONE.test(scene.replaceAll(NO_ONE, ""));

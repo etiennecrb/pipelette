@@ -1,0 +1,250 @@
+[
+  {
+    "label": "se laver les mains",
+    "kind": "action",
+    "child": true,
+    "aliases": ["se laver les mains", "laver les mains", "lave tes mains", "laves les mains", "lavez vos mains"],
+    "scene": "The child washes {their} hands. The child stands in front of a white bathroom sink, facing the tap, seen from a three-quarter angle, rubbing {their} soapy hands together under running water.",
+    "picture": "washing-hands.jpg"
+  },
+  {
+    "label": "dormir",
+    "kind": "action",
+    "child": true,
+    "aliases": ["dormir", "dors", "dort", "au lit", "dodo", "la sieste", "se coucher", "couche-toi"],
+    "scene": "The child sleeps in a small wooden bed, seen from a three-quarter angle, eyes closed, head on the pillow, the blanket up to {their} chest, in plain yellow pyjamas.",
+    "picture": "sleeping.jpg"
+  },
+  {
+    "label": "mettre ses chaussures",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "mettre ses chaussures",
+      "mets tes chaussures",
+      "met ses chaussures",
+      "mettez vos chaussures",
+      "enfiler ses chaussures",
+      "enfile tes chaussures"
+    ],
+    "scene": "The child puts on {their} shoes. The child sits on the floor in {their} {top} and {bottom}, one of {their} {shoes} already on, pulling the other one onto {their} foot with both hands.",
+    "picture": "putting-on-shoes.jpg"
+  },
+  {
+    "label": "s'habiller",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "s'habiller",
+      "s'habille",
+      "t'habilles",
+      "habille-toi",
+      "mettre ses habits",
+      "mets tes habits",
+      "mettre ses vêtements",
+      "mets tes vêtements"
+    ],
+    "scene": "The child is getting dressed in the morning. The child wears {their} {top} and {bottom} and sits on the edge of a small wooden bed, pulling a white sock onto {their} foot with both hands. {Their} other foot is still bare. Next to {them} on the bed lies a neatly folded green jumper, ready to put on. {Their} {shoes} are on the floor.",
+    "picture": "getting-dressed.jpg"
+  },
+  {
+    "label": "mettre son manteau",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "mettre son manteau",
+      "mets ton manteau",
+      "met son manteau",
+      "mettez votre manteau",
+      "enfiler son manteau",
+      "enfile ton manteau",
+      "mets ta veste",
+      "mettre sa veste",
+      "mets ton blouson",
+      "mettre son blouson"
+    ],
+    "scene": "The child is putting on {their} coat to go outside. The child already wears a red hooded coat, both arms fully inside the sleeves, both hands coming out of the cuffs. The coat is open at the top, showing {their} {top}, and zipped only up to {their} tummy. One hand holds the bottom of the coat, the other hand pulls the zip up.",
+    "picture": "putting-on-coat.jpg",
+    "crop": { "x": 0.13, "y": 0.06, "size": 0.74 }
+  },
+  {
+    "label": "mettre son pyjama",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "mettre son pyjama",
+      "mets ton pyjama",
+      "met son pyjama",
+      "mettez votre pyjama",
+      "enfiler son pyjama",
+      "enfile ton pyjama",
+      "en pyjama"
+    ],
+    "scene": "The child has just put on {their} pyjamas. The child stands beside a small wooden bed, seen from the front, fully dressed in green pyjamas with a buttoned top and long trousers, fastening the last button of the top with both hands. A folded pillow is on the bed."
+  },
+  {
+    "label": "manger",
+    "kind": "action",
+    "child": true,
+    "aliases": ["manger", "mange", "manges", "mangez", "mangeons", "à table"],
+    "scene": "The child eats a meal. The child sits on a chair at a small wooden table, seen from a three-quarter angle, one hand holding a fork with a piece of carrot just in front of {their} open mouth, the other hand resting flat on the table beside a white plate of pasta and carrots."
+  },
+  {
+    "label": "boire",
+    "kind": "action",
+    "child": true,
+    "aliases": ["boire", "bois", "boit", "buvez", "tu as soif"],
+    "scene": "The child drinks water. The child stands, seen from the side, and holds a clear glass of water with both hands, one on each side, tilted against {their} lips. The glass is half full."
+  },
+  {
+    "label": "prendre le goûter",
+    "kind": "action",
+    "child": true,
+    "aliases": ["prendre le goûter", "le goûter", "l'heure du goûter"],
+    "scene": "The child has an afternoon snack outside. The child sits on a green garden bench, seen from the front, holding a slice of bread with jam in one hand, with one bite missing, and a small apple in the other hand on {their} lap."
+  },
+  {
+    "label": "se brosser les dents",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "se brosser les dents",
+      "brosser les dents",
+      "brosse tes dents",
+      "brosses les dents",
+      "se laver les dents",
+      "laver les dents",
+      "lave tes dents"
+    ],
+    "scene": "The child brushes {their} teeth. The child is seen from the front, from the waist up, smiling wide with {their} teeth showing, one hand holding a green toothbrush with a little white foam against {their} front teeth. The other hand holds a white plastic cup at chest height."
+  },
+  {
+    "label": "ranger",
+    "kind": "action",
+    "child": true,
+    "aliases": ["ranger", "range", "ranges", "rangez", "rangeons"],
+    "scene": "The child tidies up {their} toys. The child kneels on the floor beside a large open wooden toy box, seen from a three-quarter angle, lowering a brown teddy bear into the box with both hands. A ball and a toy car are already in the box."
+  },
+  {
+    "label": "jouer",
+    "kind": "action",
+    "child": true,
+    "aliases": ["jouer", "joue", "joues", "jouez", "jouons"],
+    "scene": "The child plays with building blocks. The child sits cross-legged on the floor, seen from the front, behind a tower of four large coloured wooden blocks, placing a fifth block on top with one hand, the other hand resting on {their} knee."
+  },
+  {
+    "label": "lire une histoire",
+    "kind": "action",
+    "child": true,
+    "aliases": [
+      "lire une histoire",
+      "lis une histoire",
+      "lit une histoire",
+      "lire un livre",
+      "lire le livre",
+      "lis le livre",
+      "raconter une histoire",
+      "raconte une histoire",
+      "l'histoire du soir"
+    ],
+    "scene": "The child looks at a picture book. The child sits in a big green armchair, seen from the front, a large open book on {their} lap, one hand holding each side of the book, looking down at the pages. The pages show only a painted cat and a painted tree."
+  },
+  {
+    "label": "donner la main",
+    "kind": "action",
+    "child": true,
+    "aliases": ["donner la main", "donne la main", "donne-moi la main", "donnes la main"],
+    "scene": "The child holds an adult's hand. The child stands on a pavement beside an adult, both seen from the front. The adult wears a grey jumper and black trousers and is shown only from the shoulders down. The child's raised hand is held in the adult's hand, and {their} other arm hangs down by {their} side."
+  },
+  {
+    "label": "dire au revoir",
+    "kind": "action",
+    "child": true,
+    "aliases": ["dire au revoir", "dis au revoir", "dit au revoir", "au revoir"],
+    "scene": "The child says goodbye. The child stands in front of an open green door, seen from the front, one arm raised high with the palm open to wave, the other hand holding the strap of the small orange backpack on {their} shoulders."
+  },
+  {
+    "label": "faire un câlin",
+    "kind": "action",
+    "child": true,
+    "aliases": ["faire un câlin", "fais un câlin", "fais-moi un câlin", "un câlin", "un gros câlin"],
+    "scene": "The child hugs an adult. The adult, in a grey jumper and black trousers, kneels on the floor. The child stands facing the adult, both seen from the side, both of {their} arms around the adult's neck, {their} cheek on the adult's shoulder, {their} smiling face turned towards us."
+  },
+  {
+    "label": "école",
+    "kind": "place",
+    "child": false,
+    "aliases": ["école"],
+    "scene": "A small nursery school seen from the front: a low building with large windows and a wide green door, a playground in front of it with a small slide and a tricycle, and a low fence."
+  },
+  {
+    "label": "cantine",
+    "kind": "place",
+    "child": false,
+    "aliases": ["cantine"],
+    "scene": "A nursery school canteen: a long low wooden table with small coloured chairs on both sides, seen from a three-quarter angle, set with plates of food, glasses and a jug of water."
+  },
+  {
+    "label": "maison",
+    "kind": "place",
+    "child": false,
+    "aliases": ["maison"],
+    "scene": "A family house seen from the front: two floors, a red tiled roof, a green front door, windows with white shutters, and a small garden with a path to the door."
+  },
+  {
+    "label": "parc",
+    "kind": "place",
+    "child": false,
+    "aliases": ["parc", "aire de jeux"],
+    "scene": "A playground in a park: a large slide in the middle, a swing beside it, a sandpit in front, with grass and two big trees behind."
+  },
+  {
+    "label": "magasin",
+    "kind": "place",
+    "child": false,
+    "aliases": ["magasin", "supermarché", "faire les courses"],
+    "scene": "Inside a food shop: a shopping trolley with fruit and bread in it, seen from a three-quarter angle, in front of shelves of vegetables, fruit and milk. No labels and no signs."
+  },
+  {
+    "label": "voiture",
+    "kind": "object",
+    "child": false,
+    "aliases": ["voiture", "en voiture"],
+    "scene": "A family car seen from the side at a slight angle, blue, with its back door open, showing a child's car seat inside. No number plate text."
+  },
+  {
+    "label": "vélo",
+    "kind": "object",
+    "child": false,
+    "aliases": ["vélo"],
+    "scene": "A child's bicycle seen from the side, red, with small training wheels, a bell on the handlebar, and a blue helmet hanging from the handlebar."
+  },
+  {
+    "label": "doudou",
+    "kind": "object",
+    "child": false,
+    "aliases": ["doudou"],
+    "scene": "A soft toy rabbit, light grey, with long floppy ears, a little worn, sitting and facing us."
+  },
+  {
+    "label": "piscine",
+    "kind": "place",
+    "child": true,
+    "aliases": ["piscine"],
+    "scene": "The child stands on the pale tiled edge of a swimming pool, seen full length from a three-quarter front angle, smiling, in {their} {top}, with {their} {bottom}. Both arms hug a yellow foam board flat against {their} chest. Right behind {them}, the blue water of the pool, with small ripples, and one metal ladder."
+  },
+  {
+    "label": "bain",
+    "kind": "object",
+    "child": false,
+    "aliases": ["bain", "baignoire"],
+    "scene": "A white bathtub filled with warm water and foam, seen from the side at a slight angle, a yellow rubber duck floating on the foam, and a folded green towel on a small stool beside it. The place is empty."
+  },
+  {
+    "label": "toilettes",
+    "kind": "object",
+    "child": false,
+    "aliases": ["toilettes", "pipi", "caca"],
+    "scene": "A white toilet seen from the front at a slight angle, with a small coloured training seat on it, a wooden step in front of it, and a roll of paper on the wall beside it. The place is empty."
+  }
+]
