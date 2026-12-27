@@ -129,9 +129,18 @@ export const FRAMINGS: readonly Framing[] = [
 		for: "place or object",
 		child: true,
 		when: "a place where one goes to watch something: a cinema, a theatre, a puppet show, an aquarium",
-		how: "from behind those who watch, a little above, at a slight angle. What they watch fills the upper half of the picture, large, bright and hidden by nobody. In front, close to us, the child and {adult} sit or stand side by side, seen from behind, their heads turned towards it. The child's hair and clothes are easy to see.",
+		how: "from behind those who watch, a little above, at a three-quarter angle. In front, large and close to us, the child and {adult} sit or stand side by side, seen from behind, their heads turned to what they watch, half their faces in sight. Around them is what only that place has, such as rows of red seats, a curtain or a stage. What they watch is farther and paler than they are, and a screen shows nothing but a soft light: what is on it would be named instead of the place.",
 		example:
-			"Inside a cinema, seen from behind the seats, a little from above and at a slight angle. A huge bright screen fills the upper half of the picture, showing a cartoon rabbit in a green meadow. In front, close to us, the child, in {their} {top}, {bottom} and {shoes}, and {adult}, sit side by side on low red seats, seen from behind, both heads turned towards the screen. The child points at the screen with one arm and holds a striped box of popcorn on {their} lap with the other hand. A few other people sit in the rows of red seats in front of them, also seen from behind.",
+			"Inside a dark cinema, seen from behind, a little from above and at a three-quarter angle. In front, large and close to us, the child, in {their} {top}, {bottom} and {shoes}, and {adult}, sit side by side on red seats, their heads turned towards the screen, half their faces in sight. The child holds a big striped box of popcorn on {their} lap with both hands. Rows of red seats with a few people, seen from behind, go down to a wide screen at the back, which glows with a plain soft white light, with nothing drawn on it.",
+	},
+	{
+		name: "at_a_screen",
+		for: "action",
+		child: true,
+		when: "what is watched on a screen at home: the television, a cartoon, a tablet, a video call",
+		how: "from the side, three-quarter angle. The child sits, large and close to us, the face in sight and turned to the screen. The screen is smaller than the child, on the other side, seen at a sharp angle, and shows only a few pale soft shapes of colour.",
+		example:
+			"The child sits on a large grey sofa, large and close to us, seen from the side at a three-quarter angle, in {their} {top}, {bottom} and {shoes}, both hands on {their} knees, and smiles at a television. The television stands on a low wooden stand on the other side of the picture, smaller than the child and turned to {them}, so that we see it at a sharp angle. It shows only pale, soft shapes of colour.",
 	},
 	{
 		name: "going_in",

@@ -190,6 +190,13 @@ const HELPED_RULES = {
 
 const ALWAYS = "No text, no letters and no numbers anywhere. One single picture, square, on a plain background.";
 
+/** What has a picture of its own on it, which a child would name instead of what the card means. */
+const HAS_A_PICTURE =
+	/\b(?:screens?|televisions?|tvs?|tablets?|computers?|phones?|cinema|cartoons?|films?|books?|pages?|posters?|paintings?)\b/i;
+const QUIET_PICTURE =
+	"Anything shown on a screen, a page, a cover or a wall is pale, soft and simple, and never stands out: no character, " +
+	"no animal and no face there, unless the scene names one, and then small. The people and what they do are seen first.";
+
 const COVERED =
 	"The sun suit is one single piece of one colour, from the neck to the elbows and the knees, and nothing is worn over " +
 	`it: ${HIDDEN} are covered. No other swimwear, and nobody else in the picture.`;
@@ -262,6 +269,8 @@ export function picturePrompt(
 		...(scene.withCharacter && hasRelative("adult", scene.text) ? [SAME_ADULT] : []),
 		...(scene.withCharacter && hasRelative("sibling", scene.text) ? [SAME_SIBLING] : []),
 		...(swimming ? [COVERED] : []),
+		// One drawn from a picture keeps what that picture shows.
+		...(!model && HAS_A_PICTURE.test(scene.text) ? [QUIET_PICTURE] : []),
 		ALWAYS,
 	];
 	parts.push(`Rules:\n${rules.join("\n")}`);

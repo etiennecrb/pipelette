@@ -50,6 +50,7 @@ Look at each picture large, and at card size: details vanish when it is small. T
 - Count the hands, and follow each one to its arm.
 - Would your child see the action at a glance, without the word?
 - Could it be taken for another card? The closest ones are shown below.
+- What would your child name first? A rabbit on the screen of a cinema makes it a picture of a rabbit. Screens, pages and covers are drawn plain, unless you ask for something on them.
 
 A picture you add can be cropped first: pinch or use the wheel to zoom, and drag it under the frame.
 

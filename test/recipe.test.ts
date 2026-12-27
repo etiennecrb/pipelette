@@ -420,3 +420,19 @@ test("a fix asks to keep everything but what was wrong", () => {
 	assert.match(prompt, /^Keep everything in the first picture identical, but: every letter is gone\./);
 	assert.match(prompt, /second picture is only the reference/);
 });
+
+test("what a screen or a book shows never stands out, or a child names the rabbit and not the cinema", () => {
+	const quiet = /Anything shown on a screen, a page, a cover or a wall is pale/;
+	const ask = (text: string, more = {}) => picturePrompt(recipe, sceneOf("regarder", text, true), "action", more);
+	assert.match(ask("The child looks at a wide television."), quiet);
+	assert.match(ask("The child holds an open book."), quiet);
+	assert.doesNotMatch(ask("The child eats a slice of bread."), quiet);
+	assert.doesNotMatch(
+		ask("The child holds an open book.", { model: true }),
+		quiet,
+		"a picture drawn again stays itself",
+	);
+	for (const { example } of FRAMINGS.filter(({ name }) => ["watching", "at_a_screen"].includes(name))) {
+		assert.doesNotMatch(example, /rabbit|animal|character/);
+	}
+});

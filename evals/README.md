@@ -41,6 +41,8 @@ A third time, it was asked whether the adult is the one the family described. A 
 
 It then wrote its reasons in French, in five looks at each picture. It flagged the rejected ones 9 times out of 10, 8 of them for the hands, and no approved one in 25 looks. The one it missed was an impossible hand. It cost $0.11.
 
+Its questions changed once more, for a screen or a book whose picture stands out: see [the framings](#the-framings). In four looks at each picture, it flagged the rejected ones 7 times out of 8, 6 of them for the hands, and no approved one in 20 looks. The one it missed was again the impossible hand. It cost $0.05.
+
 Add the pictures you reject to make it say more: only ones of an invented child, never a photo.
 
 ## The framings
@@ -96,5 +98,11 @@ On 2026-12-26, each phrase asked twice:
 | `mistral-5-flash` | `low` | 114 of 118 | 0 | 2 | 2 | 0.7 s | $0.03 |
 
 One phrase, "le déjeuner est prêt", was missed both times. A miss and a late answer show nothing, which costs little. **A wrong card is what to look for**, and none here does not mean none ever: the phrases are few, and were written by the one who wrote the instructions. Add those that go wrong at home.
+
+**What a screen shows takes the place of what the picture says.** A child who was shown the cinema said "the rabbit!": the framing asked for a huge bright screen with a cartoon rabbit on it. The same fault was in two of the starter's pictures, with a bear and a duck on the books. The people are now large and close, a screen glows with a plain soft light, and a page or a cover is plain. What the adult asks for on a screen is still there, small and pale. Then:
+
+- the writer gave 16 scenes of 8 concepts, and none but the aquarium had an animal or a character where it was not asked for. Of 9 wishes for a whale, a dragon or a cat on a screen or a cover, each kept it, small and pale;
+- the reviewer flagged the large whale on a television 3 times out of 3, the duck 2 out of 2 and the bear, which is smaller, not once in 2. A small whale was flagged 1 time out of 2, and none of the ten starter pictures with nothing on a screen or a cover was flagged for it;
+- 4 pictures were drawn: two cinemas, a television, and a television with the whale that was asked for. Each says what it is at a glance. In one cinema the adult's foot came out under the child's seat, and the reviewer did not see it. One change asked in words took it away and moved nothing else: that picture is the starter's cinema.
 
 **A house is not its rooms.** With the starter's house among the known places, a roof and a front door, the writer set 7 of 14 indoor scenes "in" it, and a sofa was drawn beside the façade. Told that a room is a place of its own, it did so in none of 28.
