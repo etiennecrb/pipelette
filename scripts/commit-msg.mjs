@@ -28,7 +28,8 @@ function problems(message) {
 		if (scope !== undefined && !SCOPES.includes(scope)) {
 			found.push(`the scope is one of ${SCOPES.join(", ")}, or none`);
 		}
-		if (!/^[a-z0-9`]/.test(summary)) {
+		// Dependabot chooses its own capital: "chore: Bump x from 1.0.0 to 1.0.1".
+		if (!/^[a-z0-9`]/.test(summary) && !(type === "chore" && summary.startsWith("Bump "))) {
 			found.push("the summary starts in lower case");
 		}
 		if (summary.endsWith(".")) {

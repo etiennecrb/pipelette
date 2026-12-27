@@ -20,6 +20,7 @@ function check(message: string): number | null {
 test("a commit message has a known type, a known scope or none, and a summary in lower case", () => {
 	assert.equal(check("feat(live): show two frames for d'abord and après\n\nWhy.\n"), 0);
 	assert.equal(check("chore: pin the actions\n"), 0);
+	assert.equal(check("chore: Bump playwright from 1.66.0 to 1.66.1\n"), 0, "as Dependabot writes it");
 	assert.equal(check("feat(chat): add a chat box\n"), 1);
 	assert.equal(check("Added things\n"), 1);
 	assert.equal(check("fix(bank): Keep the picture.\n"), 1);
