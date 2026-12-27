@@ -31,6 +31,10 @@ export type Batch = {
 	problem: Text | null;
 };
 
+/** Why a batch stops at an abstract word before anything is drawn: a sign may say it better than a picture. */
+export const SUGGESTION = "abstractWord" satisfies Text;
+export const isSuggestion = ({ problem }: Batch): boolean => problem === SUGGESTION;
+
 export type Candidate = {
 	id: number;
 	batchId: number;
@@ -171,7 +175,10 @@ export const costOf = (candidates: readonly Candidate[]): number => candidates.r
 /** How long a try that gave no picture at all stays in the list: long enough to be seen. */
 const FAILURE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** The concepts that wait for a person, the latest first: pictures to decide on, or a try that stopped or gave none. */
+/**
+ * The concepts that wait for a person, the latest first: pictures to decide on, or a try that stopped or gave none. A
+ * word a person was told to sign does not wait: they may well leave it there.
+ */
 export function toReview(db: Database, at: number = Date.now()): { id: number; label: string }[] {
 	return db
 		.all<{ id: number; label: string }>(
@@ -187,8 +194,9 @@ export function toReview(db: Database, at: number = Date.now()): { id: number; l
 			 WHERE batches.id > coalesce((SELECT max(approved.batch_id) FROM candidates AS approved
 				JOIN batches AS decided ON decided.id = approved.batch_id
 				WHERE approved.decision = 'approved' AND decided.concept_id = concepts.id), 0)
+				AND batches.problem IS NOT :suggestion
 			 GROUP BY concepts.id HAVING undecided OR unfinished OR failed ORDER BY max(batches.id) DESC`,
-			{ since: new Date(at - FAILURE_MS).toISOString() },
+			{ since: new Date(at - FAILURE_MS).toISOString(), suggestion: SUGGESTION },
 		)
 		.map(({ id, label }) => ({ id, label }));
 }

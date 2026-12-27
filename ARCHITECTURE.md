@@ -95,7 +95,7 @@ What a model writes is untrusted: it is read against a schema, cut to a length, 
 
 ## Abstract words
 
-The bank is for what can be seen: actions above all, even complex ones, then places and objects. "Encore" or "attends" have no scene, and an adult says them better with a sign, such as those of the LSF, the French sign language. The studio is not made to draw signs: a wrong one would teach the child something false, and nothing here can check it. An abstract word typed all the same is drawn as the child making a gesture, which is no sign of a language.
+The bank is for what can be seen: actions above all, even complex ones, then places and objects. "Encore" or "attends" have no scene, and an adult says them better with a sign, such as those of the LSF, the French sign language. The studio is not made to draw signs: a wrong one would teach the child something false, and nothing here can check it. So a word the writer finds abstract stops before anything is drawn, and the studio suggests a sign. It refuses nothing, since the writer can be wrong: a person may have it drawn all the same, as the child making a gesture, which is no sign of a language.
 
 The studio once took pictograms from ARASAAC for these words. They were in another style than the rest of the bank, under a licence that is not the repository's. A card made from one stays, with its credit, and is still never sent to a model.
 

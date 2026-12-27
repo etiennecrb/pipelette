@@ -170,6 +170,7 @@ export function studioRoutes(
 	function batchView(batch: Batch, language: Language): BatchView {
 		return {
 			batch,
+			cost: harness.highestCost(batch.wanted),
 			candidates: candidatesOf(db, batch.id).map((candidate) => ({
 				...candidate,
 				shown: shownPicture(candidate.pictureId),
@@ -431,9 +432,10 @@ export function studioRoutes(
 		return c.body("", 200);
 	});
 
-	app.get("/studio/upload", (c) =>
-		page(c, <UploadPage frame={frameOf(c)} label={(c.req.query("label") ?? "").trim()} />),
-	);
+	app.get("/studio/upload", (c) => {
+		const label = (c.req.query("label") ?? "").trim();
+		return page(c, <UploadPage frame={frameOf(c)} label={label} kind={filledFor(c, label)?.kind ?? "object"} />);
+	});
 
 	// A family's own picture becomes a card as it is. `modelPicture` refuses to send one to any provider.
 	app.post("/studio/upload/card", async (c) => {
@@ -451,6 +453,10 @@ export function studioRoutes(
 				{ label: field(form, "label"), kind: isKind(kind) ? kind : "object", aliases },
 				language,
 			);
+			// The page's own first choice is nobody's word against what a known concept is.
+			if (isKind(kind) && kind !== field(form, "kindShown")) {
+				changeKind(db, concept.id, kind);
+			}
 			return addCard(
 				db,
 				{

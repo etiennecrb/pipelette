@@ -1,6 +1,6 @@
 import type { Child } from "hono/jsx";
 import type { Card, Concept } from "../../bank/bank.ts";
-import type { Batch, Candidate, SceneRow } from "../../generate/batches.ts";
+import { type Batch, type Candidate, isSuggestion, type SceneRow, SUGGESTION } from "../../generate/batches.ts";
 import { DEFECTS, type Defect, defectsOf, failed, type Question } from "../../generate/checks.ts";
 import { type Text, t } from "../../i18n.ts";
 import { relativeIn, SCENE_MAX } from "../../recipe/prompt.ts";
@@ -39,6 +39,8 @@ type ShownScene = SceneRow & { words: string };
 /** A batch with what the page shows of it. */
 export type BatchView = {
 	batch: Batch;
+	/** The most its pictures may cost, when none is drawn yet. */
+	cost: number;
 	candidates: readonly (Candidate & { shown: Shown | undefined; scene: ShownScene | undefined })[];
 };
 
@@ -293,6 +295,39 @@ export function Paused({ batch, limit, language }: { batch: Batch; limit: number
 	) : null;
 }
 
+/** What an abstract word gets instead of pictures: a sign to make, a picture to bring, or the drawing all the same. */
+function Suggestion({
+	batch: { batch, cost },
+	view,
+	language,
+}: {
+	batch: BatchView;
+	view: ReviewView;
+	language: Language;
+}) {
+	return (
+		<div class="grid max-w-xl gap-4">
+			<p>{t(language, SUGGESTION)}</p>
+			<div class="flex flex-wrap gap-3">
+				<a class="btn" href={`/studio/upload?label=${encodeURIComponent(view.concept.label)}`}>
+					{t(language, "uploadOpen")}
+				</a>
+				{view.canDraw && (
+					<button
+						class="btn"
+						data-variant="outline"
+						type="button"
+						hx-post={`/studio/batches/${batch.id}/continue`}
+						hx-disabled-elt="this"
+					>
+						{t(language, "drawAnyway", { cost: dollars(cost, language) })}
+					</button>
+				)}
+			</div>
+		</div>
+	);
+}
+
 function CandidateView({
 	candidate,
 	view,
@@ -372,9 +407,10 @@ export function Batches({ view, language }: { view: ReviewView; language: Langua
 			hx-trigger={running ? "every 2s" : undefined}
 			hx-swap={running ? "outerHTML" : undefined}
 		>
-			{batches.map(({ batch, candidates }, index) => {
+			{batches.map((shown, index) => {
+				const { batch, candidates } = shown;
 				const ideas = candidates.filter(({ replaced }) => !replaced);
-				const aside = candidates.filter(({ replaced, shown }) => replaced && shown !== undefined);
+				const aside = candidates.filter(({ replaced, shown: picture }) => replaced && picture !== undefined);
 				return (
 					<section class="grid gap-4" aria-busy={batch.state === "running" ? "true" : undefined}>
 						{(batches.length > 1 || batch.state === "running") && (
@@ -389,7 +425,11 @@ export function Batches({ view, language }: { view: ReviewView; language: Langua
 								)}
 							</div>
 						)}
-						<Paused batch={batch} limit={view.limit} language={language} />
+						{isSuggestion(batch) ? (
+							<Suggestion batch={shown} view={view} language={language} />
+						) : (
+							<Paused batch={batch} limit={view.limit} language={language} />
+						)}
 						<div class={IDEAS}>
 							{ideas.map((candidate) => (
 								<CandidateView candidate={candidate} view={view} language={language} />
@@ -412,11 +452,16 @@ export function Batches({ view, language }: { view: ReviewView; language: Langua
 	);
 }
 
-/** Asks for another try. `oob` puts it in a page that had no scene yet when it was drawn. */
+/**
+ * Asks for another try, unless the last one waits for a person to say whether to draw at all. `oob` puts it in a page
+ * that had no scene yet when it was drawn.
+ */
 export function Again({ view, language, oob }: { view: ReviewView; language: Language; oob?: boolean }) {
+	const [latest] = view.batches;
+	const suggested = latest !== undefined && isSuggestion(latest.batch);
 	return (
 		<div id="again" hx-swap-oob={oob === true ? "true" : undefined}>
-			{view.canDraw && view.hasScene && (
+			{view.canDraw && view.hasScene && !suggested && (
 				<button
 					class="btn"
 					data-variant="outline"

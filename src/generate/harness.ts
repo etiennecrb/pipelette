@@ -67,8 +67,10 @@ import {
 	candidatesOf,
 	currentScene,
 	draftOf,
+	isSuggestion,
 	keepScene,
 	runningBatches,
+	SUGGESTION,
 	sceneById,
 	scenesOf,
 } from "./batches.ts";
@@ -300,6 +302,10 @@ export class Harness {
 		} else if (this.writer === undefined) {
 			throw new Refused("sceneNeeded");
 		}
+		// Typed again before anyone said to draw it: the same suggestion, with what they ask for now.
+		const latest = known === undefined ? undefined : batchesOf(db, known.id)[0];
+		const stillAbstract = scene === undefined && photo === undefined && (kind ?? known?.kind) === "core";
+		const suggested = stillAbstract && latest !== undefined && isSuggestion(latest) ? latest : undefined;
 		const sibling = this.#siblingFor(label, company);
 		if (chosen !== undefined && scene === undefined && sibling !== undefined && this.writer !== undefined) {
 			// A scene for the child alone is not one for two.
@@ -330,9 +336,17 @@ export class Harness {
 							data: cleanPhoto,
 							now: new Date().toISOString(),
 						});
+			const sceneId = chosen === undefined ? null : keepScene(db, concept.id, chosen, source);
+			if (suggested !== undefined) {
+				db.run(
+					"UPDATE batches SET scene_id = :sceneId, adult = :adult, sibling = :sibling, wanted = :wanted WHERE id = :id",
+					{ id: suggested.id, sceneId, adult: company.adult ?? null, sibling: company.sibling ?? null, wanted },
+				);
+				return suggested.id;
+			}
 			return this.#insert({
 				conceptId: concept.id,
-				sceneId: chosen === undefined ? null : keepScene(db, concept.id, chosen, source),
+				sceneId,
 				recipeVersion: recipe.version,
 				photoId,
 				company,
@@ -340,7 +354,9 @@ export class Harness {
 				by,
 			});
 		});
-		this.#start(id);
+		if (suggested === undefined) {
+			this.#start(id);
+		}
 		return id;
 	}
 
@@ -440,8 +456,17 @@ export class Harness {
 		return draftId;
 	}
 
-	/** Goes on with a paused batch, once the person says so: the limit was raised, or the provider is back. */
+	/**
+	 * Goes on with a paused batch, once the person says so: the limit was raised, the provider is back, or an abstract
+	 * word is to be drawn all the same.
+	 */
 	goOn(id: number): void {
+		const batch = batchOf(this.#db, id);
+		if (batch !== undefined && isSuggestion(batch)) {
+			// It may have waited for weeks, and nothing of it is drawn yet: the child is as they are now.
+			const { version } = this.#ready(batch.wanted);
+			this.#db.run("UPDATE batches SET recipe_version = :version WHERE id = :id", { id, version });
+		}
 		this.#db.run("UPDATE batches SET state = 'running', problem = NULL WHERE id = :id AND state = 'paused'", { id });
 		if (batchOf(this.#db, id)?.state === "running") {
 			this.#start(id);
@@ -594,7 +619,7 @@ export class Harness {
 		}
 		const run = this.#run(id)
 			.catch((error: unknown) => {
-				if (!(error instanceof LimitReached)) {
+				if (!(error instanceof Refused)) {
 					this.#log(`batch ${id} stopped`, error);
 				}
 				this.#db.run("UPDATE batches SET state = 'paused', problem = :problem WHERE id = :id", {
@@ -633,14 +658,21 @@ export class Harness {
 	/**
 	 * The scenes of a batch's ideas, each drawn once: its own when it has one, or the first the concept ever gets, or
 	 * that of a photo, and then others from the writer. Without any other, there is one idea, never the same one twice.
+	 * An abstract word stops here the first time, for a person to sign it instead: its scene is kept, so that going on
+	 * draws it.
 	 */
 	async #scenesFor(batch: Batch, conceptId: number): Promise<number[]> {
 		const db = this.#db;
 		const concept = conceptOf(db, conceptId) as Concept;
 		const known = scenesOf(db, conceptId);
-		const own =
-			batch.sceneId ??
-			(known.length === 0 || batch.photoId !== null ? await this.#firstScene(batch, concept) : undefined);
+		let own = batch.sceneId ?? undefined;
+		if (own === undefined && (known.length === 0 || batch.photoId !== null)) {
+			own = await this.#firstScene(batch, concept);
+			// Read again: the writer has just said what the concept is, unless a person had.
+			if (batch.photoId === null && conceptOf(db, conceptId)?.kind === "core") {
+				throw new Refused(SUGGESTION);
+			}
+		}
 		const ideas = own === undefined ? [] : [own];
 		if (ideas.length < batch.wanted) {
 			ideas.push(...(await this.#others(batch, concept, batch.wanted - ideas.length)));
