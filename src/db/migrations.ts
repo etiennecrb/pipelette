@@ -179,4 +179,8 @@ export const MIGRATIONS: readonly string[] = [
 	-- The adult of the family a person chose for a batch, by their number in the recipe. NULL: each in turn.
 	ALTER TABLE batches ADD COLUMN adult INTEGER;
 	`,
+	`
+	-- The other child of the family a person chose for a batch, by their number in the recipe. NULL: whom the words name.
+	ALTER TABLE batches ADD COLUMN sibling INTEGER;
+	`,
 ];

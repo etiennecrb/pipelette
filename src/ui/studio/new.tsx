@@ -6,7 +6,7 @@ import type { Kind } from "../../bank/bank.ts";
 import { ALIAS_MAX, LABEL_MAX } from "../../bank/bank.ts";
 import { type Text, t } from "../../i18n.ts";
 import { PLACEHOLDERS, SCENE_MAX } from "../../recipe/prompt.ts";
-import type { Adult } from "../../recipe/recipes.ts";
+import type { Character, Relative, Role } from "../../recipe/recipes.ts";
 import { dollars, type Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { KindSelect } from "./bank.tsx";
@@ -113,6 +113,30 @@ export function SceneFields({
 	);
 }
 
+/** Who is with the child, or else `none` of them in particular. */
+function WhoSelect({
+	who,
+	of,
+	none,
+	language,
+}: {
+	who: Role;
+	of: readonly Relative[];
+	none: Text;
+	language: Language;
+}) {
+	return (
+		<Field id={who} label={t(language, `${who}With`)}>
+			<select id={who} class="select" name={who}>
+				<option value="">{t(language, none)}</option>
+				{of.map(({ id, name }) => (
+					<option value={id}>{name}</option>
+				))}
+			</select>
+		</Field>
+	);
+}
+
 export function NewPage({
 	frame,
 	label,
@@ -122,7 +146,7 @@ export function NewPage({
 	canDraw,
 	canWrite,
 	imagesHost,
-	adults,
+	family,
 	unmatched,
 }: {
 	frame: Frame;
@@ -135,7 +159,7 @@ export function NewPage({
 	/** Where the pictures are asked for, and so where a photo goes. */
 	imagesHost: string;
 	/** Who may be with the child. */
-	adults: readonly Adult[];
+	family: Pick<Character, "adults" | "siblings">;
 	/** What was said on the live display and matched no card. */
 	unmatched: readonly { id: number; text: string }[];
 }) {
@@ -181,15 +205,15 @@ export function NewPage({
 								{t(language, wanted === 1 ? "costOne" : "costAtMost", { count: wanted, cost: dollars(cost, language) })}
 							</p>
 						</div>
-						{adults.length > 1 && (
-							<Field id="adult" label={t(language, "adultWith")}>
-								<select id="adult" class="select" name="adult">
-									<option value="">{t(language, "adultInTurn")}</option>
-									{adults.map(({ id, name }) => (
-										<option value={id}>{name}</option>
-									))}
-								</select>
-							</Field>
+						{(family.adults.length > 1 || family.siblings.length > 0) && (
+							<div class="grid w-fit gap-x-6 gap-y-4 sm:grid-cols-2">
+								{family.adults.length > 1 && (
+									<WhoSelect who="adult" of={family.adults} none="adultInTurn" language={language} />
+								)}
+								{family.siblings.length > 0 && (
+									<WhoSelect who="sibling" of={family.siblings} none="siblingInWords" language={language} />
+								)}
+							</div>
 						)}
 						<div class="grid gap-3">
 							<Fold title={t(language, "sceneAndWords")} open={filled !== undefined}>

@@ -11,7 +11,7 @@ import { currentRecipe, useStarterRecipe } from "../src/recipe/recipes.ts";
 import { createApp } from "../src/server/app.tsx";
 import type { Services } from "../src/server/services.ts";
 import type { Send } from "../src/shared/request.ts";
-import { ADULTS, BY, fakeServices, jpeg, png } from "./fixtures.ts";
+import { ADULTS, BY, fakeServices, jpeg, png, SIBLINGS } from "./fixtures.ts";
 
 const HTML = { accept: "text/html", "accept-language": "en" };
 const WRITE = { "hx-request": "true", "accept-language": "en" };
@@ -27,7 +27,7 @@ type Start = { recipe?: boolean; person?: string; send?: Send; adults?: typeof A
 function start({ recipe = true, person = BY, send, adults = ADULTS }: Start = {}) {
 	const services: Services = fakeServices();
 	if (recipe) {
-		useStarterRecipe(services.db, BY, adults);
+		useStarterRecipe(services.db, BY, { adults, siblings: SIBLINGS });
 	}
 	const app = createApp(services, { identify: async () => person, owner: BY, ...(send ? { send } : {}) });
 	const post = (path: string, fields: Record<string, string | string[] | Blob> = {}) => {
@@ -228,7 +228,7 @@ test("each picture has the adult a person chose, a family changes who it is, and
 	);
 
 	const { character, style } = currentRecipe(db) ?? assert.fail();
-	const { adults: _, ...rest } = character;
+	const { adults: _, siblings: __, ...rest } = character;
 	const change = (adults: Record<string, string[]>) => post("/studio/recipe", { ...rest, style, ...adults });
 	await change({ adultId: ["2", ""], adultName: ["Tonton", "Nounou"], adultLooks: ["bald, brown jumper", "red hair"] });
 	assert.deepEqual(
@@ -239,7 +239,9 @@ test("each picture has the adult a person chose, a family changes who it is, and
 		],
 		"a number is never another person's",
 	);
+	assert.deepEqual(currentRecipe(db)?.character.siblings, [], "a family may have no other child");
 	assert.equal((await change({})).status, 422);
+	assert.equal((await change({ ...family, siblingName: ["Bébé"], siblingLooks: [" "] })).status, 422);
 
 	const upgraded = start({ adults: [] });
 	assert.equal((await upgraded.get("/studio/new")).response.headers.get("location"), "/studio/recipe");

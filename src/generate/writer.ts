@@ -20,6 +20,8 @@ export type Told = {
 	kind: Kind | undefined;
 	/** The words name an adult of the family, whom `{adult}` then stands for. */
 	namesAdult?: boolean;
+	/** Another child of the family is there too, whom `{sibling}` stands for. */
+	withSibling?: boolean;
 };
 
 const SYSTEM = `You write the scene of one picture in a young child's picture bank. A picture is shown to the child at the moment an adult says the thing, so it must be understood at a glance, without any text. An image model draws your scene.
@@ -51,6 +53,7 @@ Rules that nothing changes:
 - The child is very young and is never alone where such a child does not go alone: in the street, in or in front of a shop, at the doctor's, the pharmacy or the hairdresser's, on or beside a bus, a train or a car, on the way to a place or coming back. An adult is then with them, right beside or holding their hand, and the child stays the one we look at. At home, playing, on a bicycle or on a slide, the child may be alone.
 - Nothing in the picture may worry a child: nobody leaves, is left behind, lost, hurt, crying, angry or afraid, and nothing threatens, unless the adult's words say just that. Ask what else the picture could tell, and rule it out. Where people travel or part, such as a station, an airport or a school gate, an adult who faces the child or stays behind says goodbye: there the adult and the child travel together, side by side, hand in hand, turned the same way and doing the same thing, each with their own bag or suitcase. At the doctor's or the dentist's the child is calm, and the adult close.
 - The adult who is with the child is of their family, and looks the same in every picture. Write {adult} once, at their first mention: it stands for "an adult" and their whole description, so add no hair, no clothes and no "an" to it. Then say "the adult", never "he", "she", "mother" or "father": a family chooses who it is. There is one {adult} at most. Someone else whom the words name, such as a grandfather or a friend, is described in full instead.
+- {sibling} is another child of the family, such as a brother or a cousin. Write it only when you are told that they are there, once, at their first mention: it stands for "another child" and their whole description, so add no age, no hair, no clothes and no "another" to it. Then say "the other child". Both do it together, side by side or face to face, happily: nobody is left out, teased or pushed. Say what the two hands of each one do, and keep the child of the picture bank a little nearer to us.
 - Everyone else in the scene is fully dressed too, and does not look like the child: name the hair and the clothes of another adult who is near, such as a doctor, and give them no grey or brown jumper. Describe many people together, in one sentence.
 - The child never holds, and is never near, what is dangerous for a child: medicine unless an adult gives it, a sharp knife or pointed scissors unless a hairdresser holds them, a match, a hot pan, a road with cars.
 - The child is always fully dressed.
@@ -109,9 +112,12 @@ const TIGHTENED = {
 };
 
 /** What is known of the concept: the kind a person chose or the writer said before, and whom it names. */
-const known = ({ kind, namesAdult }: Told) =>
+const known = ({ kind, namesAdult, withSibling }: Told) =>
 	(kind === undefined ? "" : `\nIts kind is known: ${kind}.`) +
-	(namesAdult === true ? "\nThe adult these words name is the one {adult} stands for: they are in the scene." : "");
+	(namesAdult === true ? "\nThe adult these words name is the one {adult} stands for: they are in the scene." : "") +
+	(withSibling === true
+		? "\nAnother child of the family is there: {sibling} is in each scene that has the child, and does it with them."
+		: "");
 
 function conceptQuestion(told: Told, language: SpokenLanguage, withPhoto: boolean): Question {
 	const name = SPOKEN_LANGUAGE_NAMES[language];
@@ -186,7 +192,7 @@ ${scene}
 The pictures drawn from it had these faults:
 ${problems.map((problem) => `- ${problem}`).join("\n")}
 
-Write the scene again, changing only what avoids these faults: a simpler pose, each hand's place, fewer objects, or a clearer angle. Keep the action, whether the child is in it, and {adult_1} or any such word as it is.`,
+Write the scene again, changing only what avoids these faults: a simpler pose, each hand's place, fewer objects, or a clearer angle. Keep the action, whether the child is in it, and {adult_1}, {sibling_1} or any such word as it is.`,
 		schema: TIGHTENED,
 	};
 }

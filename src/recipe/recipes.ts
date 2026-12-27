@@ -33,14 +33,18 @@ export type Character = {
 	/** Its colour alone: `decency.ts` has its cut. */
 	swimsuit: SuitColour;
 	/** Who may be with the child: whoever the family says it is made of. None until it has said so. */
-	adults: Adult[];
+	adults: Relative[];
+	/** The other children of the family, if any. They are only in a picture that is about them too. */
+	siblings: Relative[];
 };
 
 /**
- * An adult of the family, who looks the same in every picture: `description` is in any language, clothes included. The
+ * Someone of the family, who looks the same in every picture: `description` is in any language, clothes included. The
  * name is the family's own word: it only chooses who is there, and is not sent. A scene has the number, which stays.
  */
-export type Adult = { id: number; name: string; description: string };
+export type Relative = { id: number; name: string; description: string };
+export const ROLES = ["adult", "sibling"] as const;
+export type Role = (typeof ROLES)[number];
 
 export type Recipe = {
 	version: number;
@@ -64,8 +68,8 @@ export const RULES = [
 
 export const FIELD_MAX = 300;
 export const STYLE_MAX = 600;
-export const ADULTS_MAX = 8;
-export const ADULT_NAME_MAX = 40;
+export const RELATIVES_MAX = 8;
+export const RELATIVE_NAME_MAX = 40;
 
 type Row = Omit<Recipe, "character"> & { character: string };
 const SELECT = `SELECT version, character, style, rules, reference_id AS referenceId, created_by AS createdBy,
@@ -87,16 +91,16 @@ export function recipes(db: Database): Recipe[] {
 	return db.all<Row>(`${SELECT} ORDER BY version DESC`).map(recipe);
 }
 
-/** `adults` with each text on one line, or a refusal when there is none, or one without a name or a description. */
-export function adultsOf(adults: readonly Adult[]): Adult[] {
+/** `given` with each text on one line, or a refusal: of no adult at all, or of anyone without a name or a look. */
+export function relativesOf(role: Role, given: readonly Relative[]): Relative[] {
 	const line = (text: string) => text.replaceAll(/\s+/g, " ").trim();
-	const kept = adults.map(({ id, name, description }) => ({ id, name: line(name), description: line(description) }));
+	const kept = given.map(({ id, name, description }) => ({ id, name: line(name), description: line(description) }));
 	const said = kept.every(
 		({ name, description }) =>
-			name !== "" && name.length <= ADULT_NAME_MAX && description !== "" && description.length <= FIELD_MAX,
+			name !== "" && name.length <= RELATIVE_NAME_MAX && description !== "" && description.length <= FIELD_MAX,
 	);
-	if (kept.length === 0 || kept.length > ADULTS_MAX || !said) {
-		throw new Refused("adultsMissing", { max: ADULTS_MAX });
+	if ((role === "adult" && kept.length === 0) || kept.length > RELATIVES_MAX || !said) {
+		throw new Refused(`${role}sMissing`, { max: RELATIVES_MAX });
 	}
 	if (kept.some(({ description }) => neverWithAChild(description) || isAboutSwimming(description))) {
 		throw new Refused("notDressed");
@@ -106,7 +110,7 @@ export function adultsOf(adults: readonly Adult[]): Adult[] {
 
 /** `character` with each field on one line, or a refusal when one is empty, too long, or about a child undressed. */
 export function characterOf(
-	character: Record<Exclude<keyof Character, "adults">, string> & { adults: Adult[] },
+	character: Record<Exclude<keyof Character, "adults" | "siblings">, string> & Pick<Character, "adults" | "siblings">,
 ): Character {
 	const pronoun = PRONOUNS.find((known) => known === character.pronoun);
 	const line = (text: string) => text.replaceAll(/\s+/g, " ").trim();
@@ -122,7 +126,8 @@ export function characterOf(
 		hat: line(hat),
 		gloves: line(gloves),
 	};
-	const adults = adultsOf(character.adults);
+	const adults = relativesOf("adult", character.adults);
+	const siblings = relativesOf("sibling", character.siblings);
 	if (
 		pronoun === undefined ||
 		swimsuit === undefined ||
@@ -133,7 +138,7 @@ export function characterOf(
 	if (Object.values(fields).some((text) => neverWithAChild(text) || isAboutSwimming(text))) {
 		throw new Refused("notDressed");
 	}
-	return { ...fields, pronoun, swimsuit, adults };
+	return { ...fields, pronoun, swimsuit, adults, siblings };
 }
 
 export function styleOf(text: string): string {
@@ -174,11 +179,11 @@ export function starterRecipe(): { character: Character; style: string; referenc
 	return starterJson("character.json") as { character: Character; style: string; reference: string };
 }
 
-/** A character as the database has it. One from before some of its clothes were chosen has the starter's, and no adults. */
+/** A character as the database has it. One from before some of its clothes were chosen has the starter's, and no family. */
 export function storedCharacter(text: string): Character {
 	const { pyjamas, coat, hat, gloves, swimsuit } = starterRecipe().character;
 	const kept = JSON.parse(text) as Pick<Character, "description" | "pronoun" | "top" | "bottom" | "shoes">;
-	return { pyjamas, coat, hat, gloves, swimsuit, adults: [], ...kept };
+	return { pyjamas, coat, hat, gloves, swimsuit, adults: [], siblings: [], ...kept };
 }
 
 /** One of the starter's pictures, by the name its lists give it. */
@@ -211,11 +216,15 @@ export function starterPictograms(language: SpokenLanguage): StarterPictograms[]
 	return starterJson(`arasaac.${language}.json`) as StarterPictograms[];
 }
 
-/** Makes the starter character the recipe, with the family's `adults`, and gives its version. */
-export function useStarterRecipe(db: Database, by: string, adults: Adult[] = []): number {
+/** Makes the starter character the recipe, with the rest of the `family`, and gives its version. */
+export function useStarterRecipe(
+	db: Database,
+	by: string,
+	family: Partial<Pick<Character, "adults" | "siblings">> = {},
+): number {
 	return db.transaction(() => {
 		const { character, style, reference } = starterRecipe();
 		const referenceId = keepPicture(db, "starter", starterPicture(reference));
-		return addRecipe(db, { character: { ...character, adults }, style, referenceId, by });
+		return addRecipe(db, { character: { ...character, ...family }, style, referenceId, by });
 	});
 }

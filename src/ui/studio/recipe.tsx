@@ -2,12 +2,14 @@ import type { Child } from "hono/jsx";
 import { type Text, t } from "../../i18n.ts";
 import { SUIT_COLOURS, type SuitColour } from "../../recipe/decency.ts";
 import {
-	ADULT_NAME_MAX,
-	type Adult,
 	type Character,
 	FIELD_MAX,
 	PRONOUNS,
+	RELATIVE_NAME_MAX,
 	type Recipe,
+	type Relative,
+	ROLES,
+	type Role,
 	STYLE_MAX,
 } from "../../recipe/recipes.ts";
 import { dollars, type Language, locale } from "../../shared/language.ts";
@@ -30,28 +32,30 @@ const PRONOUN_TEXT = { she: "pronounShe", he: "pronounHe", they: "pronounThey" }
 	Text
 >;
 
-function AdultFields({
-	adult,
+function RelativeFields({
+	role,
+	relative,
 	disabled,
 	language,
 }: {
-	adult: Adult | undefined;
+	role: Role;
+	relative: Relative | undefined;
 	disabled: boolean;
 	language: Language;
 }) {
 	return (
-		<div class="adult grid gap-3">
+		<div class="relative-row grid gap-3">
 			<div class="flex items-end gap-3">
 				<label class="grid min-w-0 flex-1 gap-2 text-sm font-medium">
 					{t(language, "adultName")}
-					<input type="hidden" name="adultId" value={adult?.id ?? ""} disabled={disabled} />
+					<input type="hidden" name={`${role}Id`} value={relative?.id ?? ""} disabled={disabled} />
 					<input
 						class="input font-normal"
 						type="text"
-						name="adultName"
-						value={adult?.name ?? ""}
-						placeholder={t(language, "adultNameExample")}
-						maxlength={ADULT_NAME_MAX}
+						name={`${role}Name`}
+						value={relative?.name ?? ""}
+						placeholder={t(language, `${role}NameExample`)}
+						maxlength={RELATIVE_NAME_MAX}
 						required
 						disabled={disabled}
 						autocomplete="off"
@@ -63,8 +67,8 @@ function AdultFields({
 						data-variant="ghost"
 						data-size="icon"
 						type="button"
-						aria-label={t(language, "adultRemove")}
-						data-remove=".adult"
+						aria-label={t(language, `${role}Remove`)}
+						data-remove=".relative-row"
 					>
 						<Icon name="close" />
 					</button>
@@ -74,45 +78,63 @@ function AdultFields({
 				{t(language, "adultLooks")}
 				<textarea
 					class="textarea font-normal"
-					name="adultLooks"
+					name={`${role}Looks`}
 					rows={2}
-					placeholder={t(language, "adultLooksExample")}
+					placeholder={t(language, `${role}LooksExample`)}
 					maxlength={FIELD_MAX}
 					required
 					disabled={disabled}
 				>
-					{adult?.description ?? ""}
+					{relative?.description ?? ""}
 				</textarea>
 			</label>
 		</div>
 	);
 }
 
-/** Who is with the child: any family, in its own words. A page has them once, and each of its forms sends them. */
-function Adults({ adults, disabled, language }: { adults: readonly Adult[]; disabled: boolean; language: Language }) {
-	const shown = adults.length > 0 || disabled ? adults : [undefined];
+/** One role in the family, in its own words. A page has each role once, and each of its forms sends both. */
+function Relatives({
+	role,
+	relatives,
+	disabled,
+	language,
+}: {
+	role: Role;
+	relatives: readonly Relative[];
+	disabled: boolean;
+	language: Language;
+}) {
+	// There is always an adult to describe. Another child, only for who has one.
+	const shown = relatives.length > 0 || disabled || role === "sibling" ? relatives : [undefined];
 	return (
-		<fieldset id="adults" class="grid min-w-0 gap-6">
+		<fieldset id={`${role}s`} class="grid min-w-0 gap-6">
 			<legend class="flex items-center gap-1.5 pb-3 font-semibold">
-				{t(language, "adults")}
-				<Tip>{t(language, "adultsTip")}</Tip>
+				{t(language, `${role}s`)}
+				<Tip>{t(language, `${role}sTip`)}</Tip>
 			</legend>
-			{shown.map((adult) => (
-				<AdultFields adult={adult} disabled={disabled} language={language} />
+			{shown.map((relative) => (
+				<RelativeFields role={role} relative={relative} disabled={disabled} language={language} />
 			))}
 			{!disabled && (
 				<>
-					<template id="one-adult">
-						<AdultFields adult={undefined} disabled={false} language={language} />
+					<template id={`one-${role}`}>
+						<RelativeFields role={role} relative={undefined} disabled={false} language={language} />
 					</template>
-					<button class="btn w-fit" data-variant="outline" data-size="sm" type="button" data-add="one-adult">
+					<button class="btn w-fit" data-variant="outline" data-size="sm" type="button" data-add={`one-${role}`}>
 						<Icon name="add" />
-						{t(language, "adultAdd")}
+						{t(language, `${role}Add`)}
 					</button>
 				</>
 			)}
 		</fieldset>
 	);
+}
+
+/** Who is with the child: any family. */
+function Family({ of, disabled, language }: { of?: Character; disabled: boolean; language: Language }) {
+	return ROLES.filter((role) => role === "adult" || !disabled || (of?.siblings.length ?? 0) > 0).map((role) => (
+		<Relatives role={role} relatives={of?.[`${role}s`] ?? []} disabled={disabled} language={language} />
+	));
 }
 
 function CharacterFields({
@@ -128,7 +150,7 @@ function CharacterFields({
 	disabled?: boolean;
 	language: Language;
 }) {
-	const line = (name: Exclude<keyof Character, "pronoun" | "swimsuit" | "adults">, label: Text) => (
+	const line = (name: Exclude<keyof Character, "pronoun" | "swimsuit" | "adults" | "siblings">, label: Text) => (
 		<Field id={`${id}-${name}`} label={t(language, label)}>
 			<input
 				id={`${id}-${name}`}
@@ -213,7 +235,7 @@ function OwnCharacter({
 		<form
 			class="grid gap-5"
 			hx-post="/studio/upload/character"
-			hx-include="#adults"
+			hx-include="#adults, #siblings"
 			hx-encoding="multipart/form-data"
 			hx-disabled-elt="find button[type=submit]"
 		>
@@ -271,7 +293,7 @@ export function RecipePage({
 					</div>
 					{owner && (
 						<form class="grid gap-6" hx-post="/studio/recipe/starter">
-							<Adults adults={[]} disabled={false} language={language} />
+							<Family disabled={false} language={language} />
 							<button class="btn" data-size="lg" type="submit">
 								{t(language, "characterStarterUse")}
 							</button>
@@ -300,7 +322,7 @@ export function RecipePage({
 							disabled={!owner}
 							language={language}
 						/>
-						<Adults adults={recipe.character.adults} disabled={!owner} language={language} />
+						<Family of={recipe.character} disabled={!owner} language={language} />
 						{owner && (
 							<button class="btn w-fit" type="submit">
 								{t(language, "save")}

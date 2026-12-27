@@ -53,12 +53,13 @@ import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { sceneOf } from "../../recipe/prompt.ts";
 import {
-	type Adult,
 	addRecipe,
-	adultsOf,
 	characterOf,
 	currentRecipe,
+	type Relative,
+	type Role,
 	recipes,
+	relativesOf,
 	starterConcepts,
 	starterPictograms,
 	starterPicture,
@@ -218,7 +219,7 @@ export function studioRoutes(
 			canDraw: canDraw && currentRecipe(db) !== undefined,
 			cost: harness.highestCost(harness.hasOtherIdeas(concept.id) ? harness.ideas : 1),
 			oneCost: harness.highestCost(1),
-			adults: currentRecipe(db)?.character.adults ?? [],
+			family: currentRecipe(db)?.character ?? { adults: [], siblings: [] },
 			fixCost: harness.fixCost(),
 			limit: spending.limit,
 			version: versionOf(batches),
@@ -359,7 +360,7 @@ export function studioRoutes(
 				canDraw={canDraw}
 				canWrite={canWrite}
 				imagesHost={imagesHost(providers.images)}
-				adults={currentRecipe(db)?.character.adults ?? []}
+				family={currentRecipe(db)?.character ?? { adults: [], siblings: [] }}
 				unmatched={unmatched.all()}
 			/>,
 		);
@@ -404,7 +405,7 @@ export function studioRoutes(
 			aliases: theirs && (aliases.length > 0 || typed !== "") ? aliases : undefined,
 			kind: theirs && isKind(kind) ? kind : undefined,
 			photo,
-			adult: idOf(field(form, "adult")),
+			company: companyFrom(form),
 		});
 		return goTo(c, `/studio/concepts/${batchOf(db, id)?.conceptId}`);
 	});
@@ -535,8 +536,7 @@ export function studioRoutes(
 		described();
 		const form = await formOf(c);
 		const withCharacter = field(form, "withCharacter") === "1";
-		const adult = idOf(field(form, "adult"));
-		harness.redraw(conceptAt(c).id, c.get("person"), field(form, "scene"), withCharacter, adult);
+		harness.redraw(conceptAt(c).id, c.get("person"), field(form, "scene"), withCharacter, companyFrom(form));
 		return reload(c);
 	});
 
@@ -591,20 +591,25 @@ export function studioRoutes(
 		);
 	});
 
-	/** The adults of a form. One the family already had keeps its number, and no number is given twice. */
-	function adultsFrom(form: Record<string, unknown>): Adult[] {
-		const column = (name: string) => [form[name] ?? []].flat().map(String);
-		const [ids, names, looks] = [column("adultId"), column("adultName"), column("adultLooks")];
-		const had = recipes(db).flatMap(({ character }) => character.adults.map(({ id }) => id));
+	/** Everyone of a role in a form. One the family already had keeps their number, and no number is given twice. */
+	function relativesFrom(form: Record<string, unknown>, role: Role): Relative[] {
+		const column = (name: string) => [form[`${role}${name}`] ?? []].flat().map(String);
+		const [ids, names, looks] = [column("Id"), column("Name"), column("Looks")];
+		const had = recipes(db).flatMap(({ character }) => character[`${role}s`].map(({ id }) => id));
 		let last = Math.max(0, ...had);
 		return names.map((name, index) => {
 			const id = had.find((one) => String(one) === ids[index]) ?? ++last;
 			return { id, name, description: looks[index] ?? "" };
 		});
 	}
+	const companyFrom = (form: Record<string, unknown>) => ({
+		adult: idOf(field(form, "adult")),
+		sibling: idOf(field(form, "sibling")),
+	});
 
 	const characterFrom = (form: Record<string, unknown>): Parameters<typeof characterOf>[0] => ({
-		adults: adultsFrom(form),
+		adults: relativesFrom(form, "adult"),
+		siblings: relativesFrom(form, "sibling"),
 		description: field(form, "description"),
 		pronoun: field(form, "pronoun"),
 		top: field(form, "top"),
@@ -619,9 +624,11 @@ export function studioRoutes(
 
 	app.post("/studio/recipe/starter", async (c) => {
 		ownerOnly(c);
-		const adults = adultsOf(adultsFrom(await formOf(c)));
+		const form = await formOf(c);
+		const adults = relativesOf("adult", relativesFrom(form, "adult"));
+		const siblings = relativesOf("sibling", relativesFrom(form, "sibling"));
 		if (currentRecipe(db) === undefined) {
-			useStarterRecipe(db, c.get("person"), adults);
+			useStarterRecipe(db, c.get("person"), { adults, siblings });
 		}
 		return goTo(c, "/studio/starter");
 	});
