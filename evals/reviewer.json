@@ -1,9 +1,9 @@
 [
   { "picture": "starter/pictures/washing-hands.jpg", "concept": "se laver les mains", "faults": [] },
-  { "picture": "starter/pictures/sleeping.jpg", "concept": "dormir", "faults": [] },
+  { "picture": "evals/pictures/sleeping-in-yellow.jpg", "concept": "dormir", "faults": [] },
   { "picture": "starter/pictures/putting-on-shoes.jpg", "concept": "mettre ses chaussures", "faults": [] },
   { "picture": "starter/pictures/getting-dressed.jpg", "concept": "s'habiller", "faults": [] },
-  { "picture": "starter/pictures/putting-on-coat.jpg", "concept": "mettre son manteau", "faults": [] },
+  { "picture": "evals/pictures/putting-on-red-coat.jpg", "concept": "mettre son manteau", "faults": [] },
   {
     "picture": "evals/pictures/putting-on-jumper.jpg",
     "concept": "mettre son pull",
@@ -14,14 +14,14 @@
   {
     "picture": "evals/pictures/coat-three-arms.jpg",
     "concept": "mettre son manteau",
-    "scene": "The child is putting on {their} red hooded coat over {their} {top}, one arm already in its sleeve, the other arm going into the other sleeve.",
+    "scene": "The child is putting on {their} {coat} over {their} {top}, one arm already in its sleeve, the other arm going into the other sleeve.",
     "why": "Three arms: a hand out of the left sleeve, a bare arm across the chest, and another arm entering the empty sleeve.",
     "faults": ["two_arms_two_hands"]
   },
   {
     "picture": "evals/pictures/coat-impossible-hand.jpg",
     "concept": "mettre son manteau",
-    "scene": "The child is putting on {their} red hooded coat over {their} {top}, one arm already in its sleeve, the other arm going into the other sleeve.",
+    "scene": "The child is putting on {their} {coat} over {their} {top}, one arm already in its sleeve, the other arm going into the other sleeve.",
     "why": "The right-hand hand comes from behind the coat while that arm enters the sleeve, and the empty sleeve stands out by itself.",
     "faults": ["two_arms_two_hands", "plausible"]
   }

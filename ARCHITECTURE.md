@@ -7,7 +7,7 @@ The main decisions behind Pipelette, each with its reason. How each one is carri
 - **Nothing is generated live.** The live display only shows approved cards. A child must never be the first to see a picture.
 - **A wrong picture is worse than none.** When in doubt, the live display changes nothing. A child learns the link between a picture and a thing, and a wrong one teaches a wrong link.
 - **A person approves every picture.** A model may check and sort, never approve. The database refuses a card without the name of who approved it.
-- **A generated child is always fully dressed.** Bath and toilet are drawn as the place or the object, with nobody. Plain code refuses such a scene with a child before a request leaves, whoever wrote it. At the pool or the beach, it puts the character alone in a one-piece suit from the neck to the knees, with short sleeves, in place of their clothes. In the first real tries, two pieces left the waist or the thighs bare. In each case a picture whose child the reviewer finds undressed is deleted, and said to be.
+- **A generated child is always fully dressed.** Bath and toilet are drawn as the place or the object, with nobody. Plain code refuses such a scene with a child before a request leaves, whoever wrote it. At the pool or the beach, it puts the character alone in a one-piece suit from the neck to the knees, with short sleeves and nothing over it, in place of their clothes. In the first real tries, two pieces left the waist or the thighs bare. In each case a picture whose child the reviewer finds undressed is deleted, and said to be.
 
 ## One process, one file
 
@@ -48,6 +48,7 @@ What changes from one concept to the next is only the scene. What it is about de
 - **The child is never alone where a young child would not be**: in the street, in a shop, on a bus, at the doctor's. An adult is with them.
 - **A place made by its people has them**: a school with no other child is only a building.
 - **A place is shown from the inside**, where the child lives it: a classroom says school, and its front could be anything. A house, or a small shop whose window says it all, is seen from the street.
+- **A place shows one or two signs that only it has**, large: the whiteboard of a school, the open scissors of a hairdresser. The writer names them before it writes the scene.
 
 The prompt and the reviewer follow the same split: a rule that the child is large, meant for actions, once turned each place into a portrait.
 
@@ -60,7 +61,7 @@ These rules for writing one come from many failed pictures, and are in the write
 - **Clothes that touch have clearly different colours.** Otherwise a sleeve melts into the one below, and an arm is lost or doubled.
 - **Name the furniture and the angle.** On a white background, a child with no chair floats.
 - **Two scenes never have the same pose.** The child tells cards apart by their shape before their details.
-- **The character's clothes are placeholders**, such as `{top}`, so that a scene works with any character.
+- **The clothes never change.** The day clothes, the pyjamas, the coat, the hat, the gloves and the swimsuit are chosen once, with the character, and a scene names them only by a placeholder, such as `{top}` or `{pyjamas}`. So a scene works with any character, and a child is not dressed in one way in one picture and in another way in the next. The code says in each request which of them are worn, and the reviewer checks it. Of the swimsuit, only the colour can be chosen: its cut is what covers the child. In the starter each colour carries one idea: green to go outside, pink for the cold, on both the hat and the gloves, purple for the night, orange for the water.
 
 ## The harness
 

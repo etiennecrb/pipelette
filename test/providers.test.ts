@@ -288,6 +288,7 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 		label: "manger",
 		kind: "action" as const,
 		scene: "The child eats.",
+		clothes: "a yellow t-shirt",
 		guard: undefined,
 	};
 	const { checks } = await new ChatReviewer(CHAT, send).review(asked);
@@ -298,7 +299,7 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 		["text", "image_url", "image_url"],
 	);
 	const pool = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
-	await new ChatReviewer(CHAT, pool.send).review({ ...asked, guard: "swimwear" });
+	await new ChatReviewer(CHAT, pool.send).review({ ...asked, clothes: "a yellow t-shirt", guard: "swimwear" });
 	assert.match(
 		JSON.stringify(bodyOf(pool.sent)),
 		/true to fully_dressed only when the shoulders, chest, belly, waist, back/,

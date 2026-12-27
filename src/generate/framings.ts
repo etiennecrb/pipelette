@@ -95,7 +95,7 @@ export const FRAMINGS: readonly Framing[] = [
 		when: "swimming, or playing at a pool or a beach",
 		how: "a three-quarter front angle, the child whole on the dry edge and upright, the water large right behind or in front. Both arms hold one thing that is for swimming.",
 		example:
-			"The child sits on the pale tiled edge of a swimming pool, seen from a three-quarter front angle, in {their} {top}, {bottom} and {shoes}, only the feet in the clear blue water, which makes a small splash. Both hands hold a yellow foam board flat on {their} lap. A metal ladder goes down into the water beside {them}.",
+			"The child sits on the pale tiled edge of a swimming pool, seen from a three-quarter front angle, in {their} {top} and {shoes}, only the feet in the clear blue water, which makes a small splash. Both hands hold a yellow foam board flat on {their} lap. A metal ladder goes down into the water beside {them}.",
 	},
 	{
 		name: "with_an_adult",
@@ -125,11 +125,20 @@ export const FRAMINGS: readonly Framing[] = [
 			"Inside a food shop, shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. An adult in a plain grey jumper and black trousers stands behind the trolley, both hands on its bar.",
 	},
 	{
+		name: "watching",
+		for: "place or object",
+		child: true,
+		when: "a place where one goes to watch something: a cinema, a theatre, a puppet show, an aquarium",
+		how: "from behind those who watch, a little above, at a slight angle. What they watch fills the upper half of the picture, large, bright and hidden by nobody. In front, close to us, the child and an adult in a plain grey jumper sit or stand side by side, seen from behind, their heads turned towards it. The child's hair and clothes are easy to see.",
+		example:
+			"Inside a cinema, seen from behind the seats, a little from above and at a slight angle. A huge bright screen fills the upper half of the picture, showing a cartoon rabbit in a green meadow. In front, close to us, the child, in {their} {top}, {bottom} and {shoes}, and an adult with short brown hair, in a plain grey jumper and black trousers, sit side by side on low red seats, seen from behind, both heads turned towards the screen. The child points at the screen with one arm and holds a striped box of popcorn on {their} lap with the other hand. A few other people sit in the rows of red seats in front of them, also seen from behind.",
+	},
+	{
 		name: "going_in",
 		for: "place or object",
 		child: true,
 		when: "a vehicle one gets into: a bus, a train, a plane, a boat",
-		how: "the place or the vehicle, large, three-quarter angle, its open door in sight. The child, whole, is about to go in, seen from the side, holding the hand of an adult in a plain grey jumper and black trousers who stands just behind. The child's free hand holds the one thing one takes there, or the rail.",
+		how: "the place or the vehicle, large, three-quarter angle, its open door in sight. The child, whole, is about to go in, seen from the side, holding the hand of an adult in a plain grey jumper and black trousers who stands just behind. The child's free hand holds the rail. What one always takes there is in sight, whole and in a bright colour, such as a suitcase beside a train or a plane, held by the adult's other hand.",
 		example:
 			"A large red city bus fills most of the picture, seen whole from a three-quarter front angle, its front door open. At the door, the child is seen from the side in {their} {top}, {bottom} and {shoes}, one foot on the step and one on the ground, one hand on the rail of the door. {Their} other hand is held by an adult in a plain grey jumper and black trousers, who stands on the ground just behind {them}.",
 	},
@@ -138,7 +147,7 @@ export const FRAMINGS: readonly Framing[] = [
 		for: "place or object",
 		child: true,
 		when: "a place known by the person one sees there, and whose building says nothing: the doctor's, the dentist's, the hairdresser's",
-		how: "inside, never the building. The one big piece of furniture of the place, three-quarter angle, the child sitting on it, and the person at work on one side, in the clothes of the job, with the one tool everyone knows. On the other side, the adult who came with the child, in a plain grey jumper and black trousers, holds the child's hand. Every arm can be followed to its hand.",
+		how: "inside, never the building. The one big piece of furniture of the place, three-quarter angle, the child sitting on it, and the person at work on one side, in the clothes of the job, using on the child the one tool everyone knows: the doctor's stethoscope, the hairdresser's open scissors at the tips of the hair, the dentist's little round mirror. The tool is large enough to be seen at once. On the other side, the adult who came with the child, in a plain grey jumper and black trousers, holds the child's hand. Every arm can be followed to its hand.",
 		example:
 			"Inside a doctor's room, seen from a three-quarter angle. The child, in {their} {top}, {bottom} and {shoes}, sits on the edge of a green examination couch. At the right, a doctor in a white coat, a stethoscope in the ears, holds its round end against the child's {top} with one hand, the other hand resting on the couch. At the left, an adult in a plain grey jumper and black trousers stands close and holds the child's hand. The child's other hand lies flat on the couch.",
 	},
@@ -149,7 +158,7 @@ export const FRAMINGS: readonly Framing[] = [
 		when: "a place that makes no sense empty, since it is made by the many people there: school, the nursery, the canteen, the playground, the market, a birthday party",
 		how: "inside when the place has an inside, three-quarter angle, the place large all around and lively. The child, whole, in front and close to us, the largest of all, does what one does there. Behind, smaller, five or six other people of the place, such as other children at school, each with other hair and other clothes, in small groups that each do one simple thing. The adult who looks after the child, or came along, is there too.",
 		example:
-			"Inside a lively nursery school classroom, seen from a three-quarter angle: low round tables with small coloured chairs, a shelf of toys, and children's paintings of suns and flowers on the wall. In front, close to us, the child sits at a table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper. Behind, smaller, six other children, each with other hair and other clothes, draw at the tables or build with blocks on a rug. A teacher in a green jumper leans over one of the tables.",
+			"Inside a lively nursery school classroom, seen from a three-quarter angle. On the wall behind, large and in plain sight, a wide whiteboard in a metal frame, on which the teacher, standing beside it in a grey dress and black tights, draws a big blue sun with a marker. In front, close to us, the child sits at a small school table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper, a red school bag hanging on the back of {their} chair. Behind {them}, smaller, six other children, each with other hair and other clothes, sit at rows of small tables and look at the whiteboard.",
 	},
 	{
 		name: "using_the_thing",

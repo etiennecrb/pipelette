@@ -33,7 +33,9 @@ On 2026-12-26, each picture looked at 5 times. A picture is flagged when at leas
 
 **Eight pictures prove little.** Only two of them are rejected ones, both of a coat being put on, so "10 of 10" is two pictures looked at five times. One more, a jumper, is in doubt: no person has decided, so it is not scored. A reviewer that does well here can still miss an extra finger, or a hand in another pose. No result here lets a model approve a picture.
 
-On 2026-12-27 its questions changed, for places with people in them. `mistral-5-flash`, without `reasoning` set, still flagged the two rejected pictures 6 times out of 6, for their hands, and none of the approved ones in 10 looks. One allowance made after that, for a child on the way to a larger place, was not measured.
+On 2026-12-27 its questions changed, for places with people in them. `mistral-5-flash`, without `reasoning` set, still flagged the two rejected pictures 6 times out of 6, for their hands, and none of the approved ones in 10 looks. One allowance made after that, for a child on the way to a larger place, was not measured alone.
+
+Its questions changed again the same day, to hold the child to their own clothes. The result was the same: the two rejected pictures flagged 6 times out of 6, and no approved one in 10 looks. What it is asked of people seen from behind came after, and was not measured. The approved pictures of a red coat and of yellow pyjamas are kept here for that: the starter has others since, in the colours of its clothes.
 
 Add the pictures you reject to make it say more: only ones of an invented child, never a photo.
 
@@ -52,7 +54,7 @@ The harness drew every place and object with nobody. The plain sentence put the 
 
 **Then the new rules were tried, in 49 pictures** of 17 concepts, with the framings corrected on the way:
 
-![Twenty pictures: places with the child and an adult, a classroom full of children, places and objects alone, and actions](framings.jpg)
+![Twenty-five pictures: places with the child and an adult, a classroom full of children, places and objects alone, and actions](framings.jpg)
 
 What was learned by looking:
 
@@ -61,9 +63,11 @@ What was learned by looking:
 - **A reviewer that wants only the objects of the scene** flags the plant by a door, and has the picture drawn again for nothing.
 - **A place is understood from the inside.** A school yard with the school behind it was taken for a park. A classroom is not.
 - **To go somewhere is to see where.** A child and an adult walking, with a small shop far behind, says only "walking". The shop is now near, and the child points at it.
+- **A place needs a sign that no other place has.** The first classroom had toys and drawings on the wall, and could have been a bedroom. A whiteboard with the teacher at it settles it, as open scissors do for a hairdresser and a suitcase for a station.
+- **People look at what they came to see**, even when that shows them from behind: in a cinema, a child who looks at us says "sitting".
 - **Many people behind cost little**: a yard and a classroom with six other children came out well each time.
 
-A person marked nineteen of the pictures and approved 17. The two rejected, the school yard and the walk to the bakery, were drawn again in the last form: those two (5 and 14) and the library (20) are not marked yet. It was not blind, and each concept was drawn only once or twice in its last form. A picture cost $0.050 on average, what the model reads and thinks included.
+A person marked nineteen of the pictures and approved 17. The two rejected, the school yard and the walk to the bakery, were drawn again in the last form: the school was rejected once more, for want of a clear sign. Then 15 more pictures were drawn, of 11 concepts, with the clothes that never change and the signs. Those of numbers 5, 13, 14, 17, 18 and 20 to 25 are not marked yet, nor is the canteen, whose scene changed last and was not drawn again. It was not blind, and each concept was drawn only once or twice in its last form. A picture cost $0.050 on average, what the model reads and thinks included.
 
 ## The matcher
 

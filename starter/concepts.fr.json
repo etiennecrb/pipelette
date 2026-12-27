@@ -12,7 +12,7 @@
     "kind": "action",
     "child": true,
     "aliases": ["dormir", "dors", "dort", "au lit", "dodo", "la sieste", "se coucher", "couche-toi"],
-    "scene": "The child sleeps in a small wooden bed, seen from a three-quarter angle, eyes closed, head on the pillow, the blanket up to {their} chest, in plain yellow pyjamas.",
+    "scene": "The child sleeps in a small wooden bed, seen from a three-quarter angle, eyes closed, head on the pillow, the blanket up to {their} chest, in {their} {pyjamas}, both arms on the blanket.",
     "picture": "sleeping.jpg"
   },
   {
@@ -63,9 +63,8 @@
       "mets ton blouson",
       "mettre son blouson"
     ],
-    "scene": "The child is putting on {their} coat to go outside. The child already wears a red hooded coat, both arms fully inside the sleeves, both hands coming out of the cuffs. The coat is open at the top, showing {their} {top}, and zipped only up to {their} tummy. One hand holds the bottom of the coat, the other hand pulls the zip up.",
-    "picture": "putting-on-coat.jpg",
-    "crop": { "x": 0.13, "y": 0.06, "size": 0.74 }
+    "scene": "The child is putting on {their} coat to go outside. The child stands, seen from the front, and already wears {their} {coat}, both arms fully inside the sleeves, both hands coming out of the cuffs. The coat is open at the top, showing {their} {top}, and zipped only up to {their} tummy. One hand holds the bottom of the coat, the other hand pulls the zip up.",
+    "picture": "putting-on-coat.jpg"
   },
   {
     "label": "mettre son pyjama",
@@ -80,7 +79,7 @@
       "enfile ton pyjama",
       "en pyjama"
     ],
-    "scene": "The child has just put on {their} pyjamas. The child stands beside a small wooden bed, seen from the front, fully dressed in green pyjamas with a buttoned top and long trousers, fastening the last button of the top with both hands. A folded pillow is on the bed."
+    "scene": "The child has just put on {their} pyjamas. The child stands beside a small wooden bed, seen from the front, in {their} {pyjamas}, both arms in the sleeves, both hands holding the hem of the top and pulling it straight. A white pillow is on the bed."
   },
   {
     "label": "manger",
@@ -175,14 +174,14 @@
     "kind": "place",
     "child": true,
     "aliases": ["école"],
-    "scene": "Inside a lively nursery school classroom, seen from a three-quarter angle: low round tables with small coloured chairs, a shelf of toys, and children's paintings of suns and flowers on the wall. In front, close to us, the child sits at a table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper. Behind, smaller, six other children, each with other hair and other clothes, draw at the tables or build with blocks on a rug. A teacher in a green jumper leans over one of the tables."
+    "scene": "Inside a lively nursery school classroom, seen from a three-quarter angle. On the wall behind, large and in plain sight, a wide whiteboard in a metal frame, on which the teacher, standing beside it in a grey dress and black tights, draws a big blue sun with a marker. In front, close to us, the child sits at a small school table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper, a red school bag hanging on the back of {their} chair. Behind {them}, smaller, six other children, each with other hair and other clothes, sit at rows of small tables and look at the whiteboard."
   },
   {
     "label": "cantine",
     "kind": "place",
     "child": true,
     "aliases": ["cantine"],
-    "scene": "A lively nursery school canteen fills the picture, seen from a three-quarter angle, with long low wooden tables and small coloured chairs. In front, close to us, the child sits at a table in {their} {top}, {bottom} and {shoes}, one hand holding a fork over a plate of pasta, the other flat on the table. Behind, smaller, six other children with other hair and other clothes sit at the tables, each with a plate. An adult in a white apron stands behind them, holding a jug of water."
+    "scene": "Inside a lively school canteen, seen from a three-quarter angle, with long low tables. In front, close to us, the child sits at a long table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand holding a fork over a big blue canteen tray with compartments, which holds pasta, carrots, a yoghurt and a piece of bread, the other hand flat on the table. Three other children eat at the same table, one right beside the child on each side and one at its end, each with the same blue tray, and four more sit at a table behind, all with other hair and other clothes. At the back, large and in plain sight, a cook in a white hat and a white apron stands behind a serving counter and holds out a tray."
   },
   {
     "label": "maison",
