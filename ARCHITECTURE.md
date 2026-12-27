@@ -90,7 +90,7 @@ What a model writes is untrusted: it is read against a schema, cut to a length, 
 - **What depends on a language is one module** in `src/shared/speech/`. A second language is a second module.
 - **All a person reads or types is in the language of the app, and only the request to the image model is in English.** The rules, the framings and the starter were measured in English, so they stay so. What the writer makes in English, a scene or the look of a place, comes with the same thing in the family's language, and the pages show that one: `src/recipe/wording.ts`. Left as it is, it stands for its English. Changed, it is used as typed, inside the English request, since image models read both. `{adult_2}` is shown as `{Papa}`, and a name written in a scene is understood. The guard against an undressed child reads both languages. The whole request can be read under **How it was made**.
 - **Hold to talk is the default.** It says when the parent means to be heard, sends less, and mishears less. Continuous listening waits for the owner to allow it.
-- **The quick buttons exist because speech is late.** By the time "stop" is transcribed, the moment has passed.
+- **The quick buttons exist because speech is late.** A tap shows a card at once, where a phrase waits for its transcription. They start with what is said every day, and each is one of the starter's ideas, so that a new family can have them all.
 - **Sound is never stored, and a transcript is never written.** What matched nothing stays in memory until a restart, so that a parent can make a card of it.
 
 ## Abstract words

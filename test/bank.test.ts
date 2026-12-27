@@ -24,6 +24,7 @@ import {
 	withoutMetadata,
 } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
+import { DEFAULT_SETTINGS } from "../src/bank/settings.ts";
 import { Database } from "../src/db/database.ts";
 import type { Text } from "../src/i18n.ts";
 import { starterConcepts, starterPicture } from "../src/recipe/recipes.ts";
@@ -193,4 +194,12 @@ test("the starter's concepts make a bank by themselves: no two share a word, and
 	assert.equal(activeCards(db).length, concepts.length);
 	assert.equal(concepts.filter(({ picture }) => picture !== undefined).length, 5);
 	assert.throws(() => starterPicture("../../package.json"), /not one of the starter's/);
+});
+
+test("each quick button a new family starts with is one of the starter's ideas, and something one can see", () => {
+	const concepts = starterConcepts(DEFAULT_SETTINGS.spokenLanguage);
+	for (const word of DEFAULT_SETTINGS.quickButtons) {
+		const concept = concepts.find(({ label, aliases }) => [label, ...aliases].includes(word));
+		assert.ok(concept !== undefined && concept.kind !== "core", word);
+	}
 });

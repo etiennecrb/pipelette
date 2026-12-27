@@ -74,7 +74,7 @@ What the live display heard without finding a card is listed on **New picture**,
 Open `/live` on a tablet, propped up in front of the child.
 
 - **Hold to talk**, speak, let go. One to three pictures appear, in the order spoken, and stay until others replace them or someone taps them.
-- **The quick buttons** need no microphone. Use them for "stop" and "attends", which cannot wait for a transcription.
+- **The quick buttons** need no microphone, and show a card at once. They start as "manger", "boire", "dormir" and "toilettes", four of the ideas: each appears once its card is in the bank. The owner changes them on the **Settings** page.
 - "D'abord on se lave les mains, après on mange" shows two frames.
 - "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing.
 - **Continuous listening** has to be allowed by the owner. It sends only the stretches with speech, shows that it is on, and stops after ten quiet minutes.
