@@ -264,7 +264,7 @@ export function NewPage({
 	);
 }
 
-export function UploadPage({ frame, label }: { frame: Frame; label: string }) {
+export function UploadPage({ frame, label, kind }: { frame: Frame; label: string; kind: Kind }) {
 	const { language } = frame;
 	return (
 		<AddPage frame={frame} at="/studio/upload">
@@ -285,7 +285,8 @@ export function UploadPage({ frame, label }: { frame: Frame; label: string }) {
 						<textarea id="aliases" class="textarea" name="aliases" rows={4} maxlength={ALIAS_MAX * 30} />
 					</Field>
 					<Field id="kind" label={t(language, "kind")}>
-						<KindSelect id="kind" kind="object" language={language} />
+						<KindSelect id="kind" kind={kind} language={language} />
+						<input type="hidden" name="kindShown" value={kind} />
 					</Field>
 					<Check name="replace">{t(language, "replaceIfAny")}</Check>
 					<button class="btn w-fit" type="submit">

@@ -166,6 +166,9 @@ const en = {
 	running: "Being made…",
 	runningAgain: "A picture had a fault: it is drawn again…",
 	goOn: "Continue",
+	abstractWord:
+		"This is an abstract word, which a picture does not show well. A sign, such as one of the French sign language (LSF), often says it better.",
+	drawAnyway: "Draw it anyway, {cost} at most",
 	sceneEdit: "Edit the scene",
 	sceneEditTip: "One action. The picture you have stays.",
 	sceneDraw: "Generate from this scene, {cost} at most",
@@ -499,6 +502,9 @@ const fr: Record<Text, string> = {
 	running: "En cours…",
 	runningAgain: "Une image avait un défaut : elle est redessinée…",
 	goOn: "Continuer",
+	abstractWord:
+		"C’est un mot abstrait, qu’une image montre mal. Un signe, par exemple de la langue des signes française (LSF), le dit souvent mieux.",
+	drawAnyway: "Dessiner quand même, {cost} au plus",
 	sceneEdit: "Changer la scène",
 	sceneEditTip: "Une seule action. L’image que tu as reste.",
 	sceneDraw: "Générer avec cette scène, {cost} au plus",

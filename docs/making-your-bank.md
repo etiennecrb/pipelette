@@ -59,7 +59,15 @@ A scene that works says where each hand is and what it holds, at the start or th
 
 Pipelette is for what can be seen: actions above all, then places and objects. "Encore", "attends" or "fini" have no scene. Say them with a sign instead, such as those of the LSF, the French sign language: your hands are always there, and need no picture.
 
-**Upload**, a tab of **New picture**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere. **Generate** draws an abstract word as a gesture of its own, which is not the sign. If you still want a card for one, add your own picture there, and choose "Core word" as its kind: the live display then leaves it out when a concrete word is said with it.
+**Upload**, a tab of **New picture**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
+
+When you **Generate** an abstract word, the studio stops before it draws anything and suggests a sign. From there:
+
+- **Sign it**, and leave the page: nothing waits on **Review**. Typing the word again brings the suggestion back.
+- **Upload a picture** of your own, which is then a "Core word": the live display leaves it out when a concrete word is said with it.
+- **Draw it anyway**: the child makes a gesture, which is not the sign.
+
+The writer says which words are abstract, and it can be wrong: draw it anyway then, or choose another kind under **Scene and words** before you generate. A scene you wrote, or a photo, is drawn without asking.
 
 ## 6. The words you say
 

@@ -212,6 +212,17 @@ try {
 	await page.getByRole("link", { name: "Imprimer" }).click();
 	await page.waitForURL("**/studio/print");
 	await page.setViewportSize(WIDTHS.desktop);
+	// An abstract word is not drawn: a sign is suggested, or a picture of one's own.
+	await page.goto("/studio/new");
+	await page.getByLabel("Ce que tu dis à l’enfant").fill("encore");
+	await button("Générer").click();
+	await page.waitForURL("**/studio/concepts/*");
+	await page.getByText("C’est un mot abstrait").waitFor();
+	assert.equal(await page.locator("[data-candidate]").count(), 0);
+	await shoot("18-abstract");
+	await page.getByRole("link", { name: "Importer une image" }).click();
+	assert.equal(await page.getByLabel("Ce que tu dis à l’enfant").inputValue(), "encore");
+	assert.equal(await page.getByLabel("Type").inputValue(), "core");
 	await page.goto("/studio/upload");
 	await page.getByLabel("Ce que tu dis à l’enfant").fill("dormir");
 	await page.locator("input[type=file]").setInputFiles("starter/pictures/sleeping.jpg");

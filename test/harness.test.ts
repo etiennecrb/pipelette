@@ -25,6 +25,7 @@ import { pastPictures } from "../src/generate/history.ts";
 import type { Written } from "../src/generate/writer.ts";
 import type { Text } from "../src/i18n.ts";
 import { changePlaces, placed, places } from "../src/recipe/places.ts";
+import { addRecipe, currentRecipe } from "../src/recipe/recipes.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
 import { ADULTS, BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
@@ -61,6 +62,70 @@ test("one word is enough: three different scenes are written, each is drawn once
 	assert.deepEqual(conceptOf(db, 1)?.aliases, ["sauter", "saute"]);
 	assert.ok(Math.abs(spending.today() - (3 * (0.01 + 0.0005) + 2 * 0.0005)) < 1e-9, "each request at its price");
 	assert.equal(activeCards(db).length, 0, "nothing enters the bank by itself");
+});
+
+test("an abstract word stops before anything is drawn, for a person to sign it, and is drawn if they say so", async () => {
+	const [draw, write] = [images(), writer({ kind: "core", scene: "The child holds out both hands." })];
+	const { db, harness, spending, logged } = bench({ images: draw.provider, writer: write.provider });
+	const id = harness.order({ label: "encore", by: BY });
+	await harness.settled(id);
+	assert.deepEqual([batchOf(db, id)?.state, batchOf(db, id)?.problem], ["paused", "abstractWord"]);
+	assert.equal(draw.asked.length, 0);
+	assert.ok(Math.abs(spending.today() - 0.0005) < 1e-9, "one text and nothing else");
+	assert.deepEqual(toReview(db), [], "it waits for nobody: they may well sign it");
+	assert.deepEqual(logged, [], "nothing went wrong");
+	assert.equal(harness.order({ label: "Encore", by: BY }), id, "typed again, it says the same");
+	assert.equal(write.asked.length, 1);
+	harness.goOn(id);
+	await harness.settled(id);
+	assert.equal(batchOf(db, id)?.state, "done");
+	assert.equal(states(candidatesOf(db, id)), "ready ready ready");
+	assert.equal(write.asked.length, 1, "the scene it had is the one drawn");
+	assert.deepEqual(toReview(db), [{ id: 1, label: "encore" }]);
+});
+
+test("an abstract word is drawn at once when a person wrote its scene, gave a photo, or says it is something else", async () => {
+	for (const said of [
+		{ scene: { text: "The child holds out both hands.", withCharacter: true } },
+		{ photo: jpeg() },
+		{ kind: "action" as const },
+	]) {
+		const { db, harness } = bench({ images: images().provider, writer: writer({ kind: "core" }).provider });
+		const id = harness.order({ label: "encore", by: BY });
+		await harness.settled(id);
+		assert.equal(batchOf(db, id)?.state, "paused");
+		const theirs = harness.order({ label: "encore", by: BY, ...said });
+		await harness.settled(theirs);
+		assert.notEqual(theirs, id);
+		assert.equal(batchOf(db, theirs)?.state, "done", Object.keys(said)[0]);
+		const again = harness.order({ label: "encore", by: BY });
+		await harness.settled(again);
+		assert.notEqual(again, id, "a suggestion they went past does not come back");
+		assert.equal(batchOf(db, again)?.state, "done");
+	}
+	const { db, harness } = bench({ images: images().provider, writer: writer({ kind: "core" }).provider });
+	const id = harness.order({ label: "attendre le bus", by: BY, kind: "action" });
+	await harness.settled(id);
+	assert.equal(batchOf(db, id)?.state, "done", "the writer's word never beats a person's");
+});
+
+test("an abstract word typed again keeps what is asked for now, and is drawn with the character of the day", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider, writer: writer({ kind: "core" }).provider });
+	const id = harness.order({ label: "encore", by: BY });
+	await harness.settled(id);
+	const asked = { aliases: ["encore une fois"], company: { adult: 2 }, wanted: 2 };
+	assert.equal(harness.order({ label: "encore", by: BY, kind: "core", ...asked }), id);
+	assert.equal(draw.asked.length, 0);
+	assert.deepEqual(conceptOf(db, 1)?.aliases, ["encore", "encore une fois"]);
+	assert.deepEqual([batchOf(db, id)?.adult, batchOf(db, id)?.wanted], [2, 2]);
+	const { character, ...recipe } = currentRecipe(db) ?? assert.fail();
+	const version = addRecipe(db, { ...recipe, character: { ...character, top: "striped green jumper" }, by: BY });
+	harness.goOn(id);
+	await harness.settled(id);
+	assert.equal(batchOf(db, id)?.recipeVersion, version);
+	assert.equal(candidatesOf(db, id).length, 2);
+	assert.match(draw.asked[0]?.prompt ?? "", /striped green jumper/);
 });
 
 test("a concept of the starter needs no writer, and its words come with it", async () => {

@@ -2,7 +2,7 @@
 import "./instance.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeCards } from "../src/bank/bank.ts";
+import { activeCards, conceptOf } from "../src/bank/bank.ts";
 import { pictureOf } from "../src/bank/pictures.ts";
 import { readSettings } from "../src/bank/settings.ts";
 import { batchesOf, candidatesOf } from "../src/generate/batches.ts";
@@ -246,6 +246,34 @@ test("a family's own picture becomes a card, and a file that is not one is refus
 	await post("/studio/upload/card", { label: "doudou", aliases: "ton doudou", picture: new Blob([jpeg()]) });
 	const [card] = activeCards(db);
 	assert.deepEqual([card?.label, card?.source, card?.aliases], ["doudou", "upload", ["doudou", "ton doudou"]]);
+});
+
+test("an abstract word gets a suggestion instead of pictures: sign it, bring a picture, or draw it all the same", async () => {
+	const { make, get, post, db, harness } = start();
+	const { path, conceptId, batch, candidates } = await make("Encore");
+	assert.equal(candidates.length, 0);
+	const { text } = await get(path);
+	assert.match(text, /This is an abstract word.*French sign language/);
+	assert.match(text, /href="\/studio\/upload\?label=Encore"/);
+	assert.doesNotMatch(text, /Other ideas/);
+	assert.match((await get("/studio/upload?label=encore")).text, /<option value="core" selected/);
+	assert.match((await get("/studio/upload?label=ballon")).text, /<option value="object" selected/);
+	const upload = (kind: string, kindShown: string) =>
+		post("/studio/upload/card", { label: "encore", kind, kindShown, replace: "1", picture: new Blob([jpeg()]) });
+	await upload("object", "object");
+	assert.equal(
+		conceptOf(db, conceptId)?.kind,
+		"core",
+		"nobody touched the choice of a page that did not know the word",
+	);
+	await upload("object", "core");
+	assert.equal(conceptOf(db, conceptId)?.kind, "object", "the writer was wrong, and a person said so");
+	await post(`/studio/batches/${batch.id}/continue`);
+	await harness.idle();
+	assert.equal(candidatesOf(db, batch.id).filter(({ replaced }) => !replaced).length, 3);
+	const drawn = (await get(path)).text;
+	assert.doesNotMatch(drawn, /This is an abstract word/);
+	assert.match(drawn, /Other ideas/);
 });
 
 test("a pictogram from when the studio took them stays a card, with its credit where it is shown and printed", async () => {

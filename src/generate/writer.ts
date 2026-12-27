@@ -8,7 +8,7 @@ import type { Place } from "../recipe/places.ts";
 import { PLACEHOLDERS } from "../recipe/prompt.ts";
 import { ask, type Fields, highestCost, type Question } from "../shared/chat.ts";
 import type { Send } from "../shared/request.ts";
-import { SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "../shared/speech/index.ts";
+import { compared, SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "../shared/speech/index.ts";
 import { FRAMINGS, framingsText, isOfAThing } from "./framings.ts";
 
 /** What the writer makes of a concept: its scene, with the child or without anyone, and how one says it. */
@@ -129,7 +129,8 @@ const WRITTEN = {
 			kind: {
 				type: "string",
 				enum: KINDS,
-				description: "action, place, object, or core for an abstract word such as again, wait or no",
+				description:
+					"action, place, object, or core only for an abstract word with nothing to see, such as again, wait, no or finished. A feeling, such as being afraid, is an action, since a face shows it. Night or rain is a place",
 			},
 			shows_child: SHOWS_CHILD,
 			framing: FRAMING,
@@ -347,12 +348,15 @@ export class ChatWriter implements Writer {
 	}
 }
 
+/** The abstract words the fake knows, to show what the studio does of one. */
+const FAKE_ABSTRACT = new Set(["encore", "attends", "fini"]);
+
 /** A writer without a model: a scene that says little, enough to try the studio. */
 export class FakeWriter implements Writer {
 	readonly model = "fake";
 	readonly highest = 0;
 
-	async write({ label, kind }: Told, _language: SpokenLanguage, withPhoto: boolean) {
+	async write({ label, kind }: Told, language: SpokenLanguage, withPhoto: boolean) {
 		const withCharacter = !withPhoto && !neverWithAChild(label);
 		const scene = withCharacter
 			? `The child stands, seen from the front, in {their} {top} and {bottom}, and shows with both hands: ${label}.`
@@ -360,9 +364,10 @@ export class FakeWriter implements Writer {
 		const shown = withCharacter
 			? `L’enfant est debout, vu de face, en {top} et {bottom}, et montre avec les deux mains : ${label}.`
 			: `Le lieu ou l’objet, vu de face, sans personne : ${label}.`;
+		const seen: Kind = withCharacter ? "action" : "place";
 		return {
 			value: {
-				kind: kind ?? (withCharacter ? ("action" as const) : ("place" as const)),
+				kind: kind ?? (FAKE_ABSTRACT.has(compared(label, language)) ? "core" : seen),
 				withCharacter,
 				scene,
 				shown,
