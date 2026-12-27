@@ -213,7 +213,7 @@ try {
 	await page.waitForURL("**/studio/print");
 	await page.setViewportSize(WIDTHS.desktop);
 	await page.goto("/studio/upload");
-	await page.getByLabel("Ce que tu dis à l’enfant").fill("stop");
+	await page.getByLabel("Ce que tu dis à l’enfant").fill("dormir");
 	await page.locator("input[type=file]").setInputFiles("starter/pictures/sleeping.jpg");
 	await button("Ajouter à la banque").click();
 	await page.waitForURL("**/studio/cards/*");
@@ -222,7 +222,7 @@ try {
 		await box.check();
 	}
 	await button("Ouvrir la feuille").click();
-	await page.locator(".paper-card figcaption", { hasText: "stop" }).waitFor();
+	await page.locator(".paper-card figcaption", { hasText: "dormir" }).waitFor();
 	assert.ok(await page.locator(".paper").evaluate((paper) => paper.checkVisibility({ opacityProperty: true })));
 	await page.screenshot({ path: join(OUT, "12-sheet.png"), fullPage: true });
 	assert.equal(Math.round((await page.locator(".paper-picture").first().boundingBox())?.width ?? 0), 302);
@@ -265,8 +265,8 @@ try {
 	await page.setViewportSize(TABLET);
 	await page.locator("#stage").click();
 	assert.equal(await page.locator(".live-card").count(), 0);
-	await page.getByRole("button", { name: "stop" }).click();
-	assert.equal(await page.locator(".live-card figcaption").innerText(), "stop");
+	await page.getByRole("button", { name: "dormir" }).click();
+	assert.equal(await page.locator(".live-card figcaption").innerText(), "dormir");
 	await button("Chercher").click();
 	await page.getByLabel("Chercher une carte").fill("flaq");
 	await page.locator("#results button").click();

@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	appName: "Pipelette",
 	interfaceLanguage: undefined,
 	spokenLanguage: "fr",
-	quickButtons: ["stop", "attends", "encore", "fini"],
+	quickButtons: ["manger", "boire", "dormir", "toilettes"],
 	showWord: true,
 	listening: "hold",
 	dailyLimit: 2,

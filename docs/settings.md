@@ -77,7 +77,7 @@ With Docker Compose, only the variables that `compose.yaml` names reach the app.
 | The app's name | Pipelette |
 | The language of the pages: French, English, or each browser's own | Each browser's own |
 | The language you speak to the child. French is the only one for now | French |
-| The quick buttons of the live display, eight at most | stop, attends, encore, fini |
+| The quick buttons of the live display, eight at most | manger, boire, dormir, toilettes |
 | The word under the picture | Written |
 | Continuous listening | Not allowed |
 | The most to spend in a day | $2 |

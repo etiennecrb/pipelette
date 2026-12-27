@@ -186,6 +186,7 @@ test("what the matcher makes up, or does not answer, changes nothing, and is not
 
 test("the page has the family's quick buttons, no way to the studio, and no continuous listening unless allowed", async () => {
 	const { app, db } = await start("");
+	changeSettings(db, { quickButtons: ["stop"] });
 	const page = async () => await (await app.request("/live", { headers: { "accept-language": "en" } })).text();
 	const before = await page();
 	assert.match(before, /data-show="\d+" aria-label="stop"/);
