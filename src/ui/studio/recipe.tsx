@@ -1,6 +1,7 @@
 import type { Child } from "hono/jsx";
 import { type Text, t } from "../../i18n.ts";
 import { SUIT_COLOURS, type SuitColour } from "../../recipe/decency.ts";
+import type { KeptPlace } from "../../recipe/places.ts";
 import {
 	type Character,
 	FIELD_MAX,
@@ -32,13 +33,16 @@ const PRONOUN_TEXT = { she: "pronounShe", he: "pronounHe", they: "pronounThey" }
 	Text
 >;
 
+/** What a family describes: its people, and its places. */
+type Part = Role | "place";
+
 function RelativeFields({
-	role,
+	part,
 	relative,
 	disabled,
 	language,
 }: {
-	role: Role;
+	part: Part;
 	relative: Relative | undefined;
 	disabled: boolean;
 	language: Language;
@@ -48,13 +52,13 @@ function RelativeFields({
 			<div class="flex items-end gap-3">
 				<label class="grid min-w-0 flex-1 gap-2 text-sm font-medium">
 					{t(language, "adultName")}
-					<input type="hidden" name={`${role}Id`} value={relative?.id ?? ""} disabled={disabled} />
+					<input type="hidden" name={`${part}Id`} value={relative?.id ?? ""} disabled={disabled} />
 					<input
 						class="input font-normal"
 						type="text"
-						name={`${role}Name`}
+						name={`${part}Name`}
 						value={relative?.name ?? ""}
-						placeholder={t(language, `${role}NameExample`)}
+						placeholder={t(language, `${part}NameExample`)}
 						maxlength={RELATIVE_NAME_MAX}
 						required
 						disabled={disabled}
@@ -67,7 +71,7 @@ function RelativeFields({
 						data-variant="ghost"
 						data-size="icon"
 						type="button"
-						aria-label={t(language, `${role}Remove`)}
+						aria-label={t(language, `${part}Remove`)}
 						data-remove=".relative-row"
 					>
 						<Icon name="close" />
@@ -75,12 +79,12 @@ function RelativeFields({
 				)}
 			</div>
 			<label class="grid gap-2 text-sm font-medium">
-				{t(language, "adultLooks")}
+				{t(language, part === "place" ? "placeLooks" : "adultLooks")}
 				<textarea
 					class="textarea font-normal"
-					name={`${role}Looks`}
+					name={`${part}Looks`}
 					rows={2}
-					placeholder={t(language, `${role}LooksExample`)}
+					placeholder={t(language, `${part}LooksExample`)}
 					maxlength={FIELD_MAX}
 					required
 					disabled={disabled}
@@ -92,37 +96,38 @@ function RelativeFields({
 	);
 }
 
-/** One role in the family, in its own words. A page has each role once, and each of its forms sends both. */
+/** What looks the same in every picture, in the family's own words. A page has each part once. */
 function Relatives({
-	role,
+	part,
 	relatives,
 	disabled,
 	language,
 }: {
-	role: Role;
+	part: Part;
 	relatives: readonly Relative[];
 	disabled: boolean;
 	language: Language;
 }) {
-	// There is always an adult to describe. Another child, only for who has one.
-	const shown = relatives.length > 0 || disabled || role === "sibling" ? relatives : [undefined];
+	// There is always an adult to describe. Another child or a place, only for who has one.
+	const shown = relatives.length > 0 || disabled || part !== "adult" ? relatives : [undefined];
 	return (
-		<fieldset id={`${role}s`} class="grid min-w-0 gap-6">
-			<legend class="flex items-center gap-1.5 pb-3 font-semibold">
-				{t(language, `${role}s`)}
-				<Tip>{t(language, `${role}sTip`)}</Tip>
+		<fieldset id={`${part}s`} class="grid min-w-0 gap-6">
+			{/* The places are in a fold that has this title already. */}
+			<legend class={part === "place" ? "sr-only" : "flex items-center gap-1.5 pb-3 font-semibold"}>
+				{t(language, `${part}s`)}
+				{part !== "place" && <Tip>{t(language, `${part}sTip`)}</Tip>}
 			</legend>
 			{shown.map((relative) => (
-				<RelativeFields role={role} relative={relative} disabled={disabled} language={language} />
+				<RelativeFields part={part} relative={relative} disabled={disabled} language={language} />
 			))}
 			{!disabled && (
 				<>
-					<template id={`one-${role}`}>
-						<RelativeFields role={role} relative={undefined} disabled={false} language={language} />
+					<template id={`one-${part}`}>
+						<RelativeFields part={part} relative={undefined} disabled={false} language={language} />
 					</template>
-					<button class="btn w-fit" data-variant="outline" data-size="sm" type="button" data-add={`one-${role}`}>
+					<button class="btn w-fit" data-variant="outline" data-size="sm" type="button" data-add={`one-${part}`}>
 						<Icon name="add" />
-						{t(language, `${role}Add`)}
+						{t(language, `${part}Add`)}
 					</button>
 				</>
 			)}
@@ -133,7 +138,7 @@ function Relatives({
 /** Who is with the child: any family. */
 function Family({ of, disabled, language }: { of?: Character; disabled: boolean; language: Language }) {
 	return ROLES.filter((role) => role === "adult" || !disabled || (of?.siblings.length ?? 0) > 0).map((role) => (
-		<Relatives role={role} relatives={of?.[`${role}s`] ?? []} disabled={disabled} language={language} />
+		<Relatives part={role} relatives={of?.[`${role}s`] ?? []} disabled={disabled} language={language} />
 	));
 }
 
@@ -259,6 +264,7 @@ function OwnCharacter({
 export function RecipePage({
 	frame,
 	recipe,
+	places,
 	earlier,
 	reference,
 	starter,
@@ -268,6 +274,7 @@ export function RecipePage({
 }: {
 	frame: Frame;
 	recipe: Recipe | undefined;
+	places: readonly KeptPlace[];
 	earlier: readonly Recipe[];
 	reference: Shown | undefined;
 	starter: { character: Character; style: string };
@@ -331,6 +338,21 @@ export function RecipePage({
 					</form>
 					<div class="grid gap-3">
 						{owner && <Fold title={t(language, "characterOther")}>{own}</Fold>}
+						{(owner || places.length > 0) && (
+							<Fold title={t(language, "places")}>
+								<form class="grid gap-5" hx-post="/studio/recipe/places">
+									<Relatives part="place" relatives={places} disabled={!owner} language={language} />
+									{owner && (
+										<div class="flex items-center gap-1.5">
+											<button class="btn w-fit" data-variant="outline" type="submit">
+												{t(language, "placesSave")}
+											</button>
+											<Tip>{t(language, "placesTip")}</Tip>
+										</div>
+									)}
+								</form>
+							</Fold>
+						)}
 						<Fold title={t(language, "recipeRules")}>
 							<pre class="rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{recipe.rules}</pre>
 						</Fold>

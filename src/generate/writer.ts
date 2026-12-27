@@ -4,6 +4,7 @@
 import { KINDS, type Kind } from "../bank/bank.ts";
 import type { ChatSetting } from "../config.ts";
 import { neverWithAChild, SUIT } from "../recipe/decency.ts";
+import type { Place } from "../recipe/places.ts";
 import { PLACEHOLDERS } from "../recipe/prompt.ts";
 import { ask, type Fields, highestCost, type Question } from "../shared/chat.ts";
 import type { Send } from "../shared/request.ts";
@@ -11,9 +12,14 @@ import { SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "../shared/speech/ind
 import { FRAMINGS, framingsText, isOfAThing } from "./framings.ts";
 
 /** What the writer makes of a concept: its scene, with the child or without anyone, and how one says it. */
-export type Written = { kind: Kind; withCharacter: boolean; scene: string; aliases: string[] };
+export type Written = Idea & { kind: Kind; aliases: string[] };
 /** Another idea for a concept. */
-export type Idea = { scene: string; withCharacter: boolean };
+export type Idea = {
+	scene: string;
+	withCharacter: boolean;
+	/** Where it happens, which `{place}` stands for in the scene. */
+	place?: Place;
+};
 /** What the writer is told of a concept: its words, and its kind when it is known. */
 export type Told = {
 	label: string;
@@ -22,6 +28,8 @@ export type Told = {
 	namesAdult?: boolean;
 	/** Another child of the family is there too, whom `{sibling}` stands for. */
 	withSibling?: boolean;
+	/** The places whose look is known. */
+	places?: readonly Place[];
 };
 
 const SYSTEM = `You write the scene of one picture in a young child's picture bank. A picture is shown to the child at the moment an adult says the thing, so it must be understood at a glance, without any text. An image model draws your scene.
@@ -54,8 +62,9 @@ Rules that nothing changes:
 - Nothing in the picture may worry a child: nobody leaves, is left behind, lost, hurt, crying, angry or afraid, and nothing threatens, unless the adult's words say just that. Ask what else the picture could tell, and rule it out. Where people travel or part, such as a station, an airport or a school gate, an adult who faces the child or stays behind says goodbye: there the adult and the child travel together, side by side, hand in hand, turned the same way and doing the same thing, each with their own bag or suitcase. At the doctor's or the dentist's the child is calm, and the adult close.
 - The adult who is with the child is of their family, and looks the same in every picture. Write {adult} once, at their first mention: it stands for "an adult" and their whole description, so add no hair, no clothes and no "an" to it. Then say "the adult", never "he", "she", "mother" or "father": a family chooses who it is. There is one {adult} at most. Someone else whom the words name, such as a grandfather or a friend, is described in full instead.
 - {sibling} is another child of the family, such as a brother or a cousin. Write it only when you are told that they are there, once, at their first mention: it stands for "another child" and their whole description, so add no age, no hair, no clothes and no "another" to it. Then say "the other child". Both do it together, side by side or face to face, happily: nobody is left out, teased or pushed. Say what the two hands of each one do, and keep the child of the picture bank a little nearer to us.
+- A place looks the same in every picture, as the clothes and the people do: the forest one walks in is the forest of the picture of the forest. When the scene shows where it happens, write {place} once, where the scene first names it, such as "{Place} fills the picture" or "The child walks in {place}": it stands for "a forest, with …", so add no article to it, and say nothing else of what the place looks like. Say after it only where its things are, and what is moved or used. When it is one of the places of the bank, even said in other words, give the same name, and write a scene that happens there as it is described: add nothing large it does not have, such as a bridge or a stream. For another place, give it a name and describe it. On a plain background there is no place, and no {place}.
 - Everyone else in the scene is fully dressed too, and does not look like the child: name the hair and the clothes of another adult who is near, such as a doctor, and give them no grey or brown jumper. Describe many people together, in one sentence.
-- The child never holds, and is never near, what is dangerous for a child: medicine unless an adult gives it, a sharp knife or pointed scissors unless a hairdresser holds them, a match, a hot pan, a road with cars.
+- The child never holds, and is never near, what is dangerous for a child: medicine unless an adult gives it, a sharp knife or pointed scissors unless a hairdresser holds them, a match, a hot pan, a road with cars, a red mushroom. None of them is part of a place either.
 - The child is always fully dressed.
 - A bath, a shower, a toilet, a potty, undressing and anything of that sort are drawn as the place or the object, with nobody: shows_child is false, and no person is named in the scene.
 - A swimming pool or a beach, as a place, is drawn with nobody. Swimming, an action, shows the child, and nobody else, beside the water, such as standing at its edge or sitting with only the feet in it: in the water, a picture shows the legs through it, badly. {top} is then ${SUIT}, worn alone, and {shoes} are pool shoes: never name {bottom}, other clothes or other swimwear, and never a child getting changed. {sunsuit} is only for a picture of the suit itself, laid flat, with nobody.`;
@@ -81,12 +90,31 @@ const SIGNS = {
 	description: "For a place, the one or two things that only such a place has, which the scene must show. Else empty.",
 };
 
+const PLACE = {
+	type: "object",
+	additionalProperties: false,
+	required: ["name", "looks"],
+	description: "Where the scene happens, which {place} stands for. Both are empty on a plain background.",
+	properties: {
+		name: {
+			type: "string",
+			description:
+				'The name of a place of the bank, as it is written there, or else a short new one in the language of the adult, such as "forêt"',
+		},
+		looks: {
+			type: "string",
+			description:
+				'For a new place, in English, in at most 30 words, and no full sentence: its kind with "a" or "an" before it, then two to four large things that are always there, its signs first, each with its shape and its colour, such as "a farm, with a long red barn, a white fence and a round pond". No people, no angle, nothing that only this picture needs, and never a bath, a shower or a toilet. Empty for a place of the bank.',
+		},
+	},
+};
+
 const WRITTEN = {
 	name: "scene",
 	schema: {
 		type: "object",
 		additionalProperties: false,
-		required: ["kind", "shows_child", "framing", "signs", "scene", "aliases"],
+		required: ["kind", "shows_child", "framing", "signs", "place", "scene", "aliases"],
 		properties: {
 			kind: {
 				type: "string",
@@ -96,6 +124,7 @@ const WRITTEN = {
 			shows_child: SHOWS_CHILD,
 			framing: FRAMING,
 			signs: SIGNS,
+			place: PLACE,
 			scene: SCENE,
 			aliases: {
 				type: "array",
@@ -112,12 +141,15 @@ const TIGHTENED = {
 };
 
 /** What is known of the concept: the kind a person chose or the writer said before, and whom it names. */
-const known = ({ kind, namesAdult, withSibling }: Told) =>
+const known = ({ kind, namesAdult, withSibling, places = [] }: Told) =>
 	(kind === undefined ? "" : `\nIts kind is known: ${kind}.`) +
 	(namesAdult === true ? "\nThe adult these words name is the one {adult} stands for: they are in the scene." : "") +
 	(withSibling === true
 		? "\nAnother child of the family is there: {sibling} is in each scene that has the child, and does it with them."
-		: "");
+		: "") +
+	(places.length === 0
+		? ""
+		: `\nThe places of the bank, by name:\n${places.map(({ name, description }) => `- ${JSON.stringify(name)}: ${description}`).join("\n")}`);
 
 function conceptQuestion(told: Told, language: SpokenLanguage, withPhoto: boolean): Question {
 	const name = SPOKEN_LANGUAGE_NAMES[language];
@@ -146,8 +178,8 @@ const OTHERS = {
 				items: {
 					type: "object",
 					additionalProperties: false,
-					required: ["shows_child", "framing", "signs", "scene"],
-					properties: { shows_child: SHOWS_CHILD, framing: FRAMING, signs: SIGNS, scene: SCENE },
+					required: ["shows_child", "framing", "signs", "place", "scene"],
+					properties: { shows_child: SHOWS_CHILD, framing: FRAMING, signs: SIGNS, place: PLACE, scene: SCENE },
 				},
 			},
 		},
@@ -164,7 +196,7 @@ function bothWays(scenes: readonly Idea[]): string {
 			? []
 			: ["at least one new scene has the child in it, unless a rule forbids it"]),
 	];
-	return `The place or the object stays what each picture is about.${missing.map((one) => ` This is required: ${one}.`).join("")}`;
+	return `The place or the object stays what each picture is about, and a place is the same one in each, from another angle or for another thing done there.${missing.map((one) => ` This is required: ${one}.`).join("")}`;
 }
 
 function othersQuestion(told: Told, scenes: readonly Idea[], count: number): Question {
@@ -176,7 +208,7 @@ function othersQuestion(told: Told, scenes: readonly Idea[], count: number): Que
 		system: SYSTEM,
 		text: `The adult says ${JSON.stringify(told.label)}.${known(told)}
 These scenes show it already:
-${scenes.map(({ scene, withCharacter }) => `- (${withCharacter ? "with the child" : "nobody"}) ${scene}`).join("\n")}
+${scenes.map(({ scene, withCharacter, place }) => `- (${withCharacter ? "with the child" : "nobody"}${place === undefined ? "" : `, {place} is ${JSON.stringify(place.name)}`}) ${scene}`).join("\n")}
 
 Write exactly ${count} more, for the same thing said. An adult will choose between the pictures, so each must be another idea, told from the others at a glance even when small: another moment of the gesture or another pose, and with it another framing, or another main object. The same pose with other details is no new idea. Each one alone must still say the same thing to the child, at least as clearly. ${about}`,
 		schema: OTHERS,
@@ -192,7 +224,7 @@ ${scene}
 The pictures drawn from it had these faults:
 ${problems.map((problem) => `- ${problem}`).join("\n")}
 
-Write the scene again, changing only what avoids these faults: a simpler pose, each hand's place, fewer objects, or a clearer angle. Keep the action, whether the child is in it, and {adult_1}, {sibling_1} or any such word as it is.`,
+Write the scene again, changing only what avoids these faults: a simpler pose, each hand's place, fewer objects, or a clearer angle. Keep the action, whether the child is in it, and {adult_1}, {sibling_1}, {place_1} or any such word as it is.`,
 		schema: TIGHTENED,
 	};
 }
@@ -210,18 +242,32 @@ export type Writer = {
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
 
-function writtenOf({ kind, shows_child, scene, aliases }: Fields): Written | undefined {
+/** The place a model answered, if it gave one. */
+function placeOf(value: unknown): { place?: Place } {
+	const { name, looks } = (value ?? {}) as Fields;
+	return isText(name) ? { place: { name, description: isText(looks) ? looks : "" } } : {};
+}
+
+function writtenOf({ kind, shows_child, scene, place, aliases }: Fields): Written | undefined {
 	const known = KINDS.find((name) => name === kind);
 	if (known === undefined || typeof shows_child !== "boolean" || !isText(scene) || !Array.isArray(aliases)) {
 		return undefined;
 	}
-	return { kind: known, withCharacter: shows_child, scene, aliases: aliases.filter(isText).slice(0, 12) };
+	return {
+		kind: known,
+		withCharacter: shows_child,
+		scene,
+		...placeOf(place),
+		aliases: aliases.filter(isText).slice(0, 12),
+	};
 }
 
 /** One of the ideas a model answered, or none when it is not one. */
 function ideaOf(value: unknown): Idea[] {
-	const { scene, shows_child } = (value ?? {}) as Fields;
-	return isText(scene) && typeof shows_child === "boolean" ? [{ scene, withCharacter: shows_child }] : [];
+	const { scene, shows_child, place } = (value ?? {}) as Fields;
+	return isText(scene) && typeof shows_child === "boolean"
+		? [{ scene, withCharacter: shows_child, ...placeOf(place) }]
+		: [];
 }
 
 export class ChatWriter implements Writer {
@@ -232,8 +278,8 @@ export class ChatWriter implements Writer {
 
 	constructor(setting: ChatSetting, send?: Send) {
 		this.model = setting.model;
-		// The scenes a request quotes and the most faults there can be are shorter than this.
-		this.highest = highestCost(setting, { ...tightenQuestion("", "", []), text: "x".repeat(10_000) });
+		// The scenes and the places a request quotes, and the most faults there can be, are shorter than this.
+		this.highest = highestCost(setting, { ...tightenQuestion("", "", []), text: "x".repeat(24_000) });
 		this.#setting = setting;
 		this.#send = send;
 	}

@@ -51,6 +51,7 @@ import { type Defect, isDefect } from "../../generate/checks.ts";
 import { isOutcome, type Outcome, pastPictures } from "../../generate/history.ts";
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
+import { changePlaces, places } from "../../recipe/places.ts";
 import { sceneOf } from "../../recipe/prompt.ts";
 import {
 	addRecipe,
@@ -581,6 +582,7 @@ export function studioRoutes(
 			<RecipePage
 				frame={frameOf(c)}
 				recipe={recipe}
+				places={places(db)}
 				earlier={earlier}
 				reference={shownPicture(recipe?.referenceId ?? null)}
 				starter={starterRecipe()}
@@ -643,6 +645,22 @@ export function studioRoutes(
 		const character = characterOf(characterFrom(form));
 		const style = styleOf(field(form, "style"));
 		addRecipe(db, { character, style, referenceId: current.referenceId, by: c.get("person") });
+		return reload(c);
+	});
+
+	app.post("/studio/recipe/places", async (c) => {
+		ownerOnly(c);
+		const form = await formOf(c);
+		const column = (name: string) => [form[name] ?? []].flat().map(String);
+		const [ids, looks] = [column("placeId"), column("placeLooks")];
+		changePlaces(
+			db,
+			column("placeName").map((name, index) => ({
+				id: idOf(ids[index] ?? ""),
+				name,
+				description: looks[index] ?? "",
+			})),
+		);
 		return reload(c);
 	});
 

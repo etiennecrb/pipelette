@@ -4,15 +4,15 @@ Everything an installation owns is in one database, on your machine. This page l
 
 | What | Where it goes | When |
 | --- | --- | --- |
-| The scene, the character's reference picture, what an adult or another child of the family looks like, the picture to fix | The address of `IMAGES` | An adult generates, retries or fixes |
+| The scene, the character's reference picture, what an adult, another child or a place of the family looks like, the picture to fix | The address of `IMAGES` | An adult generates, retries or fixes |
 | A photo of a real place or thing, a drawing to start a character from | The address of `IMAGES` | Only if you add one. The page names the address. It is deleted here once you have chosen, or after a day, and nothing more is then drawn from it |
-| The concept you type | The address of `WRITER` | A scene is written |
+| The concept you type, and the names and looks of your places | The address of `WRITER` | A scene is written |
 | Each generated picture, with its concept, its scene and the reference | The address of `REVIEWER` | A picture arrives |
 | The sound, and the words of your bank if `vocabularyField` is set | The address of `TRANSCRIPTION` | Someone holds the microphone button, or speaks while continuous listening is on |
 | What was said, as text, and your cards' names | The address of `MATCHER` | No card has the words. What is denied or over is left out |
 | The word you search | ARASAAC | You search pictograms |
 
-The name you give someone of the family stays here, unless a phrase you type has it, such as "un câlin à papi".
+The name you give someone of the family stays here, unless a phrase you type has it, such as "un câlin à papi". The name of a place is sent, so write "maison" rather than an address.
 
 Nothing else leaves it: no statistics, no update check, no library loaded from elsewhere.
 

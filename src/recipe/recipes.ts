@@ -201,6 +201,8 @@ export type StarterConcept = {
 	child: boolean;
 	aliases: string[];
 	scene: string;
+	/** What the place of the scene looks like, for the other scenes that happen there. */
+	place?: string;
 	picture?: string;
 	crop?: Crop;
 };

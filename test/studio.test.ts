@@ -239,6 +239,11 @@ test("each picture has the adult a person chose, a family changes who it is, and
 		],
 		"a number is never another person's",
 	);
+	const put = (looks: string) =>
+		post("/studio/recipe/places", { placeId: [""], placeName: ["Jardin"], placeLooks: [looks] });
+	assert.equal((await put("")).status, 422);
+	assert.ok((await put("un jardin avec un pommier")).status < 400);
+	assert.match((await get("/studio/recipe")).text, /un jardin avec un pommier/);
 	assert.deepEqual(currentRecipe(db)?.character.siblings, [], "a family may have no other child");
 	assert.equal((await change({})).status, 422);
 	assert.equal((await change({ ...family, siblingName: ["Bébé"], siblingLooks: [" "] })).status, 422);

@@ -234,6 +234,7 @@ function misread(all: readonly Word[], start: number, end: number): boolean {
 export const french: SpeechRules = {
 	words,
 	fillers: new Set("bien vite donc aussi juste vraiment toi".split(" ")),
+	articles: new Set([ARTICLE, "un", "une", "des"]),
 	urgent: new Set(["stop", "attends"]),
 	forbids: new Set(["ne", "n'"]),
 	misread,

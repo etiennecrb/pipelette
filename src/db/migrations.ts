@@ -183,4 +183,14 @@ export const MIGRATIONS: readonly string[] = [
 	-- The other child of the family a person chose for a batch, by their number in the recipe. NULL: whom the words name.
 	ALTER TABLE batches ADD COLUMN sibling INTEGER;
 	`,
+	`
+	-- What each place looks like, the same in every picture. One a person removed stays for the scenes that have it.
+	CREATE TABLE places (
+		id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		description TEXT NOT NULL,
+		created_at TEXT NOT NULL,
+		removed_at TEXT
+	) STRICT;
+	`,
 ];

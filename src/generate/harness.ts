@@ -23,6 +23,16 @@ import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
 import { isAboutSwimming, neverWithAChild } from "../recipe/decency.ts";
 import {
+	describePlace,
+	hasPlace,
+	keepPlace,
+	knownPlaces,
+	placed,
+	placeNamed,
+	withoutPlace,
+	withPlace,
+} from "../recipe/places.ts";
+import {
 	characterPrompt,
 	clothesIn,
 	fixPrompt,
@@ -64,7 +74,7 @@ import {
 import { type Checks, type Defect, defectsOf, failed, repairOf } from "./checks.ts";
 import type { ImageProvider } from "./images/provider.ts";
 import type { Reviewer, ToReview } from "./reviewer.ts";
-import type { Told, Writer, Written } from "./writer.ts";
+import type { Idea, Told, Writer, Written } from "./writer.ts";
 
 /** How many ideas a person chooses from, each with a scene of its own and one picture. */
 export const WANTED = 3;
@@ -220,7 +230,13 @@ export class Harness {
 
 	#told(label: string, kind: Kind | undefined, company: Company): Told {
 		const namesAdult = this.#namedIn(label, "adult") !== undefined;
-		return { label, kind, namesAdult, withSibling: this.#siblingFor(label, company) !== undefined };
+		return {
+			label,
+			kind,
+			namesAdult,
+			withSibling: this.#siblingFor(label, company) !== undefined,
+			places: knownPlaces(this.#db, this.#language()),
+		};
 	}
 
 	/** What the writer says of `label`, its scene checked. `withPhoto`: a photo of the place goes with it. */
@@ -234,7 +250,20 @@ export class Harness {
 		);
 		// A bath has nobody in it, whatever the writer says of its kind.
 		const withCharacter = value.withCharacter && !neverWithAChild(told.label) && !withPhoto;
-		return { ...value, withCharacter, scene: sceneOf(told.label, value.scene, withCharacter).text };
+		return { ...value, withCharacter, scene: this.#settled(told.label, { ...value, withCharacter }, withPhoto) };
+	}
+
+	/**
+	 * The text of an idea, its place remembered. It is checked as it will be drawn, so before the place is kept. With a
+	 * photo the place is the one of the photo.
+	 */
+	#settled(label: string, { scene, withCharacter, place: named }: Idea, withPhoto = false): string {
+		const [db, language] = [this.#db, this.#language()];
+		const place = withPhoto || !hasPlace(scene) ? undefined : placeNamed(db, language, named);
+		sceneOf(label, describePlace(scene, place?.description ?? "the place"), withCharacter);
+		const text =
+			place === undefined ? describePlace(scene, "the place") : withPlace(scene, keepPlace(db, language, place));
+		return sceneOf(label, text, withCharacter).text;
 	}
 
 	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
@@ -632,19 +661,16 @@ export class Harness {
 		try {
 			const shown = known
 				.slice(0, SCENES_SHOWN)
-				.map(({ text, withCharacter }) => ({ scene: withAnyone(text), withCharacter }));
+				.map(({ text, withCharacter }) => ({ ...withoutPlace(db, withAnyone(text)), withCharacter }));
 			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
 				this.#gate(() => writer.others(this.#told(concept.label, concept.kind, companyOf(batch)), shown, count)),
 			);
-			const kept = value.flatMap(({ scene, withCharacter }) => {
+			const kept = value.flatMap(({ scene: written, withCharacter: shown, place }) => {
 				try {
+					const withCharacter = shown && !neverWithAChild(concept.label);
+					const scene = this.#settled(concept.label, { scene: written, withCharacter, place });
 					const text = this.#companied(batch, concept.label, { text: scene, withCharacter });
-					return keepScene(
-						db,
-						id,
-						sceneOf(concept.label, text, withCharacter && !neverWithAChild(concept.label)),
-						"writer",
-					);
+					return keepScene(db, id, sceneOf(concept.label, text, withCharacter), "writer");
 				} catch (error) {
 					this.#log(`a scene of concept ${id} was left out`, error);
 					return [];
@@ -756,7 +782,7 @@ export class Harness {
 			throw new Refused("gone");
 		}
 		// Read again, whatever wrote it: a request never leaves with a child where none may be.
-		const scene = sceneOf(concept.label, row.text, row.withCharacter);
+		const scene = sceneOf(concept.label, placed(db, row.text), row.withCharacter);
 		const reference = scene.withCharacter ? modelPicture(db, recipe.referenceId) : undefined;
 		const photo =
 			batch.photoId === null

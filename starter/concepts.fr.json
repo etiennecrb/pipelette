@@ -174,35 +174,40 @@
     "kind": "place",
     "child": true,
     "aliases": ["école"],
-    "scene": "Inside a lively nursery school classroom, seen from a three-quarter angle. On the wall behind, large and in plain sight, a wide whiteboard in a metal frame, on which the teacher, standing beside it in a grey dress and black tights, draws a big blue sun with a marker. In front, close to us, the child sits at a small school table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper, a red school bag hanging on the back of {their} chair. Behind {them}, smaller, six other children, each with other hair and other clothes, sit at rows of small tables and look at the whiteboard."
+    "scene": "Inside a lively nursery school classroom, seen from a three-quarter angle. On the wall behind, large and in plain sight, a wide whiteboard in a metal frame, on which the teacher, standing beside it in a grey dress and black tights, draws a big blue sun with a marker. In front, close to us, the child sits at a small school table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand drawing on a sheet of paper with a thick red crayon, the other flat on the paper, a red school bag hanging on the back of {their} chair. Behind {them}, smaller, six other children, each with other hair and other clothes, sit at rows of small tables and look at the whiteboard.",
+    "place": "a nursery school classroom, with a wide whiteboard in a metal frame on the wall, and rows of small wooden tables and chairs"
   },
   {
     "label": "cantine",
     "kind": "place",
     "child": true,
     "aliases": ["cantine"],
-    "scene": "Inside a lively school canteen, seen from a three-quarter angle, with long low tables. In front, close to us, the child sits at a long table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand holding a fork over a big blue canteen tray with compartments, which holds pasta, carrots, a yoghurt and a piece of bread, the other hand flat on the table. Three other children eat at the same table, one right beside the child on each side and one at its end, each with the same blue tray, and four more sit at a table behind, all with other hair and other clothes. At the back, large and in plain sight, a cook in a white hat and a white apron stands behind a serving counter and holds out a tray."
+    "scene": "Inside a lively school canteen, seen from a three-quarter angle, with long low tables. In front, close to us, the child sits at a long table, whole, the face turned towards us, in {their} {top}, {bottom} and {shoes}, one hand holding a fork over a big blue canteen tray with compartments, which holds pasta, carrots, a yoghurt and a piece of bread, the other hand flat on the table. Three other children eat at the same table, one right beside the child on each side and one at its end, each with the same blue tray, and four more sit at a table behind, all with other hair and other clothes. At the back, large and in plain sight, a cook in a white hat and a white apron stands behind a serving counter and holds out a tray.",
+    "place": "a school canteen, with long low tables, big blue trays with compartments, and a serving counter at the back"
   },
   {
     "label": "maison",
     "kind": "place",
     "child": false,
     "aliases": ["maison"],
-    "scene": "A family house seen from the front: two floors, a red tiled roof, a green front door, windows with white shutters, and a small garden with a path to the door."
+    "scene": "A family house seen from the front: two floors, a red tiled roof, a green front door, windows with white shutters, and a small garden with a path to the door.",
+    "place": "a family house with two floors, a red tiled roof, a green front door, white shutters, and a small garden with a path to the door"
   },
   {
     "label": "parc",
     "kind": "place",
     "child": true,
     "aliases": ["parc", "aire de jeux"],
-    "scene": "A lively playground in a park fills the picture, seen from a three-quarter angle, with grass and two big trees behind: a large slide in the middle, a swing and a sandpit. The child, in {their} {top}, {bottom} and {shoes}, sits at the top of the slide, one hand on each side rail, larger than the others. Four other children with other hair and other clothes play behind, two in the sandpit, one on the swing, one with a ball. {Adult} stands beside the slide and watches the child."
+    "scene": "A lively playground in a park fills the picture, seen from a three-quarter angle, with grass and two big trees behind: a large slide in the middle, a swing and a sandpit. The child, in {their} {top}, {bottom} and {shoes}, sits at the top of the slide, one hand on each side rail, larger than the others. Four other children with other hair and other clothes play behind, two in the sandpit, one on the swing, one with a ball. {Adult} stands beside the slide and watches the child.",
+    "place": "a playground in a park, with grass, two big trees, a large slide, a swing and a sandpit"
   },
   {
     "label": "magasin",
     "kind": "place",
     "child": true,
     "aliases": ["magasin", "supermarché", "faire les courses"],
-    "scene": "Inside a food shop: shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. {Adult} stands behind the trolley, both hands on its bar. No labels and no signs."
+    "scene": "Inside a food shop: shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. {Adult} stands behind the trolley, both hands on its bar. No labels and no signs.",
+    "place": "a food shop, with shelves full of vegetables, fruit and milk, and shopping trolleys"
   },
   {
     "label": "voiture",
@@ -230,7 +235,8 @@
     "kind": "place",
     "child": false,
     "aliases": ["piscine"],
-    "scene": "An indoor swimming pool, seen from the edge at a three-quarter angle, a little from above: clear blue water with small ripples, one metal ladder going down into it, and a yellow foam board and an orange swimming ring on the tiled floor beside it. The place is empty."
+    "scene": "An indoor swimming pool, seen from the edge at a three-quarter angle, a little from above: clear blue water with small ripples, one metal ladder going down into it, and a yellow foam board and an orange swimming ring on the tiled floor beside it. The place is empty.",
+    "place": "an indoor swimming pool, with clear blue water, one metal ladder going down into it, and a tiled floor around it"
   },
   {
     "label": "bain",

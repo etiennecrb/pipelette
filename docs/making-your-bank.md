@@ -19,6 +19,8 @@ They take turns in the pictures that need an adult. When a phrase names one, suc
 
 The child's clothes are chosen there too, once: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the swimsuit. They are then the same in every picture. Let each colour carry one idea, as the starter does: green to go outside, pink for the cold, purple for the night, orange for the water.
 
+**Places** stay the same too. The first time a picture shows one, such as a forest, its look is kept, and every later picture there has that same forest. Under **Places**, on the **Character** page, you can read each one, change it for the next pictures, or describe your own before drawing it: your house, your park.
+
 ## 2. Start from the ideas
 
 **Ideas**, a tab of **New picture**, has everyday concepts whose scenes are already written, for any character. Tick those your child needs now, look at the total cost, and generate. A dozen is a good start.
