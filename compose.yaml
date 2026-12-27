@@ -1,0 +1,94 @@
+# Pipelette on one machine, with Docker Compose. Settings come from .env, which starts as a copy of .env.example;
+# COMPOSE_PROFILES there picks the way in. docs/install.md is the guide.
+#
+#   cp .env.example .env    # then fill it in, as its comments say
+#   docker compose up -d --build
+#
+# No port is published on the host. People come in through one of two ways, each a profile, and both give the https a
+# browser needs to open the microphone:
+#
+# - tailscale: a Tailscale container serves the app over https to the tailnet (Tailscale Serve, from
+#   docker/tailscale-serve.json), and names each person in Tailscale-User-Login. The app shares that container's
+#   network and listens on its loopback, where only Serve reaches it.
+# - cloudflare: a Cloudflare Tunnel, whose connector the app's image runs beside the app when CLOUDFLARE_TUNNEL_TOKEN
+#   is set, behind Cloudflare Access.
+name: pipelette
+
+# What both ways in share: the one app, and its database in the data volume.
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: pipelette:latest
+  restart: unless-stopped
+  # Both ways in run the same app on the same database, which takes one writer. Compose refuses two services with one
+  # container name, so the two profiles never run together. To change from one to the other, `docker compose down` first.
+  container_name: ${COMPOSE_PROJECT_NAME}-app
+  volumes:
+    - data:/data
+
+# The settings both ways in pass to the app, from .env; docs/settings.md says what each does. Only these reach the
+# app: another provider's key takes a line here, or in a compose.override.yaml of your own.
+x-app-environment: &app-environment
+  HOST: 127.0.0.1
+  OWNER_EMAIL: ${OWNER_EMAIL:-}
+  TZ: ${TZ:-}
+  IMAGES: ${IMAGES:-}
+  WRITER: ${WRITER:-}
+  REVIEWER: ${REVIEWER:-}
+  TRANSCRIPTION: ${TRANSCRIPTION:-}
+  MATCHER: ${MATCHER:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+services:
+  # The way in on a tailnet: Serve gives https, and the person's login in Tailscale-User-Login.
+  app-tailscale:
+    <<: *app
+    profiles: [tailscale]
+    network_mode: service:tailscale
+    environment:
+      <<: *app-environment
+      # Never 127.0.0.1: Tailscale's container passes on to it any connection that Serve doesn't take, so a device could
+      # write the header and name anyone. Only Serve, which sets it itself, connects here (docker/tailscale-serve.json).
+      HOST: &serve-to 127.0.0.2
+      SIGN_IN: header
+      IDENTITY_HEADER: Tailscale-User-Login
+      # Serve connects from the shared loopback. Never the tailnet's addresses: any device on it could name anyone.
+      TRUSTED_PROXIES: 127.0.0.1
+      FAMILY: ${FAMILY:-}
+
+  tailscale:
+    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    profiles: [tailscale]
+    restart: unless-stopped
+    hostname: ${TS_HOSTNAME:-pipelette}
+    environment:
+      # Needed only until the container has signed in once: it keeps its sign-in in its state volume.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${TS_HOSTNAME:-pipelette}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    labels:
+      # The container keeps the Serve file it started with. A new address here makes `docker compose up` replace it.
+      pipelette.serve-to: *serve-to
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./docker/tailscale-serve.json:/config/serve.json:ro
+
+  # The way in through a Cloudflare Tunnel, whose connector runs in the app's own container, behind Cloudflare Access.
+  app-cloudflare:
+    <<: *app
+    profiles: [cloudflare]
+    environment:
+      <<: *app-environment
+      SIGN_IN: access
+      ACCESS_TEAM: ${ACCESS_TEAM:-}
+      ACCESS_AUD: ${ACCESS_AUD:-}
+      CLOUDFLARE_TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+volumes:
+  # The database: everything the installation owns, and what to back up.
+  data:
+  tailscale:
