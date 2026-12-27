@@ -4,7 +4,79 @@ The main decisions behind Pipelette, each with its reason. How each one is carri
 
 ## Four rules that no setting turns off
 
-- **Nothing is generated live.** The live display only shows approved cards.
-- **A wrong picture is worse than none.** When in doubt, the live display changes nothing.
-- **A person approves every picture.** A model may check and sort, never approve.
-- **A generated child is always fully dressed.** Bath, toilet and swimming pool are drawn as the place or the object, with no child.
+- **Nothing is generated live.** The live display only shows approved cards. A child must never be the first to see a picture.
+- **A wrong picture is worse than none.** When in doubt, the live display changes nothing. A child learns the link between a picture and a thing, and a wrong one teaches a wrong link.
+- **A person approves every picture.** A model may check and sort, never approve. The database refuses a card without the name of who approved it.
+- **A generated child is always fully dressed.** Bath and toilet are drawn as the place or the object, with nobody. Plain code refuses such a scene with a child before a request leaves, whoever wrote it. At the pool or the beach, it puts the character alone in a one-piece suit from the neck to the knees, with short sleeves, in place of their clothes. In the first real tries, two pieces left the waist or the thighs bare. In each case a picture whose child the reviewer finds undressed is deleted, and said to be.
+
+## One process, one file
+
+- **One Node process, one package, one SQLite file** (`node:sqlite`). A family has a few people and a few hundred pictures. The pictures are blobs in the database, so a backup is one file and a picture is never apart from its card.
+- **One writer.** The server and the CLI take a lock beside the database, so only one of them runs on it at a time.
+- **The rollback journal, not a WAL.** Once the app is stopped, one file is all there is to copy.
+- **The database keeps the promises that matter**: two active cards never share an alias, a concept has one active card, and a picture, a scene and a recipe version never change. A bug in the code cannot break them.
+- **Migrations go forward only**, each tested on a database of the version before.
+- **Pages rendered on the server**, with htmx, Basecoat's menus and a little script for the microphone, the keyboard and the crop. There is no state in the browser worth losing, no bundler, and a CSP that allows nothing inline and nothing from elsewhere.
+
+## Two halves
+
+The studio is under `/studio`, the live display under `/live`. `/live` never links to the studio, calls no provider but the transcription and the matcher, and its modules import none of the generation code. `test/live.test.ts` follows the imports to hold it to that.
+
+The reasons: the page a child looks at stays small and predictable, and providers' terms may refuse an app directed at minors. Generating is an adult's act, in the studio.
+
+## Settings
+
+- **The environment** holds what belongs to the machine and the providers. `src/config.ts` alone reads it, once, at start: a wrong setting stops the start with its name, and an error never quotes a key.
+- **The database** holds what belongs to the family, changed on a page by the owner.
+- **Every provider may be left out, and has a fake.** Locally, with none set, the app starts on the fakes and says so. Behind a sign-in it never does: a family is never shown made-up pictures.
+- **Pictures go through `ImageProvider`**, with two real implementations, Gemini and OpenAI, so that the interface is no one's in particular. The rest is any OpenAI-compatible endpoint. No code outside `src/generate/images/` names a picture provider, but `src/config.ts`, which reads which one is set.
+
+## Sign-in
+
+Pipelette has no password and no session. Cloudflare Access's signed token is verified, or a proxy's header is believed from its own address only. Without either, the app listens on `127.0.0.1` alone. The mode is never guessed. The image refuses to start without a sign-in, and behind the tunnel with anything but Access.
+
+One installation is one family: everyone in it uses both halves, and only the owner changes the settings and the recipe.
+
+## The recipe
+
+A bank is consistent because every request is built the same way, from a character, a style, fixed rules and one reference picture. A change makes a new version. A card keeps the version it was made with, since a picture the child has learned should not change.
+
+What changes from one concept to the next is only the scene. These rules for writing one come from many failed pictures, and are in the writer's instructions (`src/generate/writer.ts`):
+
+- **Show the start or the end of a gesture, never its tangled middle.** Image models draw a half-worn garment badly: a coat being put on gave three arms, then an impossible hand. Pulling up its zip worked the first time.
+- **Describe the pose, not the result**: where each hand is, and what it holds. "Is washing" leaves the model to invent the hands.
+- **Clothes that touch have clearly different colours.** Otherwise a sleeve melts into the one below, and an arm is lost or doubled.
+- **Name the furniture and the angle.** On a white background, a child with no chair floats.
+- **Two scenes never have the same pose.** The child tells cards apart by their shape before their details.
+- **The character's clothes are placeholders**, such as `{top}`, so that a scene works with any character.
+
+## The harness
+
+`src/generate/harness.ts` is one module, used by the studio and by the CLI.
+
+- **A person types a concept and clicks once.** The writer makes 3 different scenes, each is drawn once, and the reviewer checks each picture. One with a fault is drawn once more, its scene made tighter on that fault, and never a third time: the highest cost is known before the click. The new picture takes the place of the first, which stays in a fold.
+- **No scene is drawn twice for a choice.** Several pictures of one scene came out [nearly the same](docs/first-run/README.md): they cost more and gave nothing to choose from. So a scene that a person wrote, or a place on a photo, is one picture.
+- **Every request stands alone.** No provider's session, no history. The same recipe and scene give the same request, and what was asked can be read again on the card.
+- **Money is checked before each request**, at the prices of the settings, against the day's limit. Each picture is saved as it arrives, so one failure never loses the others, and a restart never pays twice for one received.
+- **Only 429 and 5xx are asked again.** A request that timed out may have been billed. An account without credit is answered 429 too, and is told apart, since asking again never helps.
+- **The reviewer answers fixed questions**, yes or no with a short reason, and lists every hand and its arm before it counts them. It flags and sorts. It hides nothing but a child who is not fully dressed.
+- **The reviewer's model was measured**, not guessed: [evals/README.md](evals/README.md).
+
+What a model writes is untrusted: it is read against a schema, cut to a length, and escaped like anything a person types.
+
+## The live display
+
+- **Plain code matches first.** It is instant, the same phrase always gives the same cards, and a test can say why. It matches whole words, the longest phrase first, then each step may only take cards away: something denied, something over, an abstract word when a concrete one is there.
+- **A model is asked only for what plain code did not find**, such as "au jardin" for the card "parc". It chooses among the approved cards or answers none, and code checks that the card exists and that the words were said. Plain code keeps the last word: what is denied or over is never asked about, nor is an abstract word such as "stop". A late answer shows nothing. It was [measured](evals/README.md#the-matcher), and `MATCHER` left out turns it off.
+- **What depends on a language is one module** in `src/shared/speech/`. A second language is a second module.
+- **Hold to talk is the default.** It says when the parent means to be heard, sends less, and mishears less. Continuous listening waits for the owner to allow it.
+- **The quick buttons exist because speech is late.** By the time "stop" is transcribed, the moment has passed.
+- **Sound is never stored, and a transcript is never written.** What matched nothing stays in memory until a restart, so that a parent can make a card of it.
+
+## Pictograms
+
+ARASAAC's symbols are better than a scene for abstract words. Their licence is not the repository's, so none ships here nor in the image: an installation fetches the ones its family picks, keeps their credit in the database, and never sends one to a model.
+
+## What was left out
+
+A website, accounts, several families in one installation, a phone app, a queue, a second process. A family needs none of them, and each would be one more thing to keep alive.
