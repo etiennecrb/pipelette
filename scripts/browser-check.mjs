@@ -137,10 +137,12 @@ try {
 	assert.match(await batches.first().innerText(), /Avant la correction/);
 	await more(async () => {
 		await pictures.first().getByRole("button", { name: "Changer la scène" }).click();
-		const scene = page.getByLabel("Scène, en anglais");
+		const scene = page.getByLabel("Scène", { exact: true });
 		assert.notEqual(await scene.inputValue(), "", "the panel opens on that picture's scene");
 		await shoot("04-review-scene");
-		await scene.fill("The child stands beside a puddle, seen from the side, both feet on the ground, both arms down.");
+		await scene.fill(
+			"L’enfant est debout à côté d’une flaque, vu de côté, en {haut} et {bas}, les deux pieds par terre, les deux bras le long du corps.",
+		);
 		await page.getByRole("button", { name: /^Générer avec cette scène/ }).click();
 	}, 4);
 	assert.equal(await batches.first().locator("[data-candidate]:visible").count(), 1, "a scene is drawn once");

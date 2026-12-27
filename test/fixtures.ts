@@ -104,7 +104,7 @@ export function writer(written: Partial<Written> = {}) {
 		},
 		async tighten(_label, scene, problems) {
 			tightened.push(problems);
-			return { value: `${scene} Both feet leave the floor.`, cost: 0.0005 };
+			return { value: { scene: `${scene} Both feet leave the floor.` }, cost: 0.0005 };
 		},
 	};
 	return { provider, asked, others, tightened };

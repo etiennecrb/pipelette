@@ -73,7 +73,9 @@ What was learned by looking:
 - **Another child of the family is kept apart from the character**: in the one picture drawn, an older brother had his own hair, age and clothes.
 - **Many people behind cost little**: a yard and a classroom with six other children came out well each time.
 
-A person marked nineteen of the pictures and approved 17. The two rejected, the school yard and the walk to the bakery, were drawn again in the last form: the school was rejected once more, for want of a clear sign. Then 15 more pictures were drawn, of 11 concepts, with the clothes that never change and the signs. The station was rejected. Then 8 more, of 6 concepts, with the adults of a made-up family. Those of numbers 5, 13, 14, 17, 18 and 20 to 30 are not marked yet. It was not blind, and each concept was drawn only once or twice in its last form. A picture cost $0.05 to $0.06 on average, what the model reads and thinks included. Then 4 more, of 3 concepts, with one forest for two of them and an older brother in the third. One, with a third arm, was flagged and drawn again.
+A person marked nineteen of the pictures and approved 17. The two rejected, the school yard and the walk to the bakery, were drawn again in the last form: the school was rejected once more, for want of a clear sign. Then 15 more pictures were drawn, of 11 concepts, with the clothes that never change and the signs. The station was rejected. Then 8 more, of 6 concepts, with the adults of a made-up family. It was not blind, and each concept was drawn only once or twice in its last form. A picture cost $0.05 to $0.06 on average, what the model reads and thinks included. Then 4 more, of 3 concepts, with one forest for two of them and an older brother in the third. One, with a third arm, was flagged and drawn again. The same person then approved every picture of the last form that was not marked yet, and the two new ones of the starter: the green coat and the purple pyjamas.
+
+Since then, the writer also gives each scene in the language of the family, and the reviewer writes its reasons in it. Neither was measured again.
 
 ## The matcher
 

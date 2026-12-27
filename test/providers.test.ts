@@ -241,11 +241,18 @@ test("a chat model's JSON is read as a text or as chunks after its reasoning, an
 
 test("the writer's answer is checked before it is used", async () => {
 	const place = { name: "parc", looks: "a park, with a slide" };
-	const good = { kind: "place", shows_child: false, place, scene: "{Place}.", aliases: ["parc", 3, " "] };
+	const good = {
+		kind: "place",
+		shows_child: false,
+		place,
+		scene: "{Place}.",
+		translation: "{Place} !",
+		aliases: ["parc", 3, " "],
+	};
 	const { send, sent } = sender(says(JSON.stringify(good)));
 	const written = await new ChatWriter(CHAT, send).write({ label: "parc", kind: undefined }, "fr", false);
 	assert.deepEqual(written.value, {
-		...{ kind: "place", withCharacter: false, scene: "{Place}.", aliases: ["parc"] },
+		...{ kind: "place", withCharacter: false, scene: "{Place}.", shown: "{Place} !", aliases: ["parc"] },
 		place: { name: "parc", description: "a park, with a slide" },
 	});
 	const [system, user] = bodyOf<{ messages: { content: string }[] }>(sent).messages;
@@ -265,7 +272,7 @@ test("the writer is given the framings that work, and its ideas say each whether
 	];
 	const { send, sent } = sender(says(JSON.stringify({ scenes: ideas })));
 	const known = [{ scene: "A school.", withCharacter: false }];
-	const place = await new ChatWriter(CHAT, send).others({ label: "école", kind: "place" }, known, 2);
+	const place = await new ChatWriter(CHAT, send).others({ label: "école", kind: "place" }, known, 2, "fr");
 	assert.deepEqual(place.value, [
 		{ scene: "The child walks to the gate.", withCharacter: true },
 		{ scene: "A school yard.", withCharacter: false },
@@ -278,7 +285,7 @@ test("the writer is given the framings that work, and its ideas say each whether
 	assert.match(user?.content ?? "", /at least one new scene has the child in it/);
 	assert.doesNotMatch(user?.content ?? "", /has nobody in it/, "there is one already");
 	const jump = sender(says(JSON.stringify({ scenes: ideas })));
-	await new ChatWriter(CHAT, jump.send).others({ label: "sauter", kind: "action" }, known, 2);
+	await new ChatWriter(CHAT, jump.send).others({ label: "sauter", kind: "action" }, known, 2, "fr");
 	assert.match(bodyOf<{ messages: { content: string }[] }>(jump.sent).messages[1]?.content ?? "", /in each of them/);
 });
 
@@ -294,6 +301,7 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 		scene: "The child eats.",
 		clothes: "a yellow t-shirt",
 		guard: undefined,
+		language: "fr" as const,
 	};
 	const { checks } = await new ChatReviewer(CHAT, send).review(asked);
 	assert.deepEqual(Object.keys(checks), [...QUESTIONS]);

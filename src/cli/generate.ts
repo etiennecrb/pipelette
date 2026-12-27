@@ -16,7 +16,7 @@ import { command, say } from "./terminal.ts";
 const USAGE = `Usage: npm run generate -- <concept> [options]
 
   --n <count>       how many ideas, ${WANTED} unless you say, or 1 with --scene
-  --scene <text>    the scene, in English; the starter's or the writer's otherwise
+  --scene <text>    the scene, in English or in French; the starter's or the writer's otherwise
   --nobody          with --scene: a place or an object, without the child
   --starter         choose the starter character when there is none yet`;
 

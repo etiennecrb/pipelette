@@ -72,6 +72,7 @@ async function tryReviewer(setting: ChatSetting, send: Send): Promise<void> {
 		scene,
 		clothes: undefined,
 		guard: undefined,
+		language: "fr",
 	});
 }
 

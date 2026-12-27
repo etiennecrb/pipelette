@@ -97,7 +97,7 @@ export function wordsFor({ text, guard }: CheckedScene, character: Character): s
 		return fillScene(text, character);
 	}
 	const suit = sunSuit(character.swimsuit);
-	const onePiece = text.replaceAll(/\{top\}(?:,| and) \{bottom\}/gi, "{top}");
+	const onePiece = text.replaceAll(/\{top\}(?:,| and| et) \{bottom\}/gi, "{top}");
 	return fillScene(onePiece, { ...character, top: suit, bottom: suit, shoes: POOL_SHOES });
 }
 

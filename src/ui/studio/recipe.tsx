@@ -171,7 +171,7 @@ function CharacterFields({
 	);
 	return (
 		<>
-			<p class="text-sm text-muted-foreground">{t(language, "characterEnglish")}</p>
+			<p class="text-sm text-muted-foreground">{t(language, "characterInvented")}</p>
 			{line("description", "characterDescription")}
 			<Field id={`${id}-pronoun`} label={t(language, "pronoun")}>
 				<select id={`${id}-pronoun`} class="select" name="pronoun" disabled={disabled}>
@@ -353,9 +353,6 @@ export function RecipePage({
 								</form>
 							</Fold>
 						)}
-						<Fold title={t(language, "recipeRules")}>
-							<pre class="rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{recipe.rules}</pre>
-						</Fold>
 						{earlier.length > 0 && (
 							<Fold title={t(language, "recipeEarlier")}>
 								<ul class="grid gap-4 text-sm">

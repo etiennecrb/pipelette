@@ -17,8 +17,10 @@ export type Written = Idea & { kind: Kind; aliases: string[] };
 export type Idea = {
 	scene: string;
 	withCharacter: boolean;
+	/** The scene in the language of the family, for them to read and change. */
+	shown?: string;
 	/** Where it happens, which `{place}` stands for in the scene. */
-	place?: Place;
+	place?: Place & { shown?: string };
 };
 /** What the writer is told of a concept: its words, and its kind when it is known. */
 export type Told = {
@@ -71,6 +73,13 @@ Rules that nothing changes:
 
 const SCENE = { type: "string", description: "The scene, in English, with the placeholders." };
 
+/** The same scene for the person who approves the pictures, and who may change it. */
+const TRANSLATION = {
+	type: "string",
+	description:
+		"The scene again, whole and in the language of the adult, in plain words. The placeholders of the clothes, {adult}, {sibling} and {place} stay as they are, with no article before them. {their} and {them} are said in that language.",
+};
+
 const SHOWS_CHILD = {
 	type: "boolean",
 	description:
@@ -93,7 +102,7 @@ const SIGNS = {
 const PLACE = {
 	type: "object",
 	additionalProperties: false,
-	required: ["name", "looks"],
+	required: ["name", "looks", "translation"],
 	description: "Where the scene happens, which {place} stands for. Both are empty on a plain background.",
 	properties: {
 		name: {
@@ -106,6 +115,7 @@ const PLACE = {
 			description:
 				'For a new place, in English, in at most 30 words, and no full sentence: its kind with "a" or "an" before it, then two to four large things that are always there, its signs first, each with its shape and its colour, such as "a farm, with a long red barn, a white fence and a round pond". No people, no angle, nothing that only this picture needs, and never a bath, a shower or a toilet. Empty for a place of the bank.',
 		},
+		translation: { type: "string", description: "The looks again, in the language of the adult. Empty when they are." },
 	},
 };
 
@@ -114,7 +124,7 @@ const WRITTEN = {
 	schema: {
 		type: "object",
 		additionalProperties: false,
-		required: ["kind", "shows_child", "framing", "signs", "place", "scene", "aliases"],
+		required: ["kind", "shows_child", "framing", "signs", "place", "scene", "translation", "aliases"],
 		properties: {
 			kind: {
 				type: "string",
@@ -126,6 +136,7 @@ const WRITTEN = {
 			signs: SIGNS,
 			place: PLACE,
 			scene: SCENE,
+			translation: TRANSLATION,
 			aliases: {
 				type: "array",
 				items: { type: "string" },
@@ -137,7 +148,12 @@ const WRITTEN = {
 
 const TIGHTENED = {
 	name: "scene",
-	schema: { type: "object", additionalProperties: false, required: ["scene"], properties: { scene: SCENE } },
+	schema: {
+		type: "object",
+		additionalProperties: false,
+		required: ["scene", "translation"],
+		properties: { scene: SCENE, translation: TRANSLATION },
+	},
 };
 
 /** What is known of the concept: the kind a person chose or the writer said before, and whom it names. */
@@ -178,8 +194,15 @@ const OTHERS = {
 				items: {
 					type: "object",
 					additionalProperties: false,
-					required: ["shows_child", "framing", "signs", "place", "scene"],
-					properties: { shows_child: SHOWS_CHILD, framing: FRAMING, signs: SIGNS, place: PLACE, scene: SCENE },
+					required: ["shows_child", "framing", "signs", "place", "scene", "translation"],
+					properties: {
+						shows_child: SHOWS_CHILD,
+						framing: FRAMING,
+						signs: SIGNS,
+						place: PLACE,
+						scene: SCENE,
+						translation: TRANSLATION,
+					},
 				},
 			},
 		},
@@ -199,14 +222,14 @@ function bothWays(scenes: readonly Idea[]): string {
 	return `The place or the object stays what each picture is about, and a place is the same one in each, from another angle or for another thing done there.${missing.map((one) => ` This is required: ${one}.`).join("")}`;
 }
 
-function othersQuestion(told: Told, scenes: readonly Idea[], count: number): Question {
+function othersQuestion(told: Told, scenes: readonly Idea[], count: number, language: SpokenLanguage): Question {
 	const about =
 		told.kind !== undefined && isOfAThing(told.kind)
 			? bothWays(scenes)
 			: "The child is in each of them, unless a rule forbids it.";
 	return {
 		system: SYSTEM,
-		text: `The adult says ${JSON.stringify(told.label)}.${known(told)}
+		text: `The adult says, in ${SPOKEN_LANGUAGE_NAMES[language]}: ${JSON.stringify(told.label)}.${known(told)}
 These scenes show it already:
 ${scenes.map(({ scene, withCharacter, place }) => `- (${withCharacter ? "with the child" : "nobody"}${place === undefined ? "" : `, {place} is ${JSON.stringify(place.name)}`}) ${scene}`).join("\n")}
 
@@ -215,10 +238,15 @@ Write exactly ${count} more, for the same thing said. An adult will choose betwe
 	};
 }
 
-function tightenQuestion(label: string, scene: string, problems: readonly string[]): Question {
+function tightenQuestion(
+	label: string,
+	scene: string,
+	problems: readonly string[],
+	language: SpokenLanguage,
+): Question {
 	return {
 		system: SYSTEM,
-		text: `The scene of ${JSON.stringify(label)} was:
+		text: `The scene of ${JSON.stringify(label)}, which the adult says in ${SPOKEN_LANGUAGE_NAMES[language]}, was:
 ${scene}
 
 The pictures drawn from it had these faults:
@@ -229,26 +257,41 @@ Write the scene again, changing only what avoids these faults: a simpler pose, e
 	};
 }
 
+export type Tightened = Pick<Idea, "scene" | "shown">;
+
 export type Writer = {
 	readonly model: string;
 	/** The most either request may cost. */
 	readonly highest: number;
 	write(told: Told, language: SpokenLanguage, withPhoto: boolean): Promise<{ value: Written; cost?: number }>;
 	/** At most `count` other scenes for the same concept, each unlike `scenes` and unlike the others. */
-	others(told: Told, scenes: readonly Idea[], count: number): Promise<{ value: Idea[]; cost?: number }>;
+	others(
+		told: Told,
+		scenes: readonly Idea[],
+		count: number,
+		language: SpokenLanguage,
+	): Promise<{ value: Idea[]; cost?: number }>;
 	/** The scene again, tightened on what failed. */
-	tighten(label: string, scene: string, problems: readonly string[]): Promise<{ value: string; cost?: number }>;
+	tighten(
+		label: string,
+		scene: string,
+		problems: readonly string[],
+		language: SpokenLanguage,
+	): Promise<{ value: Tightened; cost?: number }>;
 };
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
 
+/** The words for a person, if a model gave them: without them a person sees the English. */
+const shownOf = (translation: unknown): { shown?: string } => (isText(translation) ? { shown: translation } : {});
+
 /** The place a model answered, if it gave one. */
-function placeOf(value: unknown): { place?: Place } {
-	const { name, looks } = (value ?? {}) as Fields;
-	return isText(name) ? { place: { name, description: isText(looks) ? looks : "" } } : {};
+function placeOf(value: unknown): Pick<Idea, "place"> {
+	const { name, looks, translation } = (value ?? {}) as Fields;
+	return isText(name) ? { place: { name, description: isText(looks) ? looks : "", ...shownOf(translation) } } : {};
 }
 
-function writtenOf({ kind, shows_child, scene, place, aliases }: Fields): Written | undefined {
+function writtenOf({ kind, shows_child, scene, translation, place, aliases }: Fields): Written | undefined {
 	const known = KINDS.find((name) => name === kind);
 	if (known === undefined || typeof shows_child !== "boolean" || !isText(scene) || !Array.isArray(aliases)) {
 		return undefined;
@@ -257,6 +300,7 @@ function writtenOf({ kind, shows_child, scene, place, aliases }: Fields): Writte
 		kind: known,
 		withCharacter: shows_child,
 		scene,
+		...shownOf(translation),
 		...placeOf(place),
 		aliases: aliases.filter(isText).slice(0, 12),
 	};
@@ -264,9 +308,9 @@ function writtenOf({ kind, shows_child, scene, place, aliases }: Fields): Writte
 
 /** One of the ideas a model answered, or none when it is not one. */
 function ideaOf(value: unknown): Idea[] {
-	const { scene, shows_child, place } = (value ?? {}) as Fields;
+	const { scene, translation, shows_child, place } = (value ?? {}) as Fields;
 	return isText(scene) && typeof shows_child === "boolean"
-		? [{ scene, withCharacter: shows_child, ...placeOf(place) }]
+		? [{ scene, withCharacter: shows_child, ...shownOf(translation), ...placeOf(place) }]
 		: [];
 }
 
@@ -279,7 +323,7 @@ export class ChatWriter implements Writer {
 	constructor(setting: ChatSetting, send?: Send) {
 		this.model = setting.model;
 		// The scenes and the places a request quotes, and the most faults there can be, are shorter than this.
-		this.highest = highestCost(setting, { ...tightenQuestion("", "", []), text: "x".repeat(24_000) });
+		this.highest = highestCost(setting, { ...tightenQuestion("", "", [], "fr"), text: "x".repeat(24_000) });
 		this.#setting = setting;
 		this.#send = send;
 	}
@@ -288,17 +332,18 @@ export class ChatWriter implements Writer {
 		return ask(this.#setting, conceptQuestion(told, language, withPhoto), writtenOf, this.#send);
 	}
 
-	others(told: Told, scenes: readonly Idea[], count: number) {
+	others(told: Told, scenes: readonly Idea[], count: number, language: SpokenLanguage) {
 		const read = ({ scenes: found }: Fields) => {
 			const ideas = Array.isArray(found) ? found.flatMap(ideaOf).slice(0, count) : [];
 			return ideas.length > 0 ? ideas : undefined;
 		};
-		return ask(this.#setting, othersQuestion(told, scenes, count), read, this.#send);
+		return ask(this.#setting, othersQuestion(told, scenes, count, language), read, this.#send);
 	}
 
-	tighten(label: string, scene: string, problems: readonly string[]) {
-		const read = ({ scene: found }: Fields) => (isText(found) ? found : undefined);
-		return ask(this.#setting, tightenQuestion(label, scene, problems), read, this.#send);
+	tighten(label: string, scene: string, problems: readonly string[], language: SpokenLanguage) {
+		const read = ({ scene: found, translation }: Fields): Tightened | undefined =>
+			isText(found) ? { scene: found, ...shownOf(translation) } : undefined;
+		return ask(this.#setting, tightenQuestion(label, scene, problems, language), read, this.#send);
 	}
 }
 
@@ -312,11 +357,15 @@ export class FakeWriter implements Writer {
 		const scene = withCharacter
 			? `The child stands, seen from the front, in {their} {top} and {bottom}, and shows with both hands: ${label}.`
 			: `The place or the object, seen from the front, with nobody: ${label}.`;
+		const shown = withCharacter
+			? `L’enfant est debout, vu de face, en {top} et {bottom}, et montre avec les deux mains : ${label}.`
+			: `Le lieu ou l’objet, vu de face, sans personne : ${label}.`;
 		return {
 			value: {
 				kind: kind ?? (withCharacter ? ("action" as const) : ("place" as const)),
 				withCharacter,
 				scene,
+				shown,
 				aliases: [label],
 			},
 			cost: 0,
@@ -324,11 +373,20 @@ export class FakeWriter implements Writer {
 	}
 
 	async others(_told: Told, scenes: readonly Idea[], count: number) {
-		const angles = ["the side", "a three-quarter angle", "above", "far away", "very close", "behind", "below"];
+		const angles = [
+			["the side", "de côté"],
+			["a three-quarter angle", "de trois quarts"],
+			["above", "d’en haut"],
+			["far away", "de loin"],
+			["very close", "de tout près"],
+			["behind", "de dos"],
+			["below", "d’en bas"],
+		] as const;
 		const value = Array.from({ length: count }, (_, index) => {
-			const angle = angles[(scenes.length + index - 1) % angles.length];
+			const [angle, shown] = angles[(scenes.length + index - 1) % angles.length] ?? angles[0];
 			return {
 				scene: `${scenes[0]?.scene} Idea ${scenes.length + index + 1}, seen from ${angle}.`,
+				shown: `La même chose, idée ${scenes.length + index + 1}, vue ${shown}.`,
 				withCharacter: scenes[0]?.withCharacter ?? true,
 			};
 		});
@@ -336,6 +394,12 @@ export class FakeWriter implements Writer {
 	}
 
 	async tighten(_label: string, scene: string) {
-		return { value: `${scene} Both hands are clearly visible.`, cost: 0 };
+		return {
+			value: {
+				scene: `${scene} Both hands are clearly visible.`,
+				shown: "La même scène, les deux mains bien visibles.",
+			},
+			cost: 0,
+		};
 	}
 }
