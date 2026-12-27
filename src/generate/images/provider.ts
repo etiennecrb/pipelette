@@ -10,16 +10,19 @@ import { OpenAIImages } from "./openai.ts";
 /** One request, whole: its text, and the pictures it speaks of, in the order it names them. */
 export type ImageRequest = { prompt: string; pictures: readonly Picture[] };
 
+/** A picture, and its cost when the provider counted what it used. */
+export type Drawn = { data: Bytes; cost?: number | undefined };
+
 export type ImageProvider = {
 	/** The provider's name and the exact model, kept with each picture. */
 	readonly name: string;
 	readonly model: string;
-	/** What one picture costs, in US dollars. */
-	readonly price: number;
+	/** The most one picture may cost, in US dollars. */
+	readonly highest: number;
 	/** The model's own page: what the doctor asks for, since it costs nothing. The fake has none. */
 	readonly page?: { url: string; headers: Record<string, string> };
 	/** One square picture, or a `ProviderFailed`. */
-	draw(request: ImageRequest): Promise<Bytes>;
+	draw(request: ImageRequest): Promise<Drawn>;
 };
 
 const PROVIDERS = { gemini: GeminiImages, openai: OpenAIImages };

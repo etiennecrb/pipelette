@@ -17,6 +17,8 @@ const GEMINI: ImagesSetting = {
 	baseUrl: "https://generativelanguage.googleapis.com/v1beta",
 	model: "gemini-nano-banana-3",
 	pricePerImage: 0.0336,
+	pricePerMillionInput: 1.5,
+	pricePerMillionOutput: 7.5,
 	key: KEY,
 };
 const OPENAI: ImagesSetting = {
@@ -78,11 +80,14 @@ test("Gemini is sent the pictures then the text, asks for one square picture, an
 				},
 			},
 		],
+		usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 1120, thoughtsTokenCount: 400 },
 	};
 	const { send, sent } = sender(json(answer));
 	const provider = imageProvider(GEMINI, send);
 	const picture = { type: "image/jpeg" as const, data: jpeg() };
-	assert.deepEqual(await provider?.draw({ prompt: "Draw.", pictures: [picture] }), drawn);
+	const { data, cost } = (await provider?.draw({ prompt: "Draw.", pictures: [picture] })) ?? {};
+	assert.deepEqual(data, drawn);
+	assert.ok(Math.abs((cost ?? 0) - (0.0336 + 0.0015 + 0.003)) < 1e-9, "the picture, what was read, what was thought");
 	const [request] = sent;
 	assert.equal(
 		request?.url,
@@ -101,6 +106,25 @@ test("Gemini is sent the pictures then the text, asks for one square picture, an
 		],
 		generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
 	});
+});
+
+test("a picture of Gemini costs what its answer counts, and no cost is made up when it counts nothing", async () => {
+	const costWith = async (setting: ImagesSetting, usageMetadata: unknown) => {
+		const parts = [{ inlineData: { data: "AAAA" } }];
+		const { send } = sender(json({ candidates: [{ content: { parts } }], usageMetadata }));
+		return (await imageProvider(setting, send)?.draw({ prompt: "Draw.", pictures: [] }))?.cost;
+	};
+	const near = (cost: number | undefined, expected: number) =>
+		assert.ok(cost !== undefined && Math.abs(cost - expected) < 1e-9, `${cost} is not ${expected}`);
+	near(await costWith(GEMINI, { promptTokenCount: 8, thoughtsTokenCount: 323 }), 0.0360345);
+	near(await costWith(GEMINI, { promptTokenCount: 1000 }), 0.0351);
+	for (const usage of [undefined, {}, { promptTokenCount: "8" }, { promptTokenCount: 8, thoughtsTokenCount: -1 }]) {
+		assert.equal(await costWith(GEMINI, usage), undefined);
+	}
+	const { pricePerMillionInput: _input, pricePerMillionOutput: _output, ...alone } = GEMINI;
+	near(await costWith(alone, { promptTokenCount: 1000, thoughtsTokenCount: 400 }), 0.0336);
+	assert.equal(imageProvider(alone)?.highest, 0.0336, "without the prices of tokens, only the picture is counted");
+	near(imageProvider(GEMINI)?.highest, 0.0711);
 });
 
 test("a picture Gemini declines to draw says why, and is not asked for again", async () => {
@@ -122,7 +146,7 @@ test("OpenAI's API generates from text alone, and edits as soon as a picture goe
 	const drawn = await png();
 	const { send, sent } = sender(json({ data: [{ b64_json: Buffer.from(drawn).toString("base64") }] }));
 	const provider = imageProvider({ ...OPENAI, quality: "medium" }, send);
-	assert.deepEqual(await provider?.draw({ prompt: "Draw.", pictures: [] }), drawn);
+	assert.deepEqual(await provider?.draw({ prompt: "Draw.", pictures: [] }), { data: drawn });
 	assert.equal(sent[0]?.url, "https://api.openai.com/v1/images/generations");
 	assert.deepEqual(sent[0]?.body, { model: "gpt-image", prompt: "Draw.", size: "1024x1024", quality: "medium" });
 	const pictures = [jpeg(), jpeg()].map((data) => ({ type: "image/jpeg" as const, data }));

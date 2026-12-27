@@ -40,6 +40,7 @@ test("the doctor tries what is set, and says what the app does without the rest"
 		"https://chat.example.org/v1/chat/completions",
 	]);
 	assert.match(said, /ok IMAGES: image-1 at generativelanguage\.googleapis\.com answers/);
+	assert.match(said, /Gemini also bills what it reads and thinks, which is not counted/);
 	assert.match(said, /TRANSCRIPTION is not set: the live display has no microphone/);
 });
 

@@ -44,7 +44,7 @@ Each is JSON on one line. **Each one may be left out**, and the app still works:
 With none of them set, a local app starts on fakes, and says so. The word `fake` as a value does the same for one provider.
 
 ```ini
-IMAGES='{"provider":"gemini","model":"gemini-nano-banana-3","keyVariable":"GEMINI_API_KEY","pricePerImage":0.0336}'
+IMAGES='{"provider":"gemini","model":"gemini-nano-banana-3","keyVariable":"GEMINI_API_KEY","pricePerImage":0.0336,"pricePerMillionInput":1.50,"pricePerMillionOutput":7.50}'
 WRITER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVariable":"MISTRAL_API_KEY","reasoning":"low","pricePerMillionInput":0.21,"pricePerMillionOutput":0.60}'
 REVIEWER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVariable":"MISTRAL_API_KEY","reasoning":"low","pricePerMillionInput":0.21,"pricePerMillionOutput":0.60}'
 TRANSCRIPTION='{"baseUrl":"https://api.mistral.ai/v1","model":"voxtral-mini-transcribe-3-1","keyVariable":"MISTRAL_API_KEY","vocabularyField":"context_bias","pricePerMinute":0.0035}'
@@ -61,6 +61,8 @@ MATCHER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVa
 | `reasoning` | `WRITER`, `REVIEWER`, `MATCHER`, optional | Sent as `reasoning_effort`. Each model has its own levels |
 | `vocabularyField` | `TRANSCRIPTION`, optional | The field that takes words to expect, such as Mistral's `context_bias`. The bank's words go there |
 | `pricePerImage`, `pricePerMillionInput`, `pricePerMillionOutput`, `pricePerMinute` | all | The price in US dollars. The daily limit counts with it, so check it on the provider's page. `0` for a server of your own |
+
+**A picture of Gemini costs more than its `pricePerImage`.** Google also bills what the model reads, at `pricePerMillionInput`, and what it thinks before it draws, at `pricePerMillionOutput`. The app counts them from each answer. Set both, or neither: without them only `pricePerImage` is counted, the daily limit lets more through than it says, and `npm run doctor` says so. They go with `gemini` only: for `openai`, set a `pricePerImage` that covers the whole request.
 
 `WRITER`, `REVIEWER`, `TRANSCRIPTION` and `MATCHER` take any OpenAI-compatible endpoint, one on your own network included. Such a server on the machine that runs Docker is not at `127.0.0.1`: inside the container, that is the container itself.
 

@@ -109,6 +109,13 @@ test("a provider that is wrong stops the start with its name, and never quotes a
 		["WRITER", JSON.stringify({ ...WRITER, pricePerMillionInput: -1 }), /"pricePerMillionInput" must be a price/],
 		["WRITER", JSON.stringify({ ...WRITER, model: "" }), /WRITER "model" must be a text/],
 		["WRITER", JSON.stringify({ ...WRITER, baseUrl: "http://api.example.org/v1" }), /WRITER "baseUrl" must/],
+		["IMAGES", JSON.stringify({ ...IMAGES, pricePerMillionInput: 1.5 }), /go together: set both, or neither/],
+		["IMAGES", JSON.stringify({ ...IMAGES, pricePerMillionInput: "1.5" }), /"pricePerMillionInput" must be a price/],
+		[
+			"IMAGES",
+			JSON.stringify({ ...IMAGES, provider: "openai", pricePerMillionInput: 1, pricePerMillionOutput: 1 }),
+			/go with the provider gemini only/,
+		],
 		["IMAGES", JSON.stringify({ ...IMAGES, provider: "other" }), /IMAGES "provider" must be gemini or openai/],
 		["IMAGES", JSON.stringify({ ...IMAGES, provider: "x", baseUrl: "https://a.example/v1" }), /"provider" must be/],
 	];

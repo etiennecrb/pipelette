@@ -1,10 +1,9 @@
 // Pictures by OpenAI's image API, and by the servers that copy it: a generation from text alone, an edit as soon as a
 // reference picture goes with it.
 
-import type { Bytes } from "../../bank/pictures.ts";
 import type { ImagesSetting } from "../../config.ts";
 import { askJson, ProviderFailed, type Send } from "../../shared/request.ts";
-import type { ImageProvider, ImageRequest } from "./provider.ts";
+import type { Drawn, ImageProvider, ImageRequest } from "./provider.ts";
 
 const TIMEOUT_MS = 300_000;
 const SIZE = "1024x1024";
@@ -12,14 +11,14 @@ const SIZE = "1024x1024";
 export class OpenAIImages implements ImageProvider {
 	readonly name = "openai";
 	readonly model: string;
-	readonly price: number;
+	readonly highest: number;
 	readonly page: { url: string; headers: Record<string, string> };
 	readonly #setting: ImagesSetting;
 	readonly #send: Send | undefined;
 
 	constructor(setting: ImagesSetting, send?: Send) {
 		this.model = setting.model;
-		this.price = setting.pricePerImage;
+		this.highest = setting.pricePerImage;
 		this.page = {
 			url: `${setting.baseUrl}/models/${encodeURIComponent(setting.model)}`,
 			headers: setting.key === undefined ? {} : { Authorization: `Bearer ${setting.key}` },
@@ -28,7 +27,7 @@ export class OpenAIImages implements ImageProvider {
 		this.#send = send;
 	}
 
-	async draw({ prompt, pictures }: ImageRequest): Promise<Bytes> {
+	async draw({ prompt, pictures }: ImageRequest): Promise<Drawn> {
 		const { baseUrl, quality } = this.#setting;
 		const fields: Record<string, string> = { model: this.model, prompt, size: SIZE, ...(quality ? { quality } : {}) };
 		const edit = pictures.length > 0;
@@ -58,6 +57,6 @@ export class OpenAIImages implements ImageProvider {
 		if (typeof data !== "string" || data === "") {
 			throw new ProviderFailed(new URL(baseUrl).host, "blocked", "no picture");
 		}
-		return new Uint8Array(Buffer.from(data, "base64"));
+		return { data: new Uint8Array(Buffer.from(data, "base64")) };
 	}
 }

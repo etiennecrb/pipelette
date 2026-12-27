@@ -179,7 +179,7 @@ export class Harness {
 
 	/** The most one fix, a single picture, may cost. */
 	fixCost(): number {
-		return (this.images?.price ?? 0) + (this.reviewer?.highest ?? 0);
+		return (this.images?.highest ?? 0) + (this.reviewer?.highest ?? 0);
 	}
 
 	/** The most a character's proposals may cost. */
@@ -684,11 +684,11 @@ export class Harness {
 			prompt,
 			referenceId,
 		};
-		const request = this.#spending.reserve("picture", images.model, images.price);
+		const request = this.#spending.reserve("picture", images.model, images.highest);
 		try {
-			const data = await images.draw({ prompt, pictures });
+			const { data, cost = images.highest } = await images.draw({ prompt, pictures });
 			return db.transaction(() => {
-				this.#spending.settle(request, images.price);
+				this.#spending.settle(request, cost);
 				db.run(
 					`UPDATE candidates SET state = 'drawn', picture_id = :pictureId, provider = :provider, model = :model,
 						prompt = :prompt, reference_id = ${KEPT_REFERENCE}, cost = :cost, drawn_at = :now
@@ -697,14 +697,14 @@ export class Harness {
 						...made,
 						id: candidate.id,
 						pictureId: keepPicture(db, "generated", data),
-						cost: images.price,
+						cost,
 						now: new Date().toISOString(),
 					},
 				);
 				return modelPicture(db, candidateOf(db, candidate.id)?.pictureId ?? 0);
 			});
 		} catch (error) {
-			const cost = (error instanceof ProviderFailed ? error.cost : undefined) ?? images.price;
+			const cost = (error instanceof ProviderFailed ? error.cost : undefined) ?? images.highest;
 			this.#spending.settle(request, cost);
 			this.#log(`candidate ${candidate.id} was not drawn`, error);
 			db.run(

@@ -204,6 +204,16 @@ test("the daily limit is checked before each request: the batch waits, and goes 
 	assert.equal(batchOf(db, id)?.state, "done");
 });
 
+test("a picture is counted at what its provider says it used, not at the most it may cost", async () => {
+	const draw = images(0.07, undefined, 0.04);
+	const { harness, spending, db } = bench({ images: draw.provider, writer: writer().provider });
+	await harness.settled(harness.order({ label: "sauter", by: BY }));
+	assert.equal(draw.asked.length, 3);
+	const { cost } = db.get<{ cost: number }>("SELECT total(cost) AS cost FROM requests WHERE purpose = 'picture'") ?? {};
+	assert.ok(Math.abs((cost ?? 0) - 3 * 0.04) < 1e-9);
+	assert.ok(spending.today() < harness.highestCost());
+});
+
 test("an answer nobody can read is counted at what it cost, and one that never came at its highest", async () => {
 	const failing = (error: Error) => ({
 		...writer().provider,
