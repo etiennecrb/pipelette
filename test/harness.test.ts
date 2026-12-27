@@ -20,6 +20,7 @@ import {
 	scenesOf,
 	toReview,
 } from "../src/generate/batches.ts";
+import type { Company } from "../src/generate/harness.ts";
 import { pastPictures } from "../src/generate/history.ts";
 import type { Text } from "../src/i18n.ts";
 import { Unreadable } from "../src/shared/chat.ts";
@@ -334,8 +335,8 @@ test("the writer is told the kind a person chose, and nothing when nobody did", 
 	await harness.settled(harness.order({ label: "le marché", by: BY, kind: "place" }));
 	await harness.settled(harness.order({ label: "sauter", by: BY }));
 	assert.deepEqual(write.asked, [
-		{ label: "le marché", kind: "place", namesAdult: false },
-		{ label: "sauter", kind: undefined, namesAdult: false },
+		{ label: "le marché", kind: "place", namesAdult: false, withSibling: false },
+		{ label: "sauter", kind: undefined, namesAdult: false, withSibling: false },
 	]);
 });
 
@@ -439,6 +440,7 @@ test("a character of one's own gets a few proposals from its words and its drawi
 		gloves: "blue gloves",
 		swimsuit: "red" as const,
 		adults: ADULTS,
+		siblings: [],
 	};
 	harness.propose({ character, style: "Soft watercolour.", drawing: jpeg(), by: BY });
 	await harness.idle();
@@ -451,7 +453,7 @@ test("a character of one's own gets a few proposals from its words and its drawi
 test("the adults of the family take turns, one whom the words name is there, and a chosen one stays for other ideas", async () => {
 	const [draw, write] = [images(), writer({ scene: "The child walks and holds the hand of {adult}." })];
 	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
-	const drawn = async (asked: { label: string; adult?: number }) => {
+	const drawn = async (asked: { label: string; company?: Company }) => {
 		const id = harness.order({ ...asked, by: BY, wanted: 1 });
 		await harness.settled(id);
 		return candidatesOf(db, id)[0]?.prompt ?? "";
@@ -465,7 +467,7 @@ test("the adults of the family take turns, one whom the words name is there, and
 	for (const label of ["un câlin à tonton", "aller chez tonton"]) {
 		assert.match(await drawn({ label }), /chauve/, label);
 	}
-	assert.match(await drawn({ label: "sortir", adult: 1 }), /white hair/);
+	assert.match(await drawn({ label: "sortir", company: { adult: 1 } }), /white hair/);
 	const retried = harness.retry(batchOf(db, 5)?.conceptId ?? 0, BY);
 	await harness.settled(retried);
 	assert.equal(batchOf(db, retried)?.adult, 1);
@@ -473,6 +475,25 @@ test("the adults of the family take turns, one whom the words name is there, and
 		assert.doesNotMatch(prompt ?? "", /chauve/);
 	}
 	assert.doesNotMatch(draw.asked.map(({ prompt }) => prompt).join(), /Mamie|Tonton/, "a name is never sent");
+});
+
+test("another child of the family is there when the words name them or a person chooses them, and never at the pool", async () => {
+	const [draw, write] = [images(), writer({ scene: "The child plays on the floor beside {adult}." })];
+	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
+	const drawn = async (label: string, company: Company = {}) => {
+		const id = harness.order({ label, company, by: BY, wanted: 1 });
+		await harness.settled(id);
+		return candidatesOf(db, id)[0]?.prompt ?? "";
+	};
+	const named = await drawn("jouer avec ton grand frère");
+	assert.equal(write.asked[0]?.withSibling, true);
+	assert.match(named, /Another child \(un garçon de 8 ans/, "added when the writer forgets them");
+	assert.match(named, /not the one of the reference picture/);
+	assert.doesNotMatch(await drawn("jouer"), /nother child/, "nobody asked for them");
+	assert.match(await drawn("jouer", { sibling: 2 }), /Another child \(a baby/, "a scene for one is not used for two");
+	assert.match(await drawn("manger", { sibling: 1 }), /Another child \(un garçon/, "nor the starter's");
+	assert.doesNotMatch(await drawn("nager avec ton grand frère", { sibling: 1 }), /nother child/);
+	assert.doesNotMatch(draw.asked.map(({ prompt }) => prompt).join(), /Grand frère|Bébé/);
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -542,6 +563,7 @@ const OWN = {
 	gloves: "blue gloves",
 	swimsuit: "red" as const,
 	adults: ADULTS,
+	siblings: [],
 };
 
 test("a character is chosen while the others are still drawn, and the drawing it came from is deleted", async () => {

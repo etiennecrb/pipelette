@@ -137,17 +137,16 @@ const ACTIONS = {
 		const sheet = document.getElementById("scene-sheet");
 		sheet.querySelector("textarea").value = dataset.scene;
 		sheet.querySelector("[name=withCharacter]").checked = dataset.character === "1";
-		const adult = sheet.querySelector("[name=adult]");
-		if (adult !== null) {
-			adult.value = dataset.adult;
-			adult.closest(".field").hidden = dataset.adult === "";
+		for (const who of sheet.querySelectorAll("[name=adult], [name=sibling]")) {
+			who.value = dataset[who.name];
+			who.closest(".field").hidden = who.value === "";
 		}
 		sheet.showModal();
 	},
 	close: (button) => button.closest("dialog").close(),
 	add(button) {
 		button.before(document.getElementById(button.dataset.add).content.cloneNode(true));
-		button.previousElementSibling.querySelector("[name=adultName]").focus();
+		button.previousElementSibling.querySelector("[name$=Name]").focus();
 	},
 	remove: (button) => button.closest(button.dataset.remove).remove(),
 	print: () => window.print(),

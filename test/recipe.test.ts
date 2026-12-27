@@ -10,20 +10,20 @@ import { neverWithAChild, POOL_SHOES, showsSomeone, sunSuit } from "../src/recip
 import { characterPrompt, fillScene, fixPrompt, picturePrompt, sceneOf } from "../src/recipe/prompt.ts";
 import {
 	addRecipe,
-	adultsOf,
 	characterOf,
 	currentRecipe,
 	RULES,
 	recipeVersion,
+	relativesOf,
 	starterConcepts,
 	starterRecipe,
 	storedCharacter,
 	useStarterRecipe,
 } from "../src/recipe/recipes.ts";
-import { ADULTS, BY } from "./fixtures.ts";
+import { ADULTS, BY, SIBLINGS } from "./fixtures.ts";
 
 const { character: child, style } = starterRecipe();
-const character = { ...child, adults: ADULTS };
+const character = { ...child, adults: ADULTS, siblings: SIBLINGS };
 const recipe = { character, style, rules: RULES };
 const undressed = (error: unknown) => error instanceof Refused && error.text === "notDressed";
 
@@ -226,11 +226,21 @@ test("each colour of the starter's clothes stands for one thing, and the hat and
 });
 
 test("a character from before some of its clothes were chosen has the starter's", () => {
-	const { pyjamas, coat, hat, gloves, swimsuit, adults: _, ...before } = { ...character, top: "green jumper" };
+	const {
+		pyjamas,
+		coat,
+		hat,
+		gloves,
+		swimsuit,
+		adults: _,
+		siblings: __,
+		...before
+	} = { ...character, top: "green jumper" };
 	assert.deepEqual(storedCharacter(JSON.stringify(before)), {
 		...before,
 		...{ pyjamas, coat, hat, gloves, swimsuit },
 		adults: [],
+		siblings: [],
 	});
 	assert.equal(storedCharacter(JSON.stringify({ ...character, coat: "blue raincoat" })).coat, "blue raincoat");
 });
@@ -255,9 +265,15 @@ test("an adult is any family's, looks the same each time, and is no one a bath m
 	assert.match(drawn("{adult_9} waves."), /white hair/, "one who left the family is another of its adults");
 	assert.doesNotMatch(drawn("The child jumps."), /The adult/);
 	assert.throws(() => sceneOf("bain", "A tub with {adult_1} beside it.", false), undressed);
-	assert.throws(() => adultsOf([]), /adultsMissing/);
-	assert.throws(() => adultsOf([{ id: 1, name: "Mamie", description: " " }]), /adultsMissing/);
-	assert.throws(() => adultsOf([{ id: 1, name: "Mamie", description: "in a bikini" }]), undressed);
+	assert.match(drawn("{sibling_2} waves."), /another child \(a baby with fair hair, white dungarees\) waves/);
+	assert.match(drawn("{sibling_9} waves."), /another child \(with other hair and other clothes\)/);
+	assert.throws(() => sceneOf("nager", "The child sits by the pool with {sibling}.", true), undressed);
+	assert.throws(() => sceneOf("bain", "A tub with {sibling_1} beside it.", false), undressed);
+	assert.deepEqual(relativesOf("sibling", []), []);
+	assert.throws(() => relativesOf("sibling", [{ id: 1, name: "Bébé", description: "naked" }]), undressed);
+	assert.throws(() => relativesOf("adult", []), /adultsMissing/);
+	assert.throws(() => relativesOf("adult", [{ id: 1, name: "Mamie", description: " " }]), /adultsMissing/);
+	assert.throws(() => relativesOf("adult", [{ id: 1, name: "Mamie", description: "in a bikini" }]), undressed);
 });
 
 test("a fix asks to keep everything but what was wrong", () => {

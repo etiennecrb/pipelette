@@ -52,7 +52,7 @@ test("migration 1 makes an empty database one the app can use, and running it ag
 	again.close();
 });
 
-test("migration 2 lets a batch have its adult, and leaves those from before as they were", () => {
+test("migrations 2 and 3 let a batch have its adult and its other child, and leaves those from before as they were", () => {
 	const path = join(dir, "adult.sqlite");
 	const old = new Database(path, 1);
 	old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES ('sauter', 'sauter', 'action', :NOW)", {
@@ -63,7 +63,7 @@ test("migration 2 lets a batch have its adult, and leaves those from before as t
 	});
 	old.close();
 	const db = new Database(path);
-	assert.deepEqual(db.all("SELECT wanted, adult FROM batches"), [{ wanted: 3, adult: null }]);
+	assert.deepEqual(db.all("SELECT wanted, adult, sibling FROM batches"), [{ wanted: 3, adult: null, sibling: null }]);
 	db.close();
 });
 

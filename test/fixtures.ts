@@ -20,6 +20,10 @@ export const ADULTS = [
 	{ id: 1, name: "Mamie", description: "a woman with short white hair, green jumper, black trousers" },
 	{ id: 2, name: "Tonton", description: "un homme chauve à lunettes, pull marron, pantalon gris" },
 ];
+export const SIBLINGS = [
+	{ id: 1, name: "Grand frère", description: "un garçon de 8 ans aux cheveux roux, pull bleu marine" },
+	{ id: 2, name: "Bébé", description: "a baby with fair hair, white dungarees" },
+];
 
 /** A JPEG that is not the reference: one of the evals'. */
 export const jpeg = (): Bytes =>
@@ -116,7 +120,7 @@ export function bench(options: Partial<HarnessOptions> & { limit?: number; recip
 	const { limit = 2, recipe = true, now, ...given } = options;
 	const db = given.db ?? new Database(":memory:");
 	if (recipe) {
-		useStarterRecipe(db, BY, ADULTS);
+		useStarterRecipe(db, BY, { adults: ADULTS, siblings: SIBLINGS });
 	}
 	const spending = new Spending(db, { limit: () => limit, timeZone: "Europe/Paris", ...(now ? { now } : {}) });
 	const logged: string[] = [];

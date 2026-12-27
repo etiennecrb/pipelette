@@ -4,7 +4,7 @@
 import type { Kind } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
 import { HIDDEN, isAboutSwimming, neverWithAChild, POOL_SHOES, showsSomeone, sunSuit } from "./decency.ts";
-import type { Character } from "./recipes.ts";
+import { type Character, ROLES, type Role } from "./recipes.ts";
 
 /** What a scene is about: `withCharacter` shows the recipe's child, and otherwise nobody. */
 export type Scene = { text: string; withCharacter: boolean };
@@ -30,25 +30,34 @@ export const PLACEHOLDERS = [
 	"{gloves}",
 	"{sunsuit}",
 	"{adult}",
+	"{sibling}",
 ] as const;
 
 /** Who stands beside the child for the command line, before a family has said who they are. */
 const ANY_ADULT = "with short brown hair, in a plain grey jumper, black trousers and black shoes";
 
-/** An adult of the family in a scene: `{adult}` is any of them, `{adult_2}` the one of that number. */
-const ADULT = /\{(a)dult(?:_(\d+))?\}/gi;
+/** Another child the family has not described, or no longer has. */
+const ANY_SIBLING = "with other hair and other clothes";
 
-/** The number of the adult a scene is drawn with, when it has one. */
-export const adultIn = (scene: string): number | undefined => {
-	const found = /\{adult_(\d+)\}/i.exec(scene)?.[1];
+/** Someone of the family in a scene: `{adult}` is any of the adults, `{adult_2}` the one of that number. */
+const relative = (role: Role) => new RegExp(`\\{(${role[0]})${role.slice(1)}(?:_(\\d+))?\\}`, "gi");
+
+/** Whether `scene` has someone of that role, whoever it is. */
+export const hasRelative = (role: Role, scene: string): boolean => relative(role).test(scene);
+
+/** The number of whoever has that role in a scene, once it is chosen. */
+export function relativeIn(role: Role, scene: string): number | undefined {
+	const found = [...scene.matchAll(relative(role))].find(([, , id]) => id !== undefined)?.[2];
 	return found === undefined ? undefined : Number(found);
-};
+}
 
-/** `scene` with adult `id` in it. */
-export const withAdult = (scene: string, id: number): string => scene.replaceAll(ADULT, `{$1dult_${id}}`);
+/** `scene` with number `id` in that role. */
+export const withRelative = (role: Role, scene: string, id: number): string =>
+	scene.replaceAll(relative(role), `{$1${role.slice(1)}_${id}}`);
 
-/** `scene` with whichever adult in it, as the writer writes it. */
-export const withAnyAdult = (scene: string): string => scene.replaceAll(ADULT, "{$1dult}");
+/** `scene` with no one chosen yet, as the writer writes it. */
+export const withAnyone = (scene: string): string =>
+	ROLES.reduce((text, role) => text.replaceAll(relative(role), `{$1${role.slice(1)}}`), scene);
 
 /** `scene` with the character's own words in place of its placeholders. */
 export function fillScene(scene: string, character: Character): string {
@@ -60,13 +69,20 @@ export function fillScene(scene: string, character: Character): string {
 		...{ their, them, they: "the child" },
 		...{ top, bottom, shoes, pyjamas, coat, hat, gloves, sunsuit },
 	};
-	const [first] = character.adults;
+	const [anyone] = character.adults;
+	const relatives: Record<string, (id: string | undefined) => string> = {
+		adult: (id) => {
+			const adult = character.adults.find((one) => String(one.id) === id) ?? anyone;
+			return `an adult (${adult?.description ?? ANY_ADULT})`;
+		},
+		sibling: (id) => {
+			const sibling = character.siblings.find((one) => String(one.id) === id);
+			return `another child (${sibling?.description ?? ANY_SIBLING})`;
+		},
+	};
 	return scene.replaceAll(/\{(\w+)\}/g, (whole, name: string) => {
-		const [, id] = /^adult_(\d+)$/i.exec(name) ?? [];
-		const adult = character.adults.find((one) => String(one.id) === id) ?? first;
-		const value = /^adult(_\d+)?$/i.test(name)
-			? `an adult (${adult?.description ?? ANY_ADULT})`
-			: values[name.toLowerCase()];
+		const [, role = "", id] = /^([a-z]+?)(?:_(\d+))?$/.exec(name.toLowerCase()) ?? [];
+		const value = Object.hasOwn(relatives, role) ? relatives[role]?.(id) : values[name.toLowerCase()];
 		if (value === undefined) {
 			return whole;
 		}
@@ -119,7 +135,7 @@ export function sceneOf(label: string, text: string, withCharacter: boolean): Ch
 	const swimming = about.some(isAboutSwimming);
 	// Only the character gets the swimwear: anyone else at the pool would be drawn in anything.
 	const nobody = bare || (swimming && !withCharacter);
-	if (nobody && (withCharacter || showsSomeone(clean))) {
+	if ((nobody && (withCharacter || showsSomeone(clean))) || (swimming && hasRelative("sibling", clean))) {
 		throw new Refused("notDressed");
 	}
 	const covered = swimming ? "swimwear" : undefined;
@@ -166,10 +182,14 @@ const SAME_CLOTHES =
 	"The child wears exactly the clothes named for the character, in the same shapes and colours as in every other " +
 	"picture, with nothing added but what the scene names.";
 
-/** And the same adult, who otherwise has another face and another jumper each time. */
+/** And the same family, whose people otherwise have another face and another jumper each time. */
 const SAME_ADULT =
 	"The adult the scene describes is of the child's family, and is the same person in every picture: exactly that hair " +
 	"and exactly those clothes, in those colours.";
+const SAME_SIBLING =
+	"The other child the scene describes is of the same family, and is the same in every picture: exactly that age, that " +
+	"hair and those clothes, fully dressed. That child is not the one of the reference picture: never the same face, " +
+	"hair or clothes, and a little less in view.";
 
 /**
  * The request for a picture of `scene`, for a concept of `kind`. `photo` says that a photo of the real place or object
@@ -205,7 +225,8 @@ export function picturePrompt(
 	const withChild = kind === "place" || kind === "object" ? HELPED_RULES[kind] : recipe.rules;
 	const rules = [
 		...(scene.withCharacter ? [withChild, SAME_CLOTHES] : [PLACE_RULES]),
-		...(scene.withCharacter && adultIn(withAdult(scene.text, 0)) !== undefined ? [SAME_ADULT] : []),
+		...(scene.withCharacter && hasRelative("adult", scene.text) ? [SAME_ADULT] : []),
+		...(scene.withCharacter && hasRelative("sibling", scene.text) ? [SAME_SIBLING] : []),
 		...(swimming ? [COVERED] : []),
 		ALWAYS,
 	];

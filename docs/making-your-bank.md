@@ -15,6 +15,8 @@ Then **the adults of the family**: whoever is with the child day to day, one par
 
 They take turns in the pictures that need an adult. When a phrase names one, such as "un câlin à papi", that one is there. To choose, use **Adult, if one is needed** when you make a picture, or the pencil on a picture to draw it again with someone else.
 
+**Other children** are up to you: a big brother, a little sister, a cousin. Describe them in the same way. They take no turns: one is in a picture when the phrase names them, such as "jouer avec ton grand frère" with the name you gave, or when you choose them under **Other child**. The picture stays about your character, who is nearer. They are never at the pool, where your character is alone.
+
 The child's clothes are chosen there too, once: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the swimsuit. They are then the same in every picture. Let each colour carry one idea, as the starter does: green to go outside, pink for the cold, purple for the night, orange for the water.
 
 ## 2. Start from the ideas

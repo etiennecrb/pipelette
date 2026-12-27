@@ -82,6 +82,9 @@ try {
 	await button("Ajouter un adulte").click();
 	await page.getByLabel("Nom", { exact: true }).last().fill("Tonton");
 	await page.getByLabel("Cheveux et vêtements").last().fill("un homme chauve, pull marron, pantalon beige");
+	await button("Ajouter un enfant").click();
+	await page.getByLabel("Nom", { exact: true }).last().fill("Grand frère");
+	await page.getByLabel("Cheveux et vêtements").last().fill("un garçon de 8 ans aux cheveux courts, pull bleu marine");
 	await shoot("01-character");
 	await button("Prendre ce personnage").click();
 	await page.waitForURL("**/studio/starter");

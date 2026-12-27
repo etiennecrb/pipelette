@@ -31,7 +31,7 @@ async function start(
 	means?: () => Response,
 ) {
 	const db = new Database(":memory:");
-	useStarterRecipe(db, BY, ADULTS);
+	useStarterRecipe(db, BY, { adults: ADULTS });
 	for (const label of words) {
 		const kind = label === "piscine" ? "place" : "action";
 		const aliases = { manger: ["on mange"], "se laver les mains": ["on se lave les mains"] }[label] ?? [];
