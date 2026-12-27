@@ -1,7 +1,8 @@
-// Uses the whole app in a real browser, as a family would on its first day, on the fakes: a character, a concept, a
-// picture approved, then the live display hearing its phrase. It takes a picture of each page at desktop width and at
-// 390 px, in screenshots/, and fails on an error in the page, a refused script or style, or a page wider than the
-// screen. `npm run check:browser`, or with APP_URL to use an app that already runs, on an empty database.
+// Uses the whole app in a real browser, as a family would on its first day, on the fakes: the first steps, a picture
+// asked for, changed and approved, a family that changes, then the live display hearing its phrase. It takes a picture
+// of each page at desktop width and at 390 px, in screenshots/, and fails on an error in the page, a refused script or
+// style, or a page wider than the screen. `npm run check:browser`, or with APP_URL to use an app that already runs, on
+// an empty database.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -43,7 +44,7 @@ const browser = await launch(["--use-fake-device-for-media-stream", "--use-fake-
 const problems = [];
 const context = await browser.newContext({ baseURL: url, locale: "fr-FR", viewport: WIDTHS.desktop });
 const page = await context.newPage();
-page.setDefaultTimeout(15_000);
+page.setDefaultTimeout(10_000);
 page.on("pageerror", (error) => problems.push(`${page.url()}: ${error.message}`));
 page.on("console", (message) => {
 	if (message.type() === "error") {
@@ -70,136 +71,245 @@ async function shoot(name, widths = WIDTHS) {
 	await page.setViewportSize(WIDTHS.desktop);
 }
 const button = (name) => page.getByRole("button", { name, exact: true });
-/** Waits for every batch of the page to end. */
-const drawn = () => page.waitForFunction(() => document.querySelector("#batches [aria-busy=true]") === null);
+const link = (name) => page.getByRole("link", { name, exact: true });
+/** Waits for every picture that was asked for on this page to be there, and for htmx to have settled it. */
+const drawn = () =>
+	page.waitForFunction(
+		() => document.querySelector("#batches [aria-busy=true], .htmx-added, .htmx-settling, .htmx-request") === null,
+	);
+const count = (wanted) =>
+	page.waitForFunction((wanted) => document.querySelectorAll("#batches > section").length === wanted, wanted);
+const open = page.locator("dialog[open]");
 
-try {
-	// The first start: the starter character, and two of its pictures.
+/** The first steps, before which there is no studio. */
+async function firstSteps() {
 	await page.goto("/");
-	await page.waitForURL("**/studio/recipe");
-	await page.getByLabel("Nom", { exact: true }).fill("Mamie");
-	await page.getByLabel("Cheveux et vêtements").fill("une femme aux cheveux blancs courts, pull gris, pantalon noir");
-	await button("Ajouter un adulte").click();
-	await page.getByLabel("Nom", { exact: true }).last().fill("Tonton");
-	await page.getByLabel("Cheveux et vêtements").last().fill("un homme chauve, pull marron, pantalon beige");
-	await button("Ajouter un enfant").click();
-	await page.getByLabel("Nom", { exact: true }).last().fill("Grand frère");
-	await page.getByLabel("Cheveux et vêtements").last().fill("un garçon de 8 ans aux cheveux courts, pull bleu marine");
-	await shoot("01-character");
-	await button("Prendre ce personnage").click();
-	await page.waitForURL("**/studio/starter");
-	await shoot("02-starter");
-	for (const label of ["dormir", "s'habiller", "se laver les mains"]) {
-		await page.getByRole("checkbox", { name: label, exact: true }).uncheck();
-	}
-	await button("Ajouter les cochées à la banque").click();
-	await page.waitForURL("**/studio");
-	assert.equal(await page.locator("#cards a").count(), 2);
+	await page.waitForURL("**/studio/start");
+	await page.goto("/studio/new");
+	assert.match(page.url(), /\/studio\/start$/, "nothing else opens before");
+	await shoot("01-start-child");
 
-	// A concept typed, one click, and pictures to choose from.
-	await page.getByRole("link", { name: "Nouvelle image" }).first().click();
-	await page.waitForURL("**/studio/new");
+	// A child of one's own: the assistant writes what is missing, and what is wrong is said once.
+	await link("Créer un enfant").click();
+	await page.waitForURL("**/studio/start/child");
+	await page.getByLabel("Dis-le avec tes mots").fill("un garçon de 5 ans, il adore le rouge");
+	await button("Compléter et reformuler pour moi").click();
+	await page.waitForFunction(() => document.querySelector("[name=top]")?.value !== "");
+	await page.getByLabel("Haut", { exact: true }).fill("pull bleu");
+	await page.getByLabel("Bas", { exact: true }).fill("pantalon bleu");
+	await button("Dessiner les portraits").click();
+	await page.locator("[data-check]:not(:empty)").waitFor();
+	await shoot("02-start-own-child");
+	await page.goto("/studio/start");
+	await button("Prendre cet enfant").click();
+
+	// The family: someone removed comes back, and nothing is lost.
+	await page.waitForURL("**/studio/start?step=family");
+	const people = page.locator("[data-person]");
+	const first = people.first().getByLabel("Comment l’enfant l’appelle");
+	const name = await first.inputValue();
+	await people.first().getByRole("button", { name: "Retirer" }).click();
+	await people.first().getByRole("button", { name: "Annuler" }).click();
+	assert.equal(await first.inputValue(), name);
+	await button("Ajouter un enfant").click();
+	await people.last().getByLabel("Comment l’enfant l’appelle").fill("Grand frère");
+	await people.last().getByLabel("Son apparence").fill("un garçon");
+	await button("Continuer").click();
+	await page.locator("[data-check]:not(:empty)").waitFor();
+	await shoot("03-start-family");
+	await people
+		.last()
+		.getByLabel("Son apparence")
+		.fill("un garçon de 8 ans aux cheveux roux courts, pull vert uni, jean bleu, baskets blanches");
+	await button("Continuer").click();
+	if (
+		!(await page.waitForURL("**/studio/start?step=pictures", { timeout: 1500 }).then(
+			() => true,
+			() => false,
+		))
+	) {
+		await button("Continuer").click();
+	}
+	await page.waitForURL("**/studio/start?step=pictures");
+	await shoot("04-start-pictures");
+	await page.locator(".send-ticked button").click();
+	await page.waitForURL("**/studio/start?step=done");
+	await shoot("05-start-done");
+}
+
+/** One picture after another: typed, drawn, changed, described, rejected, cropped, added. */
+async function pictures() {
+	await page.goto("/studio/new");
+	await page.getByLabel("Ce que tu dis à l’enfant").fill("dormir");
+	await page.locator("#known a").first().waitFor();
 	await page.getByLabel("Ce que tu dis à l’enfant").fill("sauter dans les flaques");
-	await shoot("03-new");
-	await page.getByText("Scène et mots").click();
-	await page.getByText("Photo de ton lieu ou de ton objet").click();
-	await page.locator("input[type=file]").setInputFiles("starter/pictures/sleeping.jpg");
-	await page.locator(".file-pick img:not([hidden])").waitFor();
-	await shoot("03-new-open");
-	await button("Retirer l’image").click();
-	assert.equal(await page.locator("input[type=file]").evaluate((input) => input.files.length), 0);
-	await button("Générer").click();
+	await page.locator("#known a").waitFor({ state: "detached" });
+	await shoot("06-new");
+	await button("Dessiner").click();
 	await page.waitForURL("**/studio/concepts/*");
 	await drawn();
-	const pictures = page.locator("[data-candidate]");
-	assert.ok((await pictures.count()) >= 3);
-	await shoot("04-review");
-	await page.goto("/studio/review");
-	await shoot("07-to-review");
-	await page.getByRole("link", { name: "sauter dans les flaques" }).click();
-	await page.waitForURL("**/studio/concepts/*");
+	const waiting = page.locator(".slot[data-candidate]:not([data-decision])");
+	assert.equal(await waiting.count(), 3);
+	await shoot("07-pictures");
 
-	// Other ideas, Fix and an edited scene each make a new batch.
-	const batches = page.locator("#batches > section");
-	const more = async (act, count) => {
-		await act();
-		await page.waitForFunction((wanted) => document.querySelectorAll("#batches > section").length === wanted, count);
-		await drawn();
-	};
-	await more(() => page.getByRole("button", { name: /^Autres idées/ }).click(), 2);
-	await more(async () => {
-		const first = pictures.first();
-		await first.locator("[data-key=f]").click();
-		await first.getByLabel("Mains ou bras").check();
-		await shoot("04-review-fix");
-		await first.getByRole("button", { name: /^Corriger, / }).click();
-	}, 3);
-	assert.match(await batches.first().innerText(), /Avant la correction/);
-	await more(async () => {
-		await pictures.first().getByRole("button", { name: "Changer la scène" }).click();
-		const scene = page.getByLabel("Scène", { exact: true });
-		assert.notEqual(await scene.inputValue(), "", "the panel opens on that picture's scene");
-		await shoot("04-review-scene");
-		await scene.fill(
-			"L’enfant est debout à côté d’une flaque, vu de côté, en {haut} et {bas}, les deux pieds par terre, les deux bras le long du corps.",
-		);
-		await page.getByRole("button", { name: /^Générer avec cette scène/ }).click();
-	}, 4);
-	assert.equal(await batches.first().locator("[data-candidate]:visible").count(), 1, "a scene is drawn once");
+	// The button beside never changes colour under the pointer.
+	const add = waiting.first().locator("[data-key=a]");
+	const colour = () => add.evaluate((one) => getComputedStyle(one).backgroundColor);
+	const before = await colour();
+	await waiting.first().locator("[data-key=r]").hover();
+	assert.equal(await colour(), before);
 
-	// The arrows go through every picture that shows, past those that the check set aside in a closed fold.
-	const shown = page.locator("[data-candidate]:visible");
-	for (let left = await shown.count(); left > 0; left--) {
-		await page.keyboard.press("ArrowRight");
-	}
-	assert.ok(
-		await shown.last().evaluate((last) => last === document.activeElement),
-		"the arrows reach the last picture",
-	);
-	await page.evaluate(() => document.activeElement.blur());
+	await waiting.first().locator("[data-key=m]").click();
+	await open.getByLabel("Avec tes mots").fill("les bottes sont vertes");
+	await shoot("08-change");
+	await open.getByRole("button", { name: "Modifier", exact: true }).click();
+	await count(2);
+	await drawn();
+	await button("Décrire l’image que je veux").click();
+	await shoot("09-describe");
+	await open.locator("textarea").fill("Vu de dos, avec Papa et Grand frère, sous la pluie");
+	await open.getByRole("button", { name: "La dessiner" }).click();
+	await count(3);
+	await drawn();
+	await button("D’autres idées").click();
+	await count(4);
+	await drawn();
 
-	// Reject one with the keyboard, crop another and add it.
-	await page.keyboard.press("ArrowRight");
+	await waiting.first().focus();
 	await page.keyboard.press("r");
-	await shoot("04-review-reject");
-	await page.keyboard.press("1");
 	await page.locator("[data-decision=rejected]").waitFor();
-	const chosen = page.locator("[data-candidate]:not([data-decision]):visible").first();
-	await chosen.getByRole("button", { name: "Cadrer" }).click();
-	await chosen.getByLabel("Taille").fill("0.8");
-	await shoot("04-review-crop");
+	await shoot("10-rejected");
+
+	const chosen = waiting.first();
+	await chosen.getByRole("button", { name: "Recadrer" }).click();
+	const stage = open.locator(".cropper-stage");
+	const frame = () => stage.getAttribute("viewBox");
+	const seen = [await frame()];
+	const changes = async (what, act) => {
+		await act();
+		await page.waitForTimeout(100);
+		assert.notEqual(await frame(), seen.at(-1), what);
+		seen.push(await frame());
+	};
+	const box = await stage.boundingBox();
+	const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+	await page.mouse.move(x, y);
+	await changes("the wheel zooms", () => page.mouse.wheel(0, -200));
+	await changes("a drag moves", async () => {
+		await page.mouse.down();
+		await page.mouse.move(x + 60, y + 40, { steps: 4 });
+		await page.mouse.up();
+	});
+	const fingers = await context.newCDPSession(page);
+	const touch = (type, apart) =>
+		fingers.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints: apart === 0 ? [] : [-apart, apart].map((dx, id) => ({ x: x + dx, y, id })),
+		});
+	await changes("two fingers zoom", async () => {
+		await touch("touchStart", 80);
+		for (const apart of [70, 60, 50, 40]) {
+			await touch("touchMove", apart);
+		}
+		await touch("touchEnd", 0);
+	});
+	await stage.focus();
+	await changes("so does a key", () => page.keyboard.press("+"));
+	await shoot("11-crop");
+	await open.getByRole("button", { name: "Garder ce cadrage" }).click();
 	await chosen.getByRole("button", { name: "Ajouter à la banque" }).click();
+	await page.waitForURL("**?added=1");
+	await shoot("12-added");
+
+	// The words of its card, as keywords.
+	await page.locator("main a[href^='/studio/cards/']").first().click();
 	await page.waitForURL("**/studio/cards/*");
-	assert.match((await page.locator("#card-picture svg").getAttribute("viewBox")) ?? "", / 204\.8 204\.8$/);
-	await page
-		.getByLabel("Autres façons de le dire, une par ligne")
-		.fill("saute dans les flaques\non saute dans la flaque");
+	await page.locator("summary").first().click();
+	const words = page.locator(".word-chips input[type=text]");
+	await words.first().fill("saute dans les flaques");
+	await page.keyboard.press("Enter");
+	await words.nth(1).fill("flaque d’huile");
+	await page.keyboard.press("Enter");
+	await shoot("13-card");
 	await button("Enregistrer").click();
 	await page.locator("#saved").waitFor();
-	await shoot("05-card");
+	await page.reload();
+	assert.match((await page.locator(".word-chip").allTextContents()).join(), /saute dans les flaques.*flaque d’huile/s);
+	await page.goto("/studio/review");
+	await shoot("14-to-review");
+}
 
-	// A place, described once for every picture.
-	await page.goto("/studio/recipe");
-	await page.getByText("Lieux", { exact: true }).first().click();
-	await button("Ajouter un lieu").click();
-	await page.locator("[name=placeName]").last().fill("Jardin");
-	await page.locator("[name=placeLooks]").last().fill("un petit jardin avec une clôture blanche et un pommier");
-	await shoot("10-recipe-places");
-	await button("Enregistrer les lieux").click();
-	await page.waitForFunction(() => document.querySelector("[name=placeId]")?.value !== "");
+/** Someone changes: the cards that show them are drawn again, and stay until a person has chosen. */
+async function family() {
+	await page.goto("/studio/family");
+	await page.locator("a[href$='/adults/2']").first().click();
+	await page.waitForURL("**/studio/family/adults/2");
+	const looks = "un homme chauve avec une barbe rousse, pull vert, pantalon gris, chaussures noires";
+	await page.getByLabel("Son apparence").fill(looks);
+	await shoot("15-person");
+	await button("Enregistrer").click();
+	await page.waitForURL("**/studio/family");
+	await shoot("16-family");
+	await page.goto("/studio/places/new");
+	await page.getByLabel("Nom", { exact: true }).fill("Jardin");
+	await page.getByLabel("Ce qu’on y voit toujours").fill("un jardin avec une clôture blanche et un grand pommier vert");
+	await button("Enregistrer").click();
+	await page.waitForURL("**/studio/places");
+	await shoot("17-places");
 
-	// The rest of the studio.
+	await page.goto("/studio/family/child");
+	await page.getByLabel("Haut", { exact: true }).fill("pull rouge uni");
+	await button("Enregistrer").click();
+	const portrait = page.getByRole("button", { name: "Garder le portrait" });
+	await portrait.waitFor();
+	await shoot("18-child");
+	await portrait.click();
+	await page.waitForURL("**/studio/family");
+	await page.goto("/studio/family/pictures");
+	await shoot("19-outdated");
+	const boxes = page.locator("main input[type=checkbox]");
+	const outdated = await boxes.count();
+	await boxes.first().check();
+	await boxes.last().check();
+	await page.locator(".send-ticked button").click();
+	await page.waitForURL("**/studio/review");
+	await dialogStays();
+	await page.goto("/studio/family/pictures");
+	assert.equal(await boxes.count(), outdated - 2, "none is asked for twice");
+}
+
+/** A list that goes on asking for itself, as it does while a picture is drawn, leaves an open dialog where it is. */
+async function dialogStays() {
+	await page.route("**/studio/review", async (route) => {
+		const response = await route.fetch();
+		const body = (await response.text()).replace(
+			'id="waiting"',
+			'id="waiting" hx-get="/studio/review/list?seen=none" hx-trigger="every 100ms"',
+		);
+		await route.fulfill({ response, body });
+	});
+	await page.reload();
+	await button("Remplacer la carte").first().click();
+	const title = page.locator("dialog[open] h2");
+	await title.waitFor();
+	await page.waitForTimeout(500);
+	assert.ok(await title.isVisible(), "a list that changes closes no dialog");
+	const answer = page.waitForResponse("**/studio/review/list?*");
+	await page.keyboard.press("Escape");
+	await answer;
+	await page.unroute("**/studio/review");
+}
+
+/** Every other page. */
+async function rest() {
 	await page.goto("/studio");
-	await shoot("06-bank");
+	await shoot("20-bank");
 	await page.getByLabel("Chercher", { exact: true }).fill("flaque");
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length === 1);
 	for (const [path, name] of [
-		["/studio/history", "17-history"],
-		["/studio/history?outcome=rejected", "17-history-rejected"],
-		["/studio/upload", "08-upload"],
-		["/studio/print", "09-print"],
-		["/studio/recipe", "10-recipe"],
-		["/studio/settings", "11-settings"],
+		["/studio/history", "21-history"],
+		["/studio/starter", "22-starter"],
+		["/studio/settings", "23-settings"],
 	]) {
 		await page.goto(path);
 		await shoot(name);
@@ -207,42 +317,49 @@ try {
 	// On a phone, the menu opens over the page, and a link of it closes it.
 	await page.setViewportSize(WIDTHS.phone);
 	await button("Menu").click();
-	await shoot("11-menu", { phone: WIDTHS.phone });
+	await shoot("24-menu", { phone: WIDTHS.phone });
 	await page.setViewportSize(WIDTHS.phone);
 	await page.getByRole("link", { name: "Imprimer" }).click();
 	await page.waitForURL("**/studio/print");
 	await page.setViewportSize(WIDTHS.desktop);
+
 	// An abstract word is not drawn: a sign is suggested, or a picture of one's own.
 	await page.goto("/studio/new");
 	await page.getByLabel("Ce que tu dis à l’enfant").fill("encore");
-	await button("Générer").click();
+	await button("Dessiner").click();
 	await page.waitForURL("**/studio/concepts/*");
 	await page.getByText("C’est un mot abstrait").waitFor();
-	assert.equal(await page.locator("[data-candidate]").count(), 0);
-	await shoot("18-abstract");
+	assert.equal(await page.locator(".slot").count(), 0);
+	await shoot("28-abstract");
 	await page.getByRole("link", { name: "Importer une image" }).click();
 	assert.equal(await page.getByLabel("Ce que tu dis à l’enfant").inputValue(), "encore");
-	assert.equal(await page.getByLabel("Type").inputValue(), "core");
+
+	// A picture of one's own, then a sheet to print.
 	await page.goto("/studio/upload");
-	await page.getByLabel("Ce que tu dis à l’enfant").fill("dormir");
+	await page.getByLabel("Ce que tu dis à l’enfant").fill("mon doudou lapin");
 	await page.locator("input[type=file]").setInputFiles("starter/pictures/sleeping.jpg");
+	await page.locator(".file-pick img:not([hidden])").waitFor();
+	await shoot("25-upload");
 	await button("Ajouter à la banque").click();
 	await page.waitForURL("**/studio/cards/*");
 	await page.goto("/studio/print");
-	for (const box of await page.locator("[name=card]").all()) {
-		await box.check();
-	}
-	await button("Ouvrir la feuille").click();
-	await page.locator(".paper-card figcaption", { hasText: "dormir" }).waitFor();
+	const boxes = page.locator("[name=card]");
+	await boxes.first().check();
+	await boxes.last().check();
+	await shoot("26-print");
+	await page.getByRole("button", { name: "Préparer la feuille (2)" }).click();
+	await page.locator(".paper-card figcaption").first().waitFor();
 	assert.ok(await page.locator(".paper").evaluate((paper) => paper.checkVisibility({ opacityProperty: true })));
-	await page.screenshot({ path: join(OUT, "12-sheet.png"), fullPage: true });
+	await page.screenshot({ path: join(OUT, "27-sheet.png"), fullPage: true });
 	assert.equal(Math.round((await page.locator(".paper-picture").first().boundingBox())?.width ?? 0), 302);
 	await page.goto("/studio/settings");
 	await page.getByLabel("Permettre l’écoute continue").check();
 	await button("Enregistrer").click();
 	await page.waitForLoadState("networkidle");
+}
 
-	// The live display: a phrase held, a quick button, a search, and continuous listening shown for what it is.
+/** The live display: a phrase held by hand or by key, a search, and continuous listening shown for what it is. */
+async function display() {
 	await page.setViewportSize(TABLET);
 	await page.addInitScript(() => {
 		window.streams = [];
@@ -268,11 +385,11 @@ try {
 		await page.mouse.up();
 	};
 	const live = { tablet: TABLET, phone: WIDTHS.phone };
-	await shoot("13-live", live);
+	await shoot("30-live", live);
 	await page.setViewportSize(TABLET);
 	await hold();
 	await page.locator(".live-card").waitFor();
-	await shoot("14-live-card", live);
+	await shoot("31-live-card", live);
 	await page.setViewportSize(TABLET);
 	await page.locator("#stage").click();
 	assert.equal(await page.locator(".live-card").count(), 0);
@@ -282,12 +399,12 @@ try {
 	await page.getByLabel("Chercher une carte").fill("flaq");
 	await page.locator("#results button").click();
 	await page.locator(".live-card figcaption", { hasText: "sauter dans les flaques" }).waitFor();
-	await shoot("15-live-search", live);
+	await shoot("32-live-search", live);
 	await page.setViewportSize(TABLET);
 	await button("Écoute continue").click();
 	await page.waitForTimeout(500);
 	assert.equal(await page.locator("#live").getAttribute("data-listening"), "true");
-	await shoot("16-live-continuous", live);
+	await shoot("33-live-continuous", live);
 	await page.setViewportSize(TABLET);
 	assert.equal(await microphones(), 1);
 	await button("Écoute continue").click();
@@ -311,6 +428,14 @@ try {
 	});
 	await hold();
 	assert.deepEqual([await page.evaluate(() => window.streams.length), await microphones()], [1, 0]);
+}
+
+try {
+	await firstSteps();
+	await pictures();
+	await family();
+	await rest();
+	await display();
 	assert.deepEqual(problems, []);
 	console.log(`Every step passed. The pictures are in ${OUT}/.`);
 } catch (error) {

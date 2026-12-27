@@ -1,7 +1,7 @@
 import { DEFECTS, type Defect } from "../../generate/checks.ts";
 import { OUTCOMES, type Outcome, type Past } from "../../generate/history.ts";
 import { type Text, t } from "../../i18n.ts";
-import { dollars, type Language, locale } from "../../shared/language.ts";
+import { type Language, locale } from "../../shared/language.ts";
 import { PictureView, type Shown } from "../picture.tsx";
 import { Empty } from "./bank.tsx";
 import { Fold, type Frame, Heading, Studio } from "./layout.tsx";
@@ -19,7 +19,7 @@ const OUTCOME_TEXT = {
 export type PastView = Past & { shown: Shown | undefined; scene: string | undefined };
 
 function PastPicture({ past, language }: { past: PastView; language: Language }) {
-	const { id, outcome, reason, concept, draftId, shown, scene, model, cost, drawnAt, prompt } = past;
+	const { id, outcome, reason, concept, draftId, shown, scene, model, drawnAt, prompt } = past;
 	const label = concept?.label ?? t(language, "characterProposals");
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long", timeStyle: "short" });
 	return (
@@ -49,7 +49,7 @@ function PastPicture({ past, language }: { past: PastView; language: Language })
 					{scene !== undefined && <p>{scene}</p>}
 					<p class="text-muted-foreground">
 						{drawnAt !== null && `${day.format(new Date(drawnAt))}. `}
-						{model !== null && t(language, "madeBy", { model, cost: dollars(cost, language) })}
+						{model !== null && t(language, "madeBy", { model })}
 					</p>
 					{prompt !== null && (
 						<pre class="max-h-64 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap" tabindex={0}>

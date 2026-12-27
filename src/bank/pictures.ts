@@ -79,11 +79,17 @@ export function readPicture(data: Bytes): (Picture & Size) | undefined {
 	return size !== undefined && fits(size.width) && fits(size.height) ? { type, data, ...size } : undefined;
 }
 
-/** Keeps `data` as a picture from `origin`, and gives its id. */
+/** Keeps `data` as a picture from `origin`, and gives its id. One of the starter's is kept once, however often it is used. */
 export function keepPicture(db: Database, origin: Origin, data: Bytes): number {
 	const picture = readPicture(data);
 	if (picture === undefined) {
 		throw new Refused("notAPicture");
+	}
+	if (origin === "starter") {
+		const same = db.get<{ id: number }>("SELECT id FROM pictures WHERE origin = 'starter' AND data = :data", { data });
+		if (same !== undefined) {
+			return same.id;
+		}
 	}
 	return db.insert(
 		`INSERT INTO pictures (origin, type, width, height, data, created_at)

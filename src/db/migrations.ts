@@ -203,4 +203,17 @@ export const MIGRATIONS: readonly string[] = [
 		UNIQUE (language, text)
 	) STRICT;
 	`,
+	`
+	-- What a person asked for in their own words: a whole picture, or a change to the one it starts from.
+	ALTER TABLE batches ADD COLUMN asked TEXT;
+	-- A picture whose composition is kept, when it is no candidate's: the starter's, or a card's drawn with other people.
+	ALTER TABLE batches ADD COLUMN model_id INTEGER REFERENCES pictures (id);
+	-- The words that keep its card off the live display, a JSON list.
+	ALTER TABLE concepts ADD COLUMN avoid TEXT NOT NULL DEFAULT '[]';
+	-- The English of what a family typed in its language, which is what the models are told.
+	CREATE TABLE translations (
+		typed TEXT PRIMARY KEY,
+		english TEXT NOT NULL
+	) STRICT;
+	`,
 ];

@@ -7,17 +7,24 @@ import { join } from "node:path";
 import { appDir } from "../config.ts";
 import type { Database } from "../db/database.ts";
 import { type Text, t } from "../i18n.ts";
-import type { Language } from "../shared/language.ts";
-import { places, withPlace } from "./places.ts";
-import { PLACEHOLDERS, relativeIn, withRelative } from "./prompt.ts";
-import { type Character, currentRecipe, ROLES, recipes, type StarterConcept, starterRecipe } from "./recipes.ts";
-
-const line = (text: string) => text.replaceAll(/\s+/g, " ").trim();
+import { LANGUAGES, type Language, onOneLine } from "../shared/language.ts";
+import { isNamed, withoutName } from "./kin.ts";
+import {
+	type Character,
+	currentRecipe,
+	type Recipe,
+	ROLES,
+	recipes,
+	type StarterConcept,
+	starterFamily,
+	starterRecipe,
+} from "./recipes.ts";
 
 /** `scene` with nobody and no place chosen: a sentence says the same whoever is in it. */
-const generic = (scene: string) => line(scene).replaceAll(/\{(adult|sibling|place)_\d+\}/gi, "{$1}");
+const generic = (scene: string) => onOneLine(scene).replaceAll(/\{(adult|sibling|place)_\d+\}/gi, "{$1}");
 
-type Wording = { text: string; shown: string };
+/** A text for the models, and what it is in the language of whoever reads it. */
+export type Wording = { text: string; shown: string };
 
 /** The starter's texts in `language`, or none when it has only the English. */
 function ofTheStarter(language: Language): Wording[] {
@@ -36,25 +43,35 @@ function ofTheStarter(language: Language): Wording[] {
 		{ text: scene, shown },
 		...(place === undefined || placeShown === undefined ? [] : [{ text: place, shown: placeShown }]),
 	]);
-	return [...words, { text: style, shown: theirs.style }, ...scenes];
+	const family = starterFamily(language).map(({ id, description }) => ({
+		text: starterFamily("en").find((one) => one.id === id)?.description ?? description,
+		shown: description,
+	}));
+	return [...words, { text: style, shown: theirs.style }, ...family, ...scenes];
 }
 
-const STARTER = new Map<Language, Wording[]>();
+/** Texts by what they say in English, and by what they say to a person. */
+type Index = Record<keyof Wording, Map<string, Wording>>;
+const keyOf = (text: string) => generic(text).toLowerCase();
 
-function starterWordings(language: Language): Wording[] {
-	const known = STARTER.get(language) ?? ofTheStarter(language);
-	STARTER.set(language, known);
-	return known;
+const STARTER = new Map<Language, Index>();
+
+function starterWordings(language: Language): Index {
+	const known = STARTER.get(language);
+	if (known !== undefined) {
+		return known;
+	}
+	// The first of two that say the same is the one that counts.
+	const texts = ofTheStarter(language).toReversed();
+	const by = (side: keyof Wording) => new Map(texts.map((one) => [keyOf(one[side]), one]));
+	const index = { text: by("text"), shown: by("shown") };
+	STARTER.set(language, index);
+	return index;
 }
-
-const alike = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
-
-/** Whether two scenes say the same, whoever is in them. */
-export const sameScene = (one: string, other: string): boolean => alike(generic(one), generic(other));
 
 /** Remembers what `text` is in `language`. */
 export function keepWording(db: Database, language: Language, text: string, shown: string | undefined): void {
-	if (shown === undefined || line(shown) === "") {
+	if (shown === undefined || onOneLine(shown) === "") {
 		return;
 	}
 	db.run(
@@ -71,8 +88,16 @@ export function wordingOf(db: Database, language: Language, text: string): strin
 		db.get<Wording>(
 			"SELECT text, shown FROM wordings WHERE language = :language AND text = :wanted COLLATE NOCASE LIMIT 1",
 			{ language, wanted },
-		) ?? starterWordings(language).find(({ text: known }) => alike(generic(known), wanted))
+		) ?? starterWordings(language).text.get(keyOf(text))
 	)?.shown;
+}
+
+/** `scene` with one more sentence, in both languages when it has both. */
+export function withSentence(db: Database, language: Language, scene: string, more: Wording): string {
+	const text = `${scene} ${more.text}`;
+	const shown = wordingOf(db, language, scene);
+	keepWording(db, language, text, shown === undefined ? undefined : `${shown} ${more.shown}`);
+	return text;
 }
 
 /** `text` for a person who reads `language`. One they typed themselves is as they typed it. */
@@ -87,11 +112,25 @@ export function keptFrom(db: Database, language: Language, shown: string): strin
 			`SELECT text, shown FROM wordings WHERE language = :language AND shown = :wanted COLLATE NOCASE
 			 ORDER BY id DESC LIMIT 1`,
 			{ language, wanted },
-		) ?? starterWordings(language).find((one) => alike(generic(one.shown), wanted));
-	return known?.text ?? line(shown);
+		) ?? starterWordings(language).shown.get(keyOf(shown));
+	return known?.text ?? onOneLine(shown);
 }
 
-/** The words that stand for what is described elsewhere, as a person writes them in a scene: "{haut}". */
+/** The English that a text the app or the writer made stands for, in either of its languages, when it is one. */
+export function fromWording(db: Database, typed: string): string | undefined {
+	const wanted = generic(typed);
+	const key = keyOf(typed);
+	const made = LANGUAGES.map(starterWordings).map(({ text, shown }) => text.get(key) ?? shown.get(key));
+	return (
+		db.get<Wording>(
+			`SELECT text, shown FROM wordings WHERE text = :wanted COLLATE NOCASE OR shown = :wanted COLLATE NOCASE
+			 ORDER BY text = :wanted COLLATE NOCASE DESC, id DESC LIMIT 1`,
+			{ wanted },
+		) ?? made.find((one) => one !== undefined)
+	)?.text;
+}
+
+/** The words that stand for what is described elsewhere, and that a person may write between braces: "{haut}". */
 const WORDS = {
 	top: "wordTop",
 	bottom: "wordBottom",
@@ -106,90 +145,59 @@ const WORDS = {
 	place: "wordPlace",
 } as const satisfies Record<string, Text>;
 
-export const wordsToUse = (language: Language): string =>
-	Object.values(WORDS)
-		.map((word) => `{${t(language, word)}}`)
-		.join(" ");
-
 /** Whom or what a token such as `adult_2` names, even one the family has since removed. */
 function nameOf(db: Database, kind: string, id: number): string | undefined {
 	if (kind === "place") {
 		return db.get<{ name: string }>("SELECT name FROM places WHERE id = :id", { id })?.name;
 	}
 	const role = ROLES.find((one) => one === kind);
-	return role === undefined
-		? undefined
-		: recipes(db)
-				.flatMap(({ character }) => character[`${role}s`])
-				.find((one) => one.id === id)?.name;
+	if (role === undefined) {
+		return undefined;
+	}
+	const named = (all: readonly Recipe[]) =>
+		all.flatMap(({ character }) => character[`${role}s`]).find((one) => one.id === id)?.name;
+	const now = currentRecipe(db);
+	// Only someone who left the family is looked for in every version there was.
+	return (now === undefined ? undefined : named([now])) ?? named(recipes(db));
+}
+
+/** A scene for a person to read: in their language, with their own clothes, people and places in it, and no brace. */
+export function sceneRead(db: Database, language: Language, scene: string): string {
+	const character = currentRecipe(db)?.character ?? starterRecipe().character;
+	const names = new Map<string, string>();
+	for (const [, kind = "", id] of scene.matchAll(/\{(adult|sibling|place)_(\d+)\}/gi)) {
+		names.set(kind.toLowerCase(), nameOf(db, kind.toLowerCase(), Number(id)) ?? "");
+	}
+	const { top, bottom, shoes, pyjamas, coat, hat, gloves } = character;
+	const clothes: Record<string, string> = { top, bottom, shoes, pyjamas, coat, hat, gloves };
+	return shownIn(db, language, scene).replaceAll(/\{(\w+?)(?:_\d+)?\}/g, (_, said: string) => {
+		const kind = said.toLowerCase();
+		const piece = Object.hasOwn(clothes, kind) ? clothes[kind] : undefined;
+		const word = Object.hasOwn(WORDS, kind) ? t(language, WORDS[kind as keyof typeof WORDS]) : kind;
+		const text = piece === undefined ? names.get(kind) || word : shownIn(db, language, piece);
+		return kind === said ? text : text.charAt(0).toUpperCase() + text.slice(1);
+	});
 }
 
 /**
- * A scene for a person to read. `toChange` leaves out who the people are, since that is chosen beside it: a name they
- * then write in the scene is their choice.
+ * A picture a person describes, or a change they ask for, in their own words. The people they name become the app's own
+ * words for them, one of each role, or else what they look like: no name leaves the app. `drawn` is the family a picture
+ * to change was drawn with: only who was there then has a word for them, and looks as they did.
  */
-export function sceneShown(db: Database, language: Language, scene: string, toChange = false): string {
-	const ids = new Map(
-		[...scene.matchAll(/\{(adult|sibling|place)_(\d+)\}/gi)].map(([, kind = "", id]) => [
-			kind.toLowerCase(),
-			Number(id),
-		]),
+export function askedOf(db: Database, typed: string, drawn?: Character): string {
+	const now = currentRecipe(db)?.character;
+	return ROLES.reduce(
+		(asked, role) => {
+			const today = now?.[`${role}s`] ?? [];
+			const then = drawn?.[`${role}s`] ?? today;
+			const main = [...then, ...today].find(
+				({ id, name }) => then.some((one) => one.id === id) && isNamed(asked, name),
+			);
+			return [...then, ...today].reduce((text, { id, name, description }) => {
+				const looks = `(${then.find((one) => one.id === id)?.description ?? description})`;
+				return withoutName(text, name, id === main?.id ? `{${role}_${id}}` : looks, looks);
+			}, asked);
+		},
+		onOneLine(typed).replaceAll(/[{}]/g, ""),
 	);
-	return shownIn(db, language, scene).replaceAll(/\{(\w+?)(?:_\d+)?\}/g, (whole, said: string) => {
-		const kind = said.toLowerCase();
-		const id = ids.get(kind);
-		const name = id === undefined || (toChange && kind !== "place") ? undefined : nameOf(db, kind, id);
-		if (name !== undefined) {
-			return `{${name}}`;
-		}
-		if (!Object.hasOwn(WORDS, kind)) {
-			return whole;
-		}
-		const word = t(language, WORDS[kind as keyof typeof WORDS]);
-		return `{${kind === said ? word : word.charAt(0).toUpperCase() + word.slice(1)}}`;
-	});
-}
-
-const escaped = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** A scene a person sent, as the app keeps it: its words between braces made the app's own, and names understood. */
-export function sceneTyped(db: Database, language: Language, typed: string): string {
-	const character = currentRecipe(db)?.character;
-	const people = ROLES.flatMap((role) =>
-		(character?.[`${role}s`] ?? []).map(({ id, name }) => ({ role, name, token: `{${role}_${id}}` })),
-	);
-	const named = [...people, ...places(db).map(({ id, name }) => ({ name, token: `{place_${id}}` }))];
-	const tokens = generic(typed).replaceAll(/\{([^{}]*)\}/g, (whole, said: string) => {
-		const found = named.find(({ name }) => alike(name, said.trim()));
-		if (found !== undefined) {
-			return found.token;
-		}
-		const word = Object.entries(WORDS).find(([, text]) => alike(t(language, text), said.trim()))?.[0];
-		if (word !== undefined) {
-			return `{${/^\p{Lu}/u.test(said.trim()) ? word.charAt(0).toUpperCase() + word.slice(1) : word}}`;
-		}
-		return (PLACEHOLDERS as readonly string[]).includes(whole.toLowerCase()) ? whole : said;
-	});
-	const kept = keptFrom(db, language, tokens);
-	if (!alike(kept, tokens)) {
-		const placeId = /\{place_(\d+)\}/i.exec(tokens)?.[1];
-		const there = placeId === undefined ? kept : withPlace(kept, Number(placeId));
-		return ROLES.reduce((text, role) => {
-			const id = relativeIn(role, tokens);
-			return id === undefined ? text : withRelative(role, text, id);
-		}, there);
-	}
-	// "Papa lit une histoire" is their father, without any braces.
-	return ROLES.reduce((text, role) => {
-		if (new RegExp(`\\{${role}`, "i").test(text)) {
-			return text;
-		}
-		for (const { name, token } of people.filter((one) => one.role === role)) {
-			const said = new RegExp(`(?<![\\p{L}\\p{N}{])${escaped(name)}(?![\\p{L}\\p{N}}])`, "iu");
-			if (said.test(text)) {
-				return text.replace(said, token);
-			}
-		}
-		return text;
-	}, tokens);
 }

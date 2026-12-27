@@ -62,6 +62,14 @@ input[type="range"].input {
 	}
 }
 
+/* A dialog: a title one sees, and its buttons side by side. */
+.dialog > * > header > h2 {
+	@apply text-lg font-semibold;
+}
+.dialog footer {
+	@apply flex flex-row flex-wrap justify-end gap-2;
+}
+
 /* A long explanation wraps, and takes no room while nobody reads it. */
 [data-tooltip]:not(:hover, :focus-visible)::before {
 	display: none;
@@ -89,64 +97,283 @@ input[type="range"].input {
 	@apply inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50;
 }
 
-/* A picture on its own piece of paper, with its word. */
-.tile {
-	@apply block overflow-hidden rounded-xl bg-card p-2 shadow-xs;
-}
-a.tile {
-	@apply outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring;
-}
-.tile-word {
-	@apply flex min-h-10 items-center justify-center px-1 pt-1 text-center text-sm leading-tight font-semibold text-balance break-words;
-}
-/* One of several to tick, the whole of it. */
-.tile-pick {
-	@apply relative cursor-pointer has-focus-visible:ring-[3px] has-focus-visible:ring-ring;
-
-	& > .input {
-		@apply absolute start-3 top-3 z-10 size-5;
+/* The studio's own pieces. In this layer, a utility on one of them wins. */
+@layer components {
+	/* A picture on its own piece of paper, with its word. */
+	.tile {
+		@apply block overflow-hidden rounded-xl bg-card p-2 shadow-xs;
 	}
-}
-
-.fold {
-	& > summary {
-		@apply -ms-1 cursor-pointer gap-1.5 rounded-md py-1 pe-2 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50;
+	a.tile {
+		@apply outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring;
 	}
-	& > summary svg {
-		@apply text-muted-foreground transition-transform motion-reduce:transition-none;
+	.tile-word {
+		@apply flex min-h-10 items-center justify-center px-1 pt-1 text-center text-sm leading-tight font-semibold text-balance break-words;
 	}
-	&[open] > summary svg {
-		rotate: 90deg;
-	}
-	& > div {
-		@apply pt-3 pb-4;
-	}
-}
+	/* One of several to tick, the whole of it. */
+	.tile-pick {
+		@apply relative cursor-pointer has-focus-visible:ring-[3px] has-focus-visible:ring-ring;
 
-.order-label,
-.order-send {
-	@apply h-12 rounded-lg px-4 text-lg;
-}
-
-/* A place to put a picture, then the picture. */
-.file-pick {
-	@apply relative;
-
-	& > label {
-		@apply flex h-56 w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-input bg-card p-4 text-center font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground has-focus-visible:border-ring;
-	}
-	& > label:has(img:not([hidden])) {
-		@apply border-transparent p-2;
-
-		& > :not(img) {
-			@apply sr-only;
+		& > .input {
+			@apply absolute start-3 top-3 z-10 size-5;
 		}
 	}
-	& img {
-		@apply size-full object-contain;
+
+	.input.order-label,
+	.btn.order-send {
+		@apply h-12 rounded-lg px-4 text-lg;
 	}
-	& > button {
-		@apply absolute end-2 top-2;
+
+	/* A place to put a picture, then the picture. */
+	.file-pick {
+		@apply relative;
+
+		& > label {
+			@apply flex h-56 w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-input bg-card p-4 text-center font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground has-focus-visible:border-ring;
+		}
+		& > label:has(img:not([hidden])) {
+			@apply border-transparent p-2;
+
+			& > :not(img) {
+				@apply sr-only;
+			}
+		}
+		& img {
+			@apply size-full object-contain;
+		}
+		& > button {
+			@apply absolute end-2 top-2;
+		}
+	}
+
+	/* One idea, in the place it keeps from the moment it is asked for. The one in hand has a ring round it. */
+	.slot {
+		@apply flex flex-col gap-3 rounded-xl outline-none;
+
+		&:focus-visible > .tile {
+			@apply ring-[3px] ring-ring;
+		}
+		&:is([data-decision="rejected"], [data-step="redrawing"]) > .tile svg[role="img"] {
+			@apply opacity-40;
+		}
+	}
+	/* The place of a picture that is on its way: it breathes while something happens. */
+	.awaited {
+		@apply relative grid aspect-square w-full place-content-center justify-items-center gap-3 rounded-lg bg-accent text-primary/45;
+
+		&:not([data-step="stopped"]) > svg {
+			animation: breathe 1.8s ease-in-out infinite;
+		}
+	}
+	@keyframes breathe {
+		50% {
+			opacity: 0.35;
+			transform: scale(0.94);
+		}
+	}
+	/* What is being done, and how far it is. */
+	.steps {
+		@apply absolute inset-x-3 bottom-3 grid gap-2 rounded-lg bg-card/95 px-3 py-2.5 text-sm font-medium text-foreground shadow-sm;
+
+		& > p {
+			@apply flex items-center gap-2;
+		}
+		& > ol {
+			@apply grid grid-cols-3 gap-1;
+		}
+		& > ol > li {
+			@apply h-1 rounded-full bg-input;
+		}
+		& > ol > [data-done] {
+			@apply bg-primary;
+		}
+		& > ol > [data-now] {
+			@apply bg-primary;
+			animation: breathe 1.8s ease-in-out infinite;
+		}
+		&[data-stopped] > ol > li {
+			@apply bg-input;
+			animation: none;
+		}
+	}
+	.spinner {
+		@apply size-4 shrink-0 rounded-full border-2 border-input border-t-primary;
+		animation: spin 0.9s linear infinite;
+	}
+	/* A button whose answer is on its way says so. */
+	.btn.htmx-request::before,
+	form.htmx-request .btn[type="submit"]:disabled::before {
+		@apply size-4 shrink-0 rounded-full border-2 border-current border-t-transparent content-[""];
+		animation: spin 0.9s linear infinite;
+	}
+	.btn.htmx-request > svg,
+	form.htmx-request .btn[type="submit"]:disabled > svg {
+		display: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.awaited:not([data-step="stopped"]) > svg,
+		.steps > ol > [data-now] {
+			animation: none;
+		}
+	}
+
+	/* What most people never need to open. */
+	.fold {
+		& > summary {
+			@apply -ms-1 cursor-pointer gap-1.5 rounded-md py-1 pe-2 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50;
+		}
+		& > summary :where(svg) {
+			@apply text-muted-foreground transition-transform motion-reduce:transition-none;
+		}
+		&[open] > summary :where(svg) {
+			rotate: 90deg;
+		}
+		& > div {
+			@apply pt-3 pb-4;
+		}
+	}
+
+	/* What the day has cost, at the foot of the menu. */
+	.gauge {
+		@apply mx-2 grid gap-1.5 rounded-md py-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50;
+
+		& > svg {
+			@apply h-1.5 w-full rounded-full bg-accent;
+		}
+		& rect {
+			@apply fill-primary;
+		}
+		&[data-full] rect {
+			@apply fill-attention;
+		}
+	}
+
+	/* One choice among a few, all in sight. */
+	.chip {
+		@apply inline-flex min-h-10 cursor-pointer items-center rounded-full border border-input bg-card px-4 py-1.5 text-sm font-medium transition-colors select-none hover:border-primary has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-50;
+	}
+	.chip-sm {
+		@apply min-h-8 px-3 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50;
+	}
+	/* Words to add one by one, in what looks like one field. */
+	.word-chips {
+		@apply flex w-full flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card p-1.5 has-[input[type=text]:focus-visible]:border-ring has-[input[type=text]:focus-visible]:ring-[3px] has-[input[type=text]:focus-visible]:ring-ring/50;
+
+		& > input {
+			@apply h-7 min-w-32 flex-1 bg-transparent px-1.5 text-sm outline-none placeholder:text-muted-foreground;
+		}
+	}
+	.word-chip {
+		@apply inline-flex h-7 items-center gap-1 rounded-md bg-accent ps-2.5 pe-1 text-sm font-medium;
+
+		& > button {
+			@apply grid size-5 cursor-pointer place-content-center rounded-sm text-muted-foreground outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring;
+		}
+	}
+	.textarea.grow-field {
+		field-sizing: content;
+		min-height: 2.5rem;
+		resize: none;
+	}
+
+	/* What the app has to say about what one does, where it is about it. */
+	.advice {
+		@apply grid gap-3 rounded-xl bg-sidebar-accent px-4 py-3.5 text-foreground;
+
+		&[data-tone="attention"] {
+			@apply bg-attention-soft;
+		}
+		&[data-tone="good"] {
+			background: color-mix(in srgb, var(--success) 12%, white);
+		}
+	}
+	.advice-line {
+		@apply flex items-center justify-between gap-3 text-sm;
+
+		& ins {
+			@apply font-medium no-underline;
+		}
+		& del {
+			@apply text-muted-foreground;
+		}
+		&[data-taken] ins::before {
+			@apply me-1 text-success content-["✓"];
+		}
+		& > .btn {
+			@apply shrink-0;
+		}
+	}
+	/* While an answer waits for its own two buttons, the form's one is out of the way. */
+	form:has([data-check] button[type="submit"]) .btn[data-main] {
+		display: none;
+	}
+
+	/* Someone or a place of the family. */
+	.entry {
+		@apply flex items-center gap-4 rounded-xl bg-card p-3.5 shadow-xs;
+	}
+	.entry-mark {
+		@apply grid size-10 shrink-0 place-content-center rounded-full bg-accent text-primary;
+	}
+	.sheet-paper {
+		@apply rounded-xl bg-card p-4 shadow-xs sm:p-5;
+	}
+	/* One way to change a card's picture: what it does, under its name. */
+	.way {
+		@apply flex w-full cursor-pointer items-start gap-3.5 rounded-xl bg-card p-3.5 text-start shadow-xs outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-60;
+
+		& > svg {
+			@apply mt-0.5 shrink-0 text-primary;
+		}
+		&[data-main] {
+			@apply bg-attention-soft;
+		}
+	}
+
+	/* The first steps, and where one is. */
+	.stepper {
+		@apply flex gap-x-2 border-b pb-4;
+
+		& > li {
+			@apply flex flex-1 text-sm text-muted-foreground;
+		}
+		& > li > * {
+			@apply flex items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:flex-col max-sm:items-start;
+		}
+		& > [aria-current] {
+			@apply font-semibold text-foreground;
+		}
+		& > [data-done] {
+			@apply text-foreground;
+		}
+	}
+	.stepper-mark {
+		@apply grid size-7 shrink-0 place-content-center rounded-full border border-input bg-card font-semibold;
+
+		[aria-current] > * > & {
+			@apply border-primary bg-primary text-primary-foreground;
+		}
+		[data-done] > * > & {
+			@apply border-transparent bg-sidebar-accent text-primary;
+		}
+		& svg {
+			@apply size-4;
+		}
+	}
+	/* The one button of a long list stays in reach. */
+	.send-ticked {
+		@apply sticky bottom-0 z-20 -mx-4 flex flex-wrap gap-2 bg-linear-to-t from-desk from-70% to-transparent px-4 pt-8 pb-4 md:-mx-8 md:px-8;
+	}
+
+	/* The picture moves under a frame that stays, as on a phone. */
+	.cropper {
+		@apply grid gap-4;
+	}
+	.cropper-stage {
+		@apply aspect-square w-full cursor-grab touch-none rounded-lg bg-muted outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing;
+
+		& image {
+			pointer-events: none;
+		}
 	}
 }
 
@@ -159,24 +386,6 @@ a.tile {
 	}
 	&[hidden] {
 		display: none;
-	}
-}
-
-/* A picture to decide on. The one in hand shows what adds it. */
-.candidate {
-	@apply flex flex-col gap-3 rounded-xl outline-none;
-
-	&:focus > .tile {
-		@apply ring-[3px] ring-ring;
-	}
-	&:is(:hover, :focus, :focus-within) [data-key="a"] {
-		@apply border-primary bg-primary text-primary-foreground;
-	}
-	&[data-decision="rejected"] > .tile svg[role="img"] {
-		@apply opacity-40;
-	}
-	& [data-popover] {
-		@apply min-w-52;
 	}
 }
 
@@ -235,6 +444,20 @@ a.tile {
 	}
 	& main[data-listening] {
 		box-shadow: inset 0 0 0 0.375rem var(--destructive);
+	}
+}
+/* The way back to the studio: there for an adult, too quiet to call a child. */
+.live-studio {
+	@apply fixed start-2 z-10 flex items-center gap-1.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground opacity-60 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50;
+	top: max(0.5rem, env(safe-area-inset-top));
+}
+/* A key to press, said where there is a keyboard. */
+.live-key {
+	@apply font-sans text-xs font-normal opacity-80;
+}
+@media (hover: none) {
+	.live-key {
+		display: none;
 	}
 }
 .live-stage {

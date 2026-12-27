@@ -28,11 +28,19 @@ export type Told = {
 	kind: Kind | undefined;
 	/** The words name an adult of the family, whom `{adult}` then stands for. */
 	namesAdult?: boolean;
+	/** An adult of the family was asked for: `{adult}` is in the picture. */
+	withAdult?: boolean;
 	/** Another child of the family is there too, whom `{sibling}` stands for. */
 	withSibling?: boolean;
 	/** The places whose look is known. */
 	places?: readonly Place[];
+	/** The picture the adult has in mind, in their own words. */
+	wish?: string;
 };
+
+/** Whether the family says who or what is in the picture: a photo that goes with it is then only where it happens. */
+export const asksForSomeone = ({ wish, withAdult, withSibling }: Told): boolean =>
+	wish !== undefined || withAdult === true || withSibling === true;
 
 const SYSTEM = `You write the scene of one picture in a young child's picture bank. A picture is shown to the child at the moment an adult says the thing, so it must be understood at a glance, without any text. An image model draws your scene.
 
@@ -158,9 +166,12 @@ const TIGHTENED = {
 };
 
 /** What is known of the concept: the kind a person chose or the writer said before, and whom it names. */
-const known = ({ kind, namesAdult, withSibling, places = [] }: Told) =>
+const known = ({ kind, namesAdult, withAdult, withSibling, places = [] }: Told) =>
 	(kind === undefined ? "" : `\nIts kind is known: ${kind}.`) +
 	(namesAdult === true ? "\nThe adult these words name is the one {adult} stands for: they are in the scene." : "") +
+	(withAdult === true
+		? "\nThe family asks to see the adult too: {adult} is in each scene that has the child, close to them, and takes part."
+		: "") +
 	(withSibling === true
 		? "\nAnother child of the family is there: {sibling} is in each scene that has the child, and does it with them."
 		: "") +
@@ -170,15 +181,22 @@ const known = ({ kind, namesAdult, withSibling, places = [] }: Told) =>
 
 function conceptQuestion(told: Told, language: SpokenLanguage, withPhoto: boolean): Question {
 	const name = SPOKEN_LANGUAGE_NAMES[language];
+	const { wish } = told;
+	const asked =
+		wish === undefined
+			? "Write its scene."
+			: `The adult describes the picture they want: ${JSON.stringify(wish)}
+
+Write the scene of that picture and of no other. Keep everything they ask for, and nothing takes its place, not even a framing you find better: add only what they left out, such as the angle, the furniture or where each hand is. When a rule that nothing changes forbids a part of it, write the nearest scene that follows the rules.`;
 	return {
 		system: SYSTEM,
 		text: `What the adult says, in ${name}: ${JSON.stringify(told.label)}${known(told)}
 
-Write its scene. Then list, in ${name}, up to 12 short forms an adult says to the child for it: the infinitive, the imperative said to one child ("mets tes chaussures"), the present. Never a past form, which speaks of something done. Never one word that often means something else, and never a form that names another action.${
-			withPhoto
+${asked} Then list, in ${name}, up to 12 short forms an adult says to the child for it: the infinitive, the imperative said to one child ("mets tes chaussures"), the present. Never a past form, which speaks of something done. Never one word that often means something else, and never a form that names another action.${
+			withPhoto && !asksForSomeone(told)
 				? "\n\nA photo of the family's own place or object goes with the scene: write a short scene that says only the angle, and that the place is empty."
 				: ""
-		}`,
+		}${withPhoto && asksForSomeone(told) ? "\n\nA photo of the family's own place or object goes with the scene: say nothing of what that looks like." : ""}`,
 		schema: WRITTEN,
 	};
 }
@@ -356,8 +374,12 @@ export class FakeWriter implements Writer {
 	readonly model = "fake";
 	readonly highest = 0;
 
-	async write({ label, kind }: Told, language: SpokenLanguage, withPhoto: boolean) {
-		const withCharacter = !withPhoto && !neverWithAChild(label);
+	async write({ label, kind, wish }: Told, language: SpokenLanguage, withPhoto: boolean) {
+		const withCharacter = !(withPhoto && wish === undefined) && !neverWithAChild(label);
+		if (wish !== undefined) {
+			const value = { kind: kind ?? ("action" as const), withCharacter, scene: wish, shown: wish, aliases: [label] };
+			return { value, cost: 0 };
+		}
 		const scene = withCharacter
 			? `The child stands, seen from the front, in {their} {top} and {bottom}, and shows with both hands: ${label}.`
 			: `The place or the object, seen from the front, with nobody: ${label}.`;

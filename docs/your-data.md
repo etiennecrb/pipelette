@@ -4,14 +4,17 @@ Everything an installation owns is in one database, on your machine. This page l
 
 | What | Where it goes | When |
 | --- | --- | --- |
-| The scene, the character's reference picture, what an adult, another child or a place of the family looks like, the picture to fix | The address of `IMAGES` | An adult generates, retries or fixes |
+| The scene, the character's reference picture, what an adult, another child or a place of the family looks like, the picture to change or to draw again and what you ask to change | The address of `IMAGES` | An adult has a picture drawn, changed or updated |
 | A photo of a real place or thing, a drawing to start a character from | The address of `IMAGES` | Only if you add one. The page names the address. It is deleted here once you have chosen, or after a day, and nothing more is then drawn from it |
-| The concept you type, and the names and looks of your places | The address of `WRITER` | A scene is written |
+| The concept you type, the picture you describe, and the names and looks of your places | The address of `WRITER` | A scene is written |
+| What you write about the child, an adult, another child or a place, and what the others look like | The address of `WRITER` | You save it, or press **Complete and reword for me** |
+| What you typed about them, or asked to change, to be put in English | The address of `WRITER` | The first picture that needs it |
+| The concept of a picture you upload, never the picture | The address of `WRITER` | You add it as a card, to find the words that lead to it |
 | Each generated picture, with its concept, its scene and the reference | The address of `REVIEWER` | A picture arrives |
 | The sound, and the words of your bank if `vocabularyField` is set | The address of `TRANSCRIPTION` | Someone holds the microphone button, or speaks while continuous listening is on |
 | What was said, as text, and your cards' names | The address of `MATCHER` | No card has the words. What is denied or over is left out |
 
-The name you give someone of the family stays here, unless a phrase you type has it, such as "un câlin à papi". The name of a place is sent, so write "maison" rather than an address.
+The name you give someone of the family stays here, unless the concept you type has it, such as "un câlin à papi". In a picture you describe, or a change you ask for, it is replaced by what that person looks like. A name that is also a word, such as Rose, is found by its capital letter. The name of a place is sent, so write "maison" rather than an address.
 
 Nothing else leaves it: no statistics, no update check, no library loaded from elsewhere.
 
@@ -42,6 +45,6 @@ It is off until the owner allows it on the **Settings** page, which names the ad
 
 ## Who sees what
 
-Everyone in the family sees the whole studio and the live display. Only the owner changes the settings and the recipe. Whoever has the machine can read the database.
+Everyone in the family sees the whole studio and the live display. Only the owner changes the settings, the family and the places. Whoever has the machine can read the database.
 
 With Cloudflare Access, the traffic is decrypted at Cloudflare. With Tailscale, only your devices can read it.

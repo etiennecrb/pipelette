@@ -1,7 +1,10 @@
-// The interface's languages, and what is written alike in each place.
+// The interface's languages, and what is written or read alike in each place.
 
 export const LANGUAGES = ["en", "fr"] as const;
 export type Language = (typeof LANGUAGES)[number];
+
+/** Each language's name in English, as a request to a model names it. */
+export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", fr: "French" };
 
 export function isLanguage(value: unknown): value is Language {
 	return (LANGUAGES as readonly unknown[]).includes(value);
@@ -30,6 +33,13 @@ export function preferredLanguage(header: string | undefined): Language {
 	}
 	return preferred ?? "en";
 }
+
+/** `text` on one line, as it is kept and compared. */
+export const onOneLine = (text: string): string => text.replaceAll(/\s+/g, " ").trim();
+
+/** `text` without case or accents, as the words of a rule look for it. */
+export const plain = (text: string): string =>
+	text.toLowerCase().normalize("NFD").replaceAll(/\p{M}/gu, "").replaceAll("œ", "oe");
 
 /** The locale dates and numbers are written in: French, or English with the day before the month. */
 export function locale(language: Language): string {

@@ -2,40 +2,48 @@
 
 A picture helps when it is **always the same one for the same thing**. A small bank that never changes is worth more than a large one that does.
 
-## 1. Say who is in the pictures
+## 1. The first steps
 
-The first time, the studio asks who is in the pictures. First the child:
+The first time, the studio asks for three things, in this order, and opens once the first two are done.
 
-- **The starter character**, an invented child, comes with five pictures. Look at each one, and keep those you like.
-- **Your own**: describe an invented child, or start from a drawing, get four proposals, and choose one. Give a drawing, never a photo of a child.
+**The child in the pictures.** It is an invented child, never yours: give a description or a drawing, never a photo.
 
-The picture you choose goes with every request that shows the child, and keeps it the same from one picture to the next. Choose well: a new one, on the **Character** page, is for the next pictures only, and the cards you have keep theirs.
+- **A child who is ready** comes with more than forty pictures that you can use at once.
+- **A child of your own**: say in a few words what they look like, and press **Complete and reword for me** to have the form filled in. Four portraits are drawn, and you choose one. Every picture is drawn from it.
 
-Then **the adults of the family**: whoever is with the child day to day, one parent or more, a grandparent, a nanny. Give each the name you use, and say in your own language what they look like: the hair, the glasses, and always the same clothes, in colours the child does not wear. They then look alike in every picture. Nothing is drawn before you have described one.
+**Who is around the child.** One adult at least, whoever is with the child day to day: a parent, a grandparent, a nanny. Then other children if you like: a brother, a sister, a cousin. Two adults come with the ready pictures: keep them, change them or remove them.
 
-They take turns in the pictures that need an adult. When a phrase names one, such as "un câlin à papi", that one is there. To choose, use **Adult, if one is needed** when you make a picture, or the pencil on a picture to draw it again with someone else.
+Give each the name the child uses. It stays on your machine. Then say what they look like, in your language: the hair, then the top, the bottom and the shoes, each with its colour. **Complete and reword for me** does it from a few words too. Before a description is used, it is looked at once: two garments of the same colour, or hair that is not described, are pointed out with a suggestion. You have the last word: press the button again to go on as it is.
 
-**Other children** are up to you: a big brother, a little sister, a cousin. Describe them in the same way. They take no turns: one is in a picture when the phrase names them, such as "jouer avec ton grand frère" with the name you gave, or when you choose them under **Other child**. The picture stays about your character, who is nearer. They are never at the pool, where your character is alone.
+**The first pictures.** Those that show the child and the people you chose are ready, and are added at once. Those that show someone else can be **drawn again with your family**: same scene, same pose, and each one waits for you in **Review**. You can skip this step: the list stays in **New picture**.
 
-The child's clothes are chosen there too, once: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the swimsuit. They are then the same in every picture. Let each colour carry one idea, as the starter does: green to go outside, pink for the cold, purple for the night, orange for the water.
+### Later
 
-**Places** stay the same too. The first time a picture shows one, such as a forest, its look is kept, and every later picture there has that same forest. Under **Places**, on the **Character** page, you can read each one, change it for the next pictures, or describe your own before drawing it: your house, your park.
+**Family** and **Places**, in the menu, have a page for each person and each place.
 
-## 2. Start from the ideas
+- **Adults** are in a picture when your words name them, such as "un câlin à papi". When a scene needs an adult and you name none, the app takes one of them, each in turn. To choose, open **Which adult is with the child?** when you ask for a picture.
+- **Other children** are in a picture only when your words name them, or when you choose them. They are never at the pool, where your character is alone.
+- **The clothes** are chosen once, with the child: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the suit for the pool. They are then the same in every picture. Let each colour carry one idea, as the ready child does: green to go outside, pink for the cold, purple for the night, orange for the water.
+- **A place** keeps its look from the first time a picture shows it. Change it on **Places**, or describe your own kitchen or your own park there before any picture is drawn.
 
-**Ideas**, a tab of **New picture**, has everyday concepts whose scenes are already written, for any character. Tick those your child needs now, look at the total cost, and generate. A dozen is a good start.
+**When someone or a place changes**, the cards you have stay as they are. **Family**, **Places** and **Bank** then say how many show them as before. Tick those you want to update: each is drawn again with the same scene and the same pose, and replaces its card only once you have looked at it. A card's own page has it too, under **Update the people and the place**.
 
-## 3. Make a picture
+## 2. Make a picture
 
-**New picture**: write what you say to the child, such as "se brosser les dents", and click **Generate**. The scenes, the spoken words and the checks are taken care of. The highest cost shows before you click.
+**New picture**: write what you say to the child, such as "se brosser les dents", and press **Draw**. The scenes, the words that lead to the card and the checks are taken care of.
 
-Three pictures arrive, best first, each a different idea of the same thing. For a place or a thing, such as "la boulangerie", some show it alone and some with the child: choose the one your child understands. One that fails a check is drawn once more by itself, with its scene made clearer, and the first one goes under **Set aside by the check**.
+- **The picture you have in mind** is optional. Leave it empty, and three pictures arrive, each a different idea of the same thing. Describe what you want, in your own words, and one picture is drawn from that.
+- For a place or a thing of your own, such as your swimming pool, **start from a photo** of it. Nobody may be in it. One picture is then made. The photo goes to the picture provider and is deleted once you have chosen, or after a day.
 
-For a place or a thing of your own, such as your swimming pool, add a photo of it. Nobody may be in it. One picture is then made, of that place. The photo goes to the picture provider and is deleted once you have chosen, or after a day.
+Each picture has its place on the page from the start, and says what is happening to it: a scene is thought of, it is drawn, it is checked. One that fails a check is drawn once more by itself, in the same place, and the first try stays in a fold under it. You can leave the page: the pictures wait in **Review**.
+
+What the day has cost shows at the bottom of the menu, against the most you allow.
+
+For a place or a thing, such as "la boulangerie", some ideas show it alone and some with the child: choose the one your child understands.
 
 A child is never drawn in the bath, on the toilet or undressed: the place or the object is drawn, with nobody. At the pool or the beach, the child wears a one-piece suit with short sleeves, from the neck to the knees. Only its colour can be chosen.
 
-## 4. Choose
+## 3. Choose
 
 Look at each picture large, and at card size: details vanish when it is small. The flags are a machine's: it misses some, and approves nothing. Only you decide.
 
@@ -43,41 +51,49 @@ Look at each picture large, and at card size: details vanish when it is small. T
 - Would your child see the action at a glance, without the word?
 - Could it be taken for another card? The closest ones are shown below.
 
+A picture you add can be cropped first: pinch or use the wheel to zoom, and drag it under the frame.
+
 A try that stopped, or that gave no picture, waits on **Review** too: open it to see why.
 
 When none is right:
 
-- **Other ideas**: three more, unlike those you have seen. Without a writer, or with a photo, it is **Retry**: one new picture of the same scene.
-- **Fix**, on one picture: tick what is wrong, and the rest stays the same.
-- **Edit the scene**, the pencil on a picture: write that picture's scene otherwise, in your language, and one new picture is made. The earlier ones stay. `{haut}` or `{manteau}` stand for the clothes of the **Character** page, and the name of someone you described there puts them in the picture.
+- **Change a detail**, on one picture: say it in your own words, such as "remove the lamp" or "the bowl is blue", or tick what is wrong. The rest of the picture stays the same, and the one you had is kept.
+- **Describe the picture I want**: say what you have in mind, and one new picture is drawn from it. The names of your family are understood.
+- **Other ideas**: three more, unlike those you have seen. Without a writer, or with a photo, it is **Draw it again**: one new picture of the same scene.
+
+A card that is in the bank has the same choices, under **Change the picture**. What you ask for there waits in **Review**, and the card stays as it is until you replace it.
 
 A scene that works says where each hand is and what it holds, at the start or the end of the gesture, never in its middle. A coat being put on gives a third arm; a zip being pulled up does not.
 
 **All pictures**, in the menu, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as rejected or set aside by the check, and by fault. Each one says what was noticed, the scene it was drawn from and the full request. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
 
-## 5. Abstract words, and pictures of your own
+## 4. Abstract words, and pictures of your own
 
 Pipelette is for what can be seen: actions above all, then places and objects. "Encore", "attends" or "fini" have no scene. Say them with a sign instead, such as those of the LSF, the French sign language: your hands are always there, and need no picture.
 
-**Upload**, a tab of **New picture**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
+**Upload a picture**, on **New picture**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
 
-When you **Generate** an abstract word, the studio stops before it draws anything and suggests a sign. From there:
+When you ask for an abstract word, the studio stops before it draws anything and suggests a sign. From there:
 
 - **Sign it**, and leave the page: nothing waits on **Review**. Typing the word again brings the suggestion back.
 - **Upload a picture** of your own, which is then a "Core word": the live display leaves it out when a concrete word is said with it.
 - **Draw it anyway**: the child makes a gesture, which is not the sign.
+- **Describe the picture I want**: what you have in mind is drawn without asking, and so is a photo.
 
-The writer says which words are abstract, and it can be wrong: draw it anyway then, or choose another kind under **Scene and words** before you generate. A scene you wrote, or a photo, is drawn without asking.
+The writer says which words are abstract, and it can be wrong: draw it anyway then. The kind of a card can be changed on its page.
 
-## 6. The words you say
+## 5. The words you say
 
-Each card lists the other ways you say it, one a line. Hearing one of them shows the card too. Add your family's own words. One phrase leads to one card only.
+There is nothing to fill in. The words that lead to a card are found for you, and when no card has the words that were said, a model looks for one that means the same: "on va au jardin" shows "parc". That takes about a second, where a word of the card is instant, and it shows nothing when it hesitates.
 
-When no card has the words, a model looks for one that means the same: "on va au jardin" shows "parc". It takes about a second, where a listed word is instant, and it shows nothing when it hesitates. For words you say often, add them to the card.
+A card's page has two short lists, closed until you need them:
+
+- **Also shows for**: a word or two of your family's own, such as the name you give a cuddly toy. One word leads to one card only.
+- **Never shows for**: words that would show the card at the wrong time, such as "voiture de police" on the card "voiture".
 
 What the live display heard without finding a card is listed on **New picture**, until the app restarts. It is the best list of what to make next.
 
-## 7. Use it
+## 6. Use it
 
 Open `/live` on a tablet, propped up in front of the child.
 

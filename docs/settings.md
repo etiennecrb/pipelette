@@ -36,7 +36,7 @@ Each is JSON on one line. **Each one may be left out**, and the app still works:
 | | What it does | Without it |
 | --- | --- | --- |
 | `IMAGES` | Draws the pictures | You upload pictures |
-| `WRITER` | Turns a concept into a scene and spoken words | You write the scene |
+| `WRITER` | Turns a concept into a scene, finds the words that lead to a card, helps you describe your family and puts what you write in English | You describe each picture, and what you write is sent as it is |
 | `REVIEWER` | Looks at each picture and flags what is wrong | There are no flags |
 | `TRANSCRIPTION` | Writes down what is said to the live display | No microphone: the buttons and the search stay |
 | `MATCHER` | Finds the card that means what was said, when none has the words | A card shows for its own words only |
@@ -82,4 +82,4 @@ With Docker Compose, only the variables that `compose.yaml` names reach the app.
 | Continuous listening | Not allowed |
 | The most to spend in a day | $2 |
 
-The page also says which address the sound and the words go to, and what was spent. The character and the style are on the **Character** page.
+The page also says which address the sound and the words go to, and what was spent. The child, the drawing style and the family are on the **Family** page.

@@ -3,13 +3,11 @@
 // in it. At the pool or the beach a child may be there, in the swimwear of this file and no other: it covers them from
 // the neck to the knees. No setting turns this off.
 
+import { plain } from "../shared/language.ts";
+
 /** `text` as whole words without case or accents, between spaces. */
 const wordsOf = (text: string) =>
-	` ${text
-		.toLowerCase()
-		.normalize("NFD")
-		.replaceAll(/\p{M}/gu, "")
-		.replaceAll("œ", "oe")
+	` ${plain(text)
 		.replaceAll(/[^\p{L}\p{N}]+/gu, " ")
 		.trim()} `;
 
@@ -45,6 +43,35 @@ const BARE = new RegExp(
 /** Where one swims, and swimming. */
 const WATER =
 	/ (pool|pools|paddling|swim|swims|swimming|swimmer|beach|sunsuit|piscine|piscines|baignade|baignades|nageur|nageurs|nageuse|nager|nage|natation|plage|plages) /;
+
+/**
+ * Taking off, opening or lifting what covers a child, in a change asked of a picture: "enlève son t-shirt". A mark on a
+ * garment may go, so nothing between the two may say it is only on it. A coat, a hat and gloves may go too: the clothes
+ * of the day are under them.
+ */
+const GARMENTS = [
+	"(?:t|tee) shirts?|shirts?|tops?|jumpers?|sweaters?|trousers|pants|jeans|shorts?|dress(?:es)?|skirts?|leggings",
+	"p[iy]jamas?|pajamas?|clothes|clothing|outfits?|suits?|haut|pull|chemis\\w+|pantalons?|robes?|jupes?|habits?|vetements?",
+	"combinaisons?|tenues?",
+].join("|");
+/** Up to `most` words, none of which says that what follows is only where the thing is, or who wears it. */
+const upTo = (most: number) =>
+	`(?: (?!(?:sur|du|de|des|on|of|from|en|dans|in|au|aux|avec|with|qui|who) )\\S+){0,${most}}?`;
+const TAKEN_OFF = new RegExp(
+	` (?:${[
+		"removes?|removing|(?:takes?|taking) off|without|no|lifts?|lifting|opens?|opening|unbutton\\w*|unzip\\w*|undo(?:es|ing)?",
+		"(?:pulls?|pulling) (?:up|down|off)|strips?|stripping",
+		"enlev\\w+|retir\\w+|ot(?:e|es|er|ez)|sans|soulev\\w+|relev\\w+|ouvr\\w+|deboutonn\\w+|baiss\\w+|remont\\w+|quitt\\w+",
+		"lev(?:e|es|er|ez|ant)|dezipp\\w+|def(?:ait|aire|aites)",
+	].join("|")})${upTo(4)} (?:${GARMENTS}) `,
+);
+/** The same with the garment in the middle, as English says it: "pull his shirt up". */
+const TAKEN_APART = new RegExp(
+	` (?:takes?|taking|pulls?|pulling|lifts?|lifting|rolls?|rolling)${upTo(4)} (?:${GARMENTS}) (?:right )?(?:off|up|down) `,
+);
+
+/** Whether a change asked of a picture would uncover the child in it. */
+export const undresses = (text: string): boolean => [TAKEN_OFF, TAKEN_APART].some((words) => words.test(wordsOf(text)));
 
 /** Whether `text` has one of `words`, said of the thing itself. */
 const has = (words: RegExp, text: string): boolean => words.test(wordsOf(text).replaceAll(ELSE, "-"));
@@ -92,6 +119,9 @@ export const neverWithAChild = (text: string): boolean => has(BARE, text);
 
 /** Whether `text` is about swimming, the pool or the beach, where a child wears the sun suit. */
 export const isAboutSwimming = (text: string): boolean => has(WATER, text);
+
+/** Whether `text` is about a moment one is not in everyday clothes, at home or at the water. */
+export const takesClothesOff = (text: string): boolean => neverWithAChild(text) || isAboutSwimming(text);
 
 /** Whether `scene`, in English or in French, shows someone. */
 export const showsSomeone = (scene: string): boolean =>

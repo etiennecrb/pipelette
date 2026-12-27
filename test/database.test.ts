@@ -81,6 +81,24 @@ test("migration 5 leaves a scene from before as it was, shown as it was written"
 	db.close();
 });
 
+test("migration 6 keeps every batch and concept from before, with nothing asked for and no word to avoid", () => {
+	const path = join(dir, "asked.sqlite");
+	const old = new Database(path, 5);
+	old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES ('sauter', 'sauter', 'action', :NOW)", {
+		NOW,
+	});
+	old.run("INSERT INTO batches (concept_id, wanted, created_by, created_at) VALUES (1, 3, 'a@example.org', :NOW)", {
+		NOW,
+	});
+	old.close();
+	const db = new Database(path);
+	assert.deepEqual(db.all("SELECT wanted, asked, model_id AS model FROM batches"), [
+		{ wanted: 3, asked: null, model: null },
+	]);
+	assert.deepEqual(db.all("SELECT label, avoid FROM concepts"), [{ label: "sauter", avoid: "[]" }]);
+	db.close();
+});
+
 test("a database from a newer Pipelette is refused and left as it is", () => {
 	const path = join(dir, "newer.sqlite");
 	const db = new Database(path);

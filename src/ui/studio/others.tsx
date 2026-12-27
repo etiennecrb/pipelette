@@ -1,7 +1,6 @@
-// The studio's smaller pages: the starter's concepts, printing and the settings.
+// The studio's smaller pages: the pictures that come with the app, printing and the settings.
 
 import type { Card } from "../../bank/bank.ts";
-import { KINDS } from "../../bank/bank.ts";
 import { APP_NAME_MAX, DAILY_LIMIT_MAX, type Settings } from "../../bank/settings.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { StarterConcept } from "../../recipe/recipes.ts";
@@ -9,97 +8,83 @@ import { dollars, LANGUAGES, type Language, locale } from "../../shared/language
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Page } from "../page.tsx";
 import { PictureView } from "../picture.tsx";
-import { GRID, kindName } from "./bank.tsx";
-import { Check, Fold, type Frame, Heading, STUDIO_SCRIPTS, Studio, Tip } from "./layout.tsx";
+import { CardPick, GRID } from "./bank.tsx";
+import { SendTicked, TickAll } from "./family.tsx";
+import { Check, Fold, type Frame, Heading, STUDIO_SCRIPTS, Studio, Tip, WordChips } from "./layout.tsx";
 import { AddPage } from "./new.tsx";
 
-export function StarterPage({
-	frame,
-	concepts,
-	inBank,
-	withPictures,
-	canDraw,
-	costEach,
-	left,
-}: {
-	frame: Frame;
-	concepts: readonly StarterConcept[];
-	/** The labels that have a card already. */
-	inBank: ReadonlySet<string>;
-	/** The recipe is the starter's own, whose pictures come with it. */
-	withPictures: boolean;
+/** The concepts that come with the app and have no card yet, by what there is to do for each. */
+export type StarterView = {
+	/** Their pictures show this family, or nobody: they can be cards at once. */
+	ready: readonly StarterConcept[];
+	/** Their pictures show another family: they are drawn again, the same, with this one. */
+	redraw: readonly StarterConcept[];
+	/** They have no picture yet. */
+	draw: readonly StarterConcept[];
 	canDraw: boolean;
-	costEach: number;
-	/** What the day's limit leaves. */
-	left: number;
-}) {
-	const { language } = frame;
-	const drawn = withPictures
-		? concepts.filter(({ label, picture }) => picture !== undefined && !inBank.has(label))
-		: [];
-	const toDraw = concepts.filter(({ label }) => !inBank.has(label) && !drawn.some((other) => other.label === label));
-	return (
-		<AddPage frame={frame} at="/studio/starter">
-			{drawn.length > 0 && (
-				<form class="mb-12 grid gap-4" hx-post="/studio/starter/pictures">
-					<h2 class="text-lg font-semibold">{t(language, "starterPictures")}</h2>
-					<div class={GRID}>
-						{drawn.map(({ label, picture }) => (
+};
+
+/** The three groups in one form, with one button. `first`: one of the first steps, which goes on from there. */
+export function Ready({ view, first = false, language }: { view: StarterView; first?: boolean; language: Language }) {
+	const { ready, redraw, draw, canDraw } = view;
+	const group = (concepts: readonly StarterConcept[], title: Text, text: Text, ticked: boolean, disabled = false) =>
+		concepts.length === 0 ? null : (
+			<fieldset class="grid gap-4" data-ticks>
+				<legend class="sr-only">{t(language, title)}</legend>
+				<div class="flex flex-wrap items-end justify-between gap-2">
+					<div>
+						<h2 class="text-lg font-semibold">{t(language, title)}</h2>
+						<p class="max-w-prose text-sm text-muted-foreground">{t(language, text)}</p>
+					</div>
+					{!disabled && <TickAll language={language} />}
+				</div>
+				<div class={concepts === draw ? "flex flex-wrap gap-2" : GRID}>
+					{concepts.map(({ label, picture }) =>
+						concepts === draw ? (
+							<label class="chip">
+								<input class="sr-only" type="checkbox" name="label" value={label} disabled={disabled} />
+								{label}
+							</label>
+						) : (
 							<label class="tile tile-pick">
-								<input class="input" type="checkbox" name="label" value={label} checked />
-								<img class="aspect-square w-full" src={`/studio/starter-pictures/${picture}`} alt="" />
+								<input class="input" type="checkbox" name="label" value={label} checked={ticked} disabled={disabled} />
+								<img
+									class="aspect-square w-full"
+									src={`/studio/starter-pictures/${picture}`}
+									alt=""
+									loading="lazy"
+									data-before={concepts === redraw ? "true" : undefined}
+								/>
 								<span class="tile-word">{label}</span>
 							</label>
-						))}
-					</div>
-					<button class="btn w-fit" type="submit">
-						{t(language, "starterKeep")}
-					</button>
-				</form>
-			)}
-			{toDraw.length > 0 && (
-				<form class="grid gap-5" hx-post="/studio/starter/generate" hx-disabled-elt="find button[type=submit]">
-					<h2 class="text-lg font-semibold">{t(language, "starterDraw")}</h2>
-					<div class="flex flex-wrap gap-x-16 gap-y-6">
-						{KINDS.map((kind) => [kind, toDraw.filter((concept) => concept.kind === kind)] as const)
-							.filter(([, some]) => some.length > 0)
-							.map(([kind, some]) => (
-								<fieldset class="min-w-40">
-									<legend class="mb-1 text-sm text-muted-foreground">{kindName(kind, language)}</legend>
-									{some.map(({ label }) => (
-										<label class="flex items-center gap-2.5 py-1.5">
-											<input
-												class="input"
-												type="checkbox"
-												name="label"
-												value={label}
-												data-cost={costEach}
-												disabled={!canDraw}
-											/>
-											{label}
-										</label>
-									))}
-								</fieldset>
-							))}
-					</div>
-					{canDraw ? (
-						<div class="flex flex-wrap items-center gap-3">
-							<button class="btn" data-variant={drawn.length > 0 ? "outline" : undefined} type="submit">
-								{t(language, "starterGenerate")}
-							</button>
-							<p class="text-sm text-muted-foreground">
-								<output data-total={t(language, "starterTotal")}>
-									{t(language, "starterCost", { each: dollars(costEach, language) })}
-								</output>{" "}
-								{t(language, "starterLeft", { left: dollars(left, language) })}
-							</p>
-						</div>
-					) : (
-						<p>{t(language, "starterCannot")}</p>
+						),
 					)}
-				</form>
-			)}
-			{drawn.length + toDraw.length === 0 && <p>{t(language, "starterAll")}</p>}
+				</div>
+			</fieldset>
+		);
+	return (
+		<form class="grid gap-12" hx-post="/studio/starter" hx-disabled-elt="find .send-ticked button" data-ticks>
+			{first && <input type="hidden" name="first" value="1" />}
+			{group(ready, "starterReady", "starterReadyText", true)}
+			{group(redraw, "starterRedraw", canDraw ? "starterRedrawText" : "starterCannot", false, !canDraw)}
+			{group(draw, "starterDraw", canDraw ? "starterDrawText" : "starterCannot", false, !canDraw)}
+			<SendTicked text="starterTake" language={language}>
+				{first && (
+					<a class="btn" data-variant="outline" href="/studio/start?step=done">
+						{t(language, "startSkip")}
+					</a>
+				)}
+			</SendTicked>
+		</form>
+	);
+}
+
+export function StarterPage({ frame, view }: { frame: Frame; view: StarterView }) {
+	const { language } = frame;
+	const none = view.ready.length + view.redraw.length + view.draw.length === 0;
+	return (
+		<AddPage frame={frame} at="/studio/starter">
+			{none ? <p>{t(language, "starterAll")}</p> : <Ready view={view} language={language} />}
 		</AddPage>
 	);
 }
@@ -114,26 +99,20 @@ export function PrintPage({ frame, cards }: { frame: Frame; cards: readonly Card
 					<p>{t(language, "printNothing")}</p>
 				</>
 			) : (
-				<form method="get" action="/studio/print/sheet">
-					<Heading title={t(language, "print")} tip={t(language, "printTip")}>
-						<div class="flex flex-wrap items-center gap-4">
-							<Check name="word" checked>
-								{t(language, "printWord")}
-							</Check>
-							<button class="btn" type="submit">
-								{t(language, "printOpen")}
-							</button>
-						</div>
-					</Heading>
+				<form class="grid gap-5" method="get" action="/studio/print/sheet" data-ticks>
+					<Heading title={t(language, "print")} text={t(language, "printText")} />
+					<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+						<TickAll language={language} />
+						<Check name="word" checked>
+							{t(language, "printWord")}
+						</Check>
+					</div>
 					<div class={GRID}>
 						{cards.map((card) => (
-							<label class="tile tile-pick">
-								<input class="input" type="checkbox" name="card" value={card.id} />
-								<PictureView shown={card} label={card.label} from="/studio" />
-								<span class="tile-word">{card.label}</span>
-							</label>
+							<CardPick card={card} name="card" value={card.id} />
 						))}
 					</div>
+					<SendTicked text="printOpen" language={language} />
 				</form>
 			)}
 		</Studio>
@@ -183,7 +162,7 @@ export type ProviderLine = { name: Text; text: string };
 /** A setting's words beside its control, or above it on a phone. */
 function Row({ id, label, tip, children }: { id: string; label: string; tip?: string; children: unknown }) {
 	return (
-		<div class="grid items-center gap-x-8 gap-y-2 sm:grid-cols-[1fr_16rem] sm:has-[textarea]:items-start">
+		<div class="grid items-center gap-x-8 gap-y-2 sm:grid-cols-[1fr_16rem] sm:has-[.word-chips]:items-start">
 			<div class="flex items-center gap-1.5">
 				<label for={id}>{label}</label>
 				{tip !== undefined && <Tip>{tip}</Tip>}
@@ -260,9 +239,7 @@ export function SettingsPage({
 					<section class={section}>
 						<h2 class={heading}>{t(language, "live")}</h2>
 						<Row id="quickButtons" label={t(language, "quickButtons")} tip={t(language, "quickButtonsTip")}>
-							<textarea id="quickButtons" class="textarea" name="quickButtons" rows={4} disabled={disabled}>
-								{settings.quickButtons.join("\n")}
-							</textarea>
+							<WordChips id="quickButtons" words={settings.quickButtons} language={language} disabled={disabled} />
 						</Row>
 						<Check name="showWord" checked={settings.showWord} disabled={disabled}>
 							{t(language, "showWord")}
@@ -277,7 +254,7 @@ export function SettingsPage({
 							</p>
 						</div>
 					</section>
-					<section class={section}>
+					<section id="spending" class={section}>
 						<h2 class={heading}>{t(language, "spending")}</h2>
 						<Row id="dailyLimit" label={t(language, "dailyLimit")} tip={t(language, "dailyLimitTip")}>
 							<input

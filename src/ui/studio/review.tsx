@@ -1,15 +1,32 @@
-import type { Child } from "hono/jsx";
+// The pictures to decide on. Each idea keeps one place on the page from the moment it is asked for: what is being done
+// for it is said there, and a picture with a fault stays in sight, with its reason, until the next one takes its place.
+
 import type { Card, Concept } from "../../bank/bank.ts";
-import { type Batch, type Candidate, isSuggestion, type SceneRow, SUGGESTION } from "../../generate/batches.ts";
-import { DEFECTS, type Defect, defectsOf, failed, type Question } from "../../generate/checks.ts";
+import { type Batch, type Candidate, isEdit, isSuggestion, SUGGESTION } from "../../generate/batches.ts";
+import { DEFECTS, type Defect, defectsOf, failed, isFaulty, type Question } from "../../generate/checks.ts";
+import { ASKED_MAX } from "../../generate/harness.ts";
+import { isBusy, type Slot, slotsOf } from "../../generate/slots.ts";
 import { type Text, t } from "../../i18n.ts";
-import { relativeIn, SCENE_MAX } from "../../recipe/prompt.ts";
-import { type Character, ROLES } from "../../recipe/recipes.ts";
-import { dollars, type Language } from "../../shared/language.ts";
+import type { Family, Role } from "../../recipe/recipes.ts";
+import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { CardTile, Credits, CropButton, Empty, GRID } from "./bank.tsx";
-import { Check, CropFields, Field, Fold, type Frame, Heading, Studio, Warning } from "./layout.tsx";
+import { CardTile, Credits, Empty } from "./bank.tsx";
+import {
+	Choice,
+	CropButton,
+	CropDialog,
+	CropInputs,
+	Dialog,
+	Field,
+	Fold,
+	type Frame,
+	Gauge,
+	Heading,
+	Studio,
+	Waiting as WaitingCount,
+	Warning,
+} from "./layout.tsx";
 
 const DEFECT_TEXT = {
 	hands: "defectHands",
@@ -33,44 +50,43 @@ const QUESTION_TEXT = {
 	fully_dressed: "checkDressed",
 } as const satisfies Record<Question, Text>;
 
-/** A scene, and its words for the person who may change it. */
-type ShownScene = SceneRow & { words: string };
+/** A drawing of an idea, with its picture and what was asked for, in the words of whoever reads it. */
+export type Shot = Candidate & { shown: Shown | undefined; words: string | undefined };
+
+/** One idea, with the pictures of its drawings. */
+export type Idea = Slot<Shot>;
 
 /** A batch with what the page shows of it. */
 export type BatchView = {
 	batch: Batch;
-	/** The most its pictures may cost, when none is drawn yet. */
-	cost: number;
-	candidates: readonly (Candidate & { shown: Shown | undefined; scene: ShownScene | undefined })[];
+	candidates: readonly Shot[];
+	/** What a person asked for, with the names of the family in it. */
+	asked: string | undefined;
+	/** The picture an edit started from. */
+	before: Shown | undefined;
 };
 
 export type ReviewView = {
 	concept: Concept;
 	card: Card | undefined;
 	batches: readonly BatchView[];
-	/** Whether there is a scene to draw from yet, and whether another try brings ideas it has not had. */
-	hasScene: boolean;
+	/** Whether another try brings ideas it has not had. */
 	otherIdeas: boolean;
 	hasPhoto: boolean;
 	canDraw: boolean;
-	/** Who may be with the child, in a changed scene. */
-	family: Pick<Character, "adults" | "siblings">;
-	/** The most another try may cost, and one picture from a changed scene. */
-	cost: number;
-	oneCost: number;
-	fixCost: number;
+	/** Whether pictures of it wait for a person: the page then belongs to those to decide on, or else to its card. */
+	waiting: boolean;
 	/** The daily limit, which a paused batch may name. */
 	limit: number;
-	/** What the page was drawn from: a poll that finds the same changes nothing. */
-	version: string;
+	/** What each part of the page was drawn from, by its id: a poll brings only what changed since. */
+	versions: ReadonlyMap<string, string>;
 };
 
 /** What the reviewer found wrong, or that it could not look. Nothing when it found nothing: it misses some. */
 export function Flags({ candidate, language }: { candidate: Candidate; language: Language }) {
-	const { checks, problem, state } = candidate;
+	const { checks, problem } = candidate;
 	if (checks === undefined) {
-		const waiting = state === "drawn" ? "checking" : "notChecked";
-		return <p class="text-sm text-muted-foreground">{t(language, problem ?? waiting)}</p>;
+		return <p class="text-sm text-muted-foreground">{t(language, problem ?? "notChecked")}</p>;
 	}
 	const flags = failed(checks);
 	return flags.length === 0 ? null : (
@@ -84,243 +100,335 @@ export function Flags({ candidate, language }: { candidate: Candidate; language:
 	);
 }
 
-/** Asks before the picture a child knows changes, with that picture. */
-function ReplaceDialog({ id, card, language }: { id: number; card: Card; language: Language }) {
-	const dialog = `replace-${id}`;
+/** Asks before the picture a child knows changes, with both pictures. */
+function ReplaceDialog({ id, card, shown, language }: { id: number; card: Card; shown: Shown; language: Language }) {
 	return (
-		<dialog id={dialog} class="dialog" aria-labelledby={`${dialog}-title`}>
-			<div>
-				<header>
-					<h2 id={`${dialog}-title`}>{t(language, "replaceTitle", { label: card.label })}</h2>
-					<p>{t(language, "replaceHint")}</p>
-				</header>
-				<PictureView shown={card} label={card.label} from="/studio" class="mx-auto size-48" />
-				<footer>
-					<button class="btn" data-variant="outline" type="button" data-close>
-						{t(language, "keepCard")}
-					</button>
-					<button class="btn" type="submit" form={`approve-${id}`}>
-						{t(language, "replaceCard")}
-					</button>
-				</footer>
+		<Dialog
+			id={`replace-${id}`}
+			title={t(language, "replaceTitle", { label: card.label })}
+			text={t(language, "replaceHint")}
+		>
+			<div class="grid grid-cols-2 gap-3 text-center text-sm text-muted-foreground">
+				<figure class="grid gap-1.5">
+					<PictureView shown={card} label={card.label} from="/studio" class="aspect-square w-full rounded-lg" />
+					<figcaption>{t(language, "today")}</figcaption>
+				</figure>
+				<figure class="grid gap-1.5" data-cropped={`approve-${id}`}>
+					<PictureView shown={shown} label={card.label} from="/studio" class="aspect-square w-full rounded-lg" />
+					<figcaption>{t(language, "next")}</figcaption>
+				</figure>
 			</div>
-		</dialog>
+			<footer>
+				<button class="btn" data-variant="outline" type="button" data-close>
+					{t(language, "keepCard")}
+				</button>
+				<button class="btn" type="submit" form={`approve-${id}`}>
+					{t(language, "replaceCard")}
+				</button>
+			</footer>
+		</Dialog>
 	);
 }
 
-/** Rejects in two clicks, the second one saying why. */
-function Reject({ id, language }: { id: number; language: Language }) {
-	const menu = `reject-${id}`;
-	return (
-		<div id={menu} class="dropdown-menu">
-			<button
-				id={`${menu}-trigger`}
-				class="btn w-full"
-				data-variant="outline"
-				data-size="sm"
-				type="button"
-				aria-haspopup="menu"
-				aria-controls={`${menu}-menu`}
-				aria-expanded="false"
-				data-key="r"
-			>
-				{t(language, "reject")}
-			</button>
-			<div data-popover data-align="end" aria-hidden="true">
-				<div role="menu" id={`${menu}-menu`} aria-labelledby={`${menu}-trigger`}>
-					{[...DEFECTS, undefined].map((defect, index) => (
-						<button
-							role="menuitem"
-							type="button"
-							hx-post={`/studio/candidates/${id}/reject`}
-							hx-vals={JSON.stringify({ reason: defect ?? "" })}
-						>
-							{defect === undefined ? t(language, "otherReason") : defectName(defect, language)}
-							<span data-shortcut aria-hidden="true">
-								{index + 1}
-							</span>
-						</button>
-					))}
-				</div>
-			</div>
-		</div>
-	);
-}
-
-/** One more picture, from this one, with what is ticked put right. */
-function Fix({ candidate, cost, language }: { candidate: Candidate; cost: number; language: Language }) {
-	const { id, checks } = candidate;
-	const flagged = defectsOf(checks);
-	return (
-		<div id={`fix-${id}`} class="popover">
-			<button
-				class="btn w-full"
-				data-variant="outline"
-				data-size="sm"
-				type="button"
-				aria-haspopup="dialog"
-				aria-expanded="false"
-				aria-controls={`fix-${id}-form`}
-				data-key="f"
-			>
-				{t(language, "fix")}
-			</button>
-			<div id={`fix-${id}-form`} data-popover aria-hidden="true">
-				<form class="grid gap-3" hx-post={`/studio/candidates/${id}/fix`} hx-disabled-elt="find button[type=submit]">
-					{DEFECTS.map((defect) => (
-						<Check name="defect" value={defect} checked={flagged.includes(defect)}>
-							{defectName(defect, language)}
-						</Check>
-					))}
-					<button class="btn mt-1" data-size="sm" type="submit">
-						{t(language, "fixDo", { cost: dollars(cost, language) })}
-					</button>
-				</form>
-			</div>
-		</div>
-	);
-}
-
-/** What a person can do with a candidate, beside how it looks as a card: add it, have it fixed, or reject it. */
-function Decide({
-	candidate,
+/** Adds a picture to the bank, cropped as it is shown, or has the person confirm that it takes the place of another. */
+function Approve({
+	shot: { id },
 	shown,
-	view,
+	card,
+	main,
+	list = false,
 	language,
 }: {
-	candidate: Candidate;
+	shot: Shot;
 	shown: Shown;
-	view: ReviewView;
+	card: Card | undefined;
+	/** The button that counts most beside the picture, which the keyboard presses too. */
+	main: boolean;
+	/** From the list of all that waits, which then goes on. */
+	list?: boolean;
 	language: Language;
 }) {
-	const { id } = candidate;
-	const { card, canDraw, fixCost } = view;
-	const picture = `candidate-${id}`;
+	const form = `approve-${id}`;
 	return (
 		<>
-			<form id={`approve-${id}`} class="contents" hx-post={`/studio/candidates/${id}/approve`}>
+			<form id={form} class="contents" hx-post={`/studio/candidates/${id}/approve`} hx-disabled-elt="find button">
 				{card !== undefined && <input type="hidden" name="replace" value="1" />}
-				<div id={`crop-${id}`} hidden>
-					<CropFields target={picture} shown={shown} language={language} />
-				</div>
+				{list && <input type="hidden" name="list" value="1" />}
+				<CropInputs />
+				<button
+					class="btn w-full"
+					data-variant={main ? undefined : "outline"}
+					data-size={main ? undefined : "sm"}
+					type={card === undefined ? "submit" : "button"}
+					data-open={card === undefined ? undefined : `replace-${id}`}
+					data-key={main ? "a" : undefined}
+				>
+					<Icon name="check" />
+					{t(language, card === undefined ? "addToBank" : "replaceCard")}
+				</button>
 			</form>
-			<div class="mt-auto flex gap-3">
-				<div class="shrink-0" data-crop-too={picture}>
-					<PictureView
-						shown={shown}
-						label={t(language, "cardSize")}
-						from="/studio"
-						class="size-[4.5rem] rounded-lg bg-card"
-					/>
-				</div>
-				<div class="grid flex-1 grid-cols-2 gap-2">
-					<button
-						class="btn col-span-2"
-						data-variant="outline"
-						data-size="sm"
-						type={card === undefined ? "submit" : "button"}
-						form={card === undefined ? `approve-${id}` : undefined}
-						data-open={card === undefined ? undefined : `replace-${id}`}
-						data-key="a"
-					>
-						{t(language, card === undefined ? "addToBank" : "replaceCard")}
-					</button>
-					{canDraw && <Fix candidate={candidate} cost={fixCost} language={language} />}
-					<Reject id={id} language={language} />
-				</div>
-			</div>
-			{card !== undefined && <ReplaceDialog id={id} card={card} language={language} />}
+			{card !== undefined && <ReplaceDialog id={id} card={card} shown={shown} language={language} />}
 		</>
 	);
 }
 
-/** Opens the panel that changes a picture's scene, with that scene in it. */
-function EditScene({ scene, icon, language }: { scene: ShownScene; icon?: boolean; language: Language }) {
-	const label = t(language, "sceneEdit");
-	const told = {
-		"data-scene": scene.words,
-		"data-character": scene.withCharacter ? "1" : "0",
-		...Object.fromEntries(ROLES.map((role) => [`data-${role}`, relativeIn(role, scene.text) ?? ""])),
-	};
-	return icon === true ? (
-		<button
-			class="btn absolute end-12 top-2"
-			data-variant="ghost"
-			data-size="icon-sm"
-			type="button"
-			aria-label={label}
-			data-tooltip={label}
-			data-side="bottom"
-			data-align="end"
-			{...told}
-		>
-			<Icon name="edit" />
-		</button>
-	) : (
-		<button class="btn" data-variant="outline" data-size="sm" type="button" {...told}>
-			{label}
-		</button>
+/** Changes one thing in a picture: said in the person's words, or ticked among the faults that come often. */
+export function EditDialog({
+	id,
+	path,
+	shown,
+	flagged,
+	target,
+	language,
+}: {
+	id: string;
+	path: string;
+	shown: Shown;
+	/** The faults to tick, those the reviewer found ticked already. None can be when nobody looked for them. */
+	flagged?: readonly Defect[];
+	/** Where the page shows what comes of it. Without one, another page does. */
+	target?: string;
+	language: Language;
+}) {
+	return (
+		<Dialog id={id} title={t(language, "editTitle")} text={t(language, "editHint")} class="sm:max-w-xl">
+			<form
+				class="grid gap-4"
+				hx-post={path}
+				hx-target={target}
+				hx-swap={target === undefined ? undefined : "outerHTML show:window:top"}
+				hx-disabled-elt="find button[type=submit]"
+			>
+				<div class="grid gap-4 sm:grid-cols-[10rem_1fr]">
+					<PictureView
+						shown={shown}
+						label=""
+						from="/studio"
+						class="aspect-square w-full rounded-lg max-sm:mx-auto max-sm:w-40"
+					/>
+					<Field id={`${id}-asked`} label={t(language, "editAsked")} example={t(language, "editExample")}>
+						<textarea id={`${id}-asked`} class="textarea" name="asked" rows={3} maxlength={ASKED_MAX} autofocus />
+					</Field>
+				</div>
+				{flagged !== undefined && (
+					<fieldset class="grid gap-2">
+						<legend class="mb-2 text-sm font-medium">{t(language, "editFaults")}</legend>
+						<div class="flex flex-wrap gap-2">
+							{DEFECTS.map((defect) => (
+								<label class="chip">
+									<input
+										class="sr-only"
+										type="checkbox"
+										name="defect"
+										value={defect}
+										checked={flagged.includes(defect)}
+									/>
+									{defectName(defect, language)}
+								</label>
+							))}
+						</div>
+					</fieldset>
+				)}
+				<footer>
+					<button class="btn" data-variant="outline" type="button" data-close>
+						{t(language, "cancel")}
+					</button>
+					<button class="btn" type="submit">
+						<Icon name="retouch" />
+						{t(language, "editDo")}
+					</button>
+				</footer>
+			</form>
+		</Dialog>
 	);
 }
 
-/** The place of a picture that is not there: still being drawn, or why it will not come, and what to do about it. */
-export function NoPicture({
-	candidate: { state, problem },
+/** Who may be with the child, as choices all in sight. `none` is when nobody was chosen in particular. */
+export function WhoChips({ who: role, family, language }: { who: Role; family: Family; language: Language }) {
+	const people = family[`${role}s`];
+	return people.length === 0 ? null : (
+		<Choice
+			name={role}
+			label={t(language, `${role}With`)}
+			hint={t(language, `${role}Auto`)}
+			options={[
+				{ value: "", label: t(language, "whoAuto") },
+				...people.map(({ id, name }) => ({ value: String(id), label: name })),
+			]}
+			chosen=""
+		/>
+	);
+}
+
+/** Draws the picture a person has in mind, from their own words. */
+export function WishDialog({
+	conceptId,
+	family,
+	target,
 	language,
-	children,
 }: {
-	candidate: Candidate;
+	conceptId: number;
+	family: Family;
+	target?: string;
 	language: Language;
-	children?: Child;
 }) {
-	return state === "waiting" ? (
-		<div class="skeleton aspect-square rounded-xl bg-card" role="img" aria-label={t(language, "drawing")} />
-	) : (
+	return (
+		<Dialog id="wish" title={t(language, "wishTitle")} text={t(language, "wishHint")} class="sm:max-w-xl">
+			<form
+				class="grid gap-5"
+				hx-post={`/studio/concepts/${conceptId}/imagine`}
+				hx-target={target}
+				hx-swap={target === undefined ? undefined : "outerHTML show:window:top"}
+				hx-disabled-elt="find button[type=submit]"
+				data-closes
+			>
+				<Field id="wish-text" label={t(language, "wish")}>
+					<textarea
+						id="wish-text"
+						class="textarea"
+						name="wish"
+						rows={4}
+						maxlength={ASKED_MAX}
+						placeholder={t(language, "wishExample")}
+						required
+						autofocus
+					/>
+				</Field>
+				<WhoChips who="adult" family={family} language={language} />
+				<WhoChips who="sibling" family={family} language={language} />
+				<footer>
+					<button class="btn" data-variant="outline" type="button" data-close>
+						{t(language, "cancel")}
+					</button>
+					<button class="btn" type="submit">
+						{t(language, "wishDo")}
+					</button>
+				</footer>
+			</form>
+		</Dialog>
+	);
+}
+
+const STEPS = ["writing", "drawing", "checking"] as const;
+const STEP_TEXT = {
+	writing: "stepWriting",
+	drawing: "stepDrawing",
+	checking: "stepChecking",
+	redrawing: "stepRedrawing",
+	stopped: "stepStopped",
+} as const satisfies Record<Exclude<Slot["step"], "done">, Text>;
+
+/** How far an idea is: imagined, drawn, checked. */
+function Progress({ step, language }: { step: Exclude<Slot["step"], "done">; language: Language }) {
+	const at = STEPS.indexOf(step === "redrawing" || step === "stopped" ? "drawing" : step);
+	return (
+		<div class="steps" role="status" data-stopped={step === "stopped" ? "true" : undefined}>
+			<p>
+				{step !== "stopped" && <span class="spinner" />}
+				{t(language, STEP_TEXT[step])}
+			</p>
+			<ol aria-hidden="true">
+				{STEPS.map((_, index) => (
+					<li data-done={index < at ? "true" : undefined} data-now={index === at ? "true" : undefined} />
+				))}
+			</ol>
+		</div>
+	);
+}
+
+/** The place of a picture that is not there: on its way, or why it will not come. */
+export function NoPicture({
+	candidate,
+	step = candidate === undefined || candidate.state === "waiting" ? "drawing" : "done",
+	language,
+}: {
+	candidate: Candidate | undefined;
+	step?: Slot["step"];
+	language: Language;
+}) {
+	if (step !== "done") {
+		return (
+			<div class="tile">
+				<div class="awaited" data-step={step}>
+					<Icon name={step === "writing" ? "ideas" : "retouch"} class="size-10" />
+					<Progress step={step} language={language} />
+				</div>
+			</div>
+		);
+	}
+	return (
 		<div class="tile grid aspect-square place-content-center justify-items-center gap-4 p-6 text-center text-sm text-muted-foreground">
-			<p>{t(language, problem ?? "error")}</p>
-			{children}
+			<Icon name="alert" class="size-8 text-attention" />
+			<p>{t(language, candidate?.problem ?? "error")}</p>
 		</div>
 	);
 }
 
 /** Why a batch stopped, with the way to go on. `limit` is the daily one, which it may name. */
-export function Paused({ batch, limit, language }: { batch: Batch; limit: number; language: Language }) {
+export function Paused({
+	batch,
+	limit,
+	target,
+	language,
+}: {
+	batch: Batch;
+	limit: number;
+	target?: string;
+	language: Language;
+}) {
 	return batch.state === "paused" ? (
 		<Warning>
 			<p>{t(language, batch.problem ?? "error", { limit })}</p>
-			<button class="btn" data-size="sm" type="button" hx-post={`/studio/batches/${batch.id}/continue`}>
-				{t(language, "goOn")}
-			</button>
+			<div class="flex flex-wrap gap-2">
+				<button
+					class="btn"
+					data-size="sm"
+					type="button"
+					hx-post={`/studio/batches/${batch.id}/continue`}
+					hx-target={target}
+					hx-swap={target === undefined ? undefined : "outerHTML"}
+					hx-disabled-elt="this"
+				>
+					{t(language, "goOn")}
+				</button>
+				{batch.problem === "limitReached" && (
+					<a class="btn" data-variant="outline" data-size="sm" href="/studio/settings">
+						{t(language, "settings")}
+					</a>
+				)}
+			</div>
 		</Warning>
 	) : null;
 }
 
 /** What an abstract word gets instead of pictures: a sign to make, a picture to bring, or the drawing all the same. */
 function Suggestion({
-	batch: { batch, cost },
-	view,
+	batch,
+	view: { concept, canDraw },
 	language,
 }: {
-	batch: BatchView;
-	view: ReviewView;
+	batch: Batch;
+	view: Pick<ReviewView, "concept" | "canDraw">;
 	language: Language;
 }) {
 	return (
-		<div class="grid max-w-xl gap-4">
+		<div class="advice max-w-2xl">
 			<p>{t(language, SUGGESTION)}</p>
-			<div class="flex flex-wrap gap-3">
-				<a class="btn" href={`/studio/upload?label=${encodeURIComponent(view.concept.label)}`}>
+			<div class="flex flex-wrap gap-2">
+				<a class="btn" href={`/studio/upload?label=${encodeURIComponent(concept.label)}`}>
 					{t(language, "uploadOpen")}
 				</a>
-				{view.canDraw && (
+				{canDraw && (
 					<button
 						class="btn"
 						data-variant="outline"
 						type="button"
 						hx-post={`/studio/batches/${batch.id}/continue`}
+						hx-target="#batches"
+						hx-swap="outerHTML"
 						hx-disabled-elt="this"
 					>
-						{t(language, "drawAnyway", { cost: dollars(cost, language) })}
+						{t(language, "drawAnyway")}
 					</button>
 				)}
 			</div>
@@ -328,261 +436,478 @@ function Suggestion({
 	);
 }
 
-function CandidateView({
-	candidate,
-	view,
-	language,
-}: {
-	candidate: BatchView["candidates"][number];
-	view: ReviewView;
-	language: Language;
-}) {
-	const { id, state, shown, decision, reason, scene } = candidate;
-	if (shown === undefined) {
-		return (
-			<NoPicture candidate={candidate} language={language}>
-				{view.canDraw && scene !== undefined && <EditScene scene={scene} language={language} />}
-			</NoPicture>
-		);
-	}
-	const canDecide = decision !== "approved" && state === "ready";
+/** A picture a person rejected: it stays in its place, and the click that did it can be taken back. */
+function Rejected({ shot: { id, reason }, language }: { shot: Shot; language: Language }) {
 	return (
-		<article
-			class="candidate"
-			tabindex={0}
-			data-candidate={id}
-			data-decision={decision ?? undefined}
-			aria-label={t(language, "candidate", { id })}
-		>
-			<div class="tile relative">
-				<div id={`candidate-${id}`}>
-					<PictureView shown={shown} label={view.concept.label} from="/studio" />
-				</div>
-				{view.canDraw && scene !== undefined && <EditScene scene={scene} icon language={language} />}
-				{canDecide && <CropButton panel={`crop-${id}`} language={language} />}
-			</div>
-			{decision === "approved" && <p class="text-sm font-medium text-success">{t(language, "inBank")}</p>}
-			{decision === "rejected" && (
-				<p class="text-sm text-muted-foreground">
+		<div class="grid gap-3 text-sm">
+			<div class="flex items-center justify-between gap-2">
+				<p class="font-medium">
 					{reason === null
 						? t(language, "rejected")
 						: t(language, "rejectedFor", { reason: defectName(reason, language) })}
 				</p>
+				<button
+					class="btn"
+					data-variant="outline"
+					data-size="sm"
+					type="button"
+					hx-post={`/studio/candidates/${id}/reconsider`}
+					hx-target="closest .slot"
+					hx-swap="outerHTML"
+				>
+					<Icon name="undo" />
+					{t(language, "undo")}
+				</button>
+			</div>
+			{reason === null && (
+				<div class="grid gap-2">
+					<p class="text-muted-foreground">{t(language, "rejectWhy")}</p>
+					<div class="flex flex-wrap gap-1.5">
+						{DEFECTS.map((defect) => (
+							<button
+								class="chip chip-sm"
+								type="button"
+								hx-post={`/studio/candidates/${id}/reject`}
+								hx-vals={JSON.stringify({ reason: defect })}
+								hx-target="closest .slot"
+								hx-swap="outerHTML"
+							>
+								{defectName(defect, language)}
+							</button>
+						))}
+					</div>
+				</div>
 			)}
-			<Flags candidate={candidate} language={language} />
-			{canDecide && <Decide candidate={candidate} shown={shown} view={view} language={language} />}
+		</div>
+	);
+}
+
+/** One idea in its place, whatever it is at. `oob` puts it there by itself, in a page that is already open. */
+export function SlotView({
+	slot,
+	view,
+	oob = false,
+	language,
+}: {
+	slot: Idea;
+	view: Pick<ReviewView, "concept" | "card" | "canDraw">;
+	oob?: boolean;
+	language: Language;
+}) {
+	const { id, shot, earlier, step } = slot;
+	const { concept, card, canDraw } = view;
+	const busy = isBusy(slot);
+	const about = {
+		id,
+		class: "slot",
+		"data-step": step,
+		"hx-swap-oob": oob ? "true" : undefined,
+		"aria-busy": busy ? "true" : undefined,
+	} as const;
+	// While the next drawing is on its way, the last one is still there to see.
+	const front = shot?.shown === undefined && step === "redrawing" ? earlier[0] : shot;
+	if (front?.shown === undefined) {
+		return (
+			<article {...about}>
+				<NoPicture candidate={shot} step={step} language={language} />
+			</article>
+		);
+	}
+	const { shown, decision, words } = front;
+	const canDecide = step === "done" && front.state === "ready" && decision === null;
+	const form = `approve-${front.id}`;
+	return (
+		<article
+			{...about}
+			tabindex={0}
+			data-candidate={front.id}
+			data-decision={decision ?? undefined}
+			aria-label={t(language, "candidate", { id: front.id })}
+		>
+			<div class="tile relative">
+				<div data-cropped={form}>
+					<PictureView shown={shown} label={concept.label} from="/studio" />
+				</div>
+				{canDecide && <CropButton dialog={`crop-${front.id}`} language={language} />}
+				{step !== "done" && <Progress step={step} language={language} />}
+			</div>
+			{decision === "approved" && (
+				<p class="flex items-center gap-1.5 font-medium text-success">
+					<Icon name="done" />
+					{t(language, "inBank")}
+				</p>
+			)}
+			{decision === "rejected" && <Rejected shot={front} language={language} />}
+			{decision !== "rejected" && step !== "checking" && <Flags candidate={front} language={language} />}
+			{canDecide && (
+				<div class="grid gap-2">
+					<Approve shot={front} shown={shown} card={card} main language={language} />
+					<div class="grid grid-cols-2 gap-2">
+						{canDraw && (
+							<button class="btn" data-variant="outline" type="button" data-open={`edit-${front.id}`} data-key="m">
+								<Icon name="retouch" />
+								{t(language, "edit")}
+							</button>
+						)}
+						<button
+							class="btn"
+							data-variant="outline"
+							type="button"
+							hx-post={`/studio/candidates/${front.id}/reject`}
+							hx-target="closest .slot"
+							hx-swap="outerHTML"
+							hx-disabled-elt="this"
+							data-key="r"
+						>
+							<Icon name="close" />
+							{t(language, "reject")}
+						</button>
+					</div>
+					<EditDialog
+						id={`edit-${front.id}`}
+						path={`/studio/candidates/${front.id}/fix`}
+						shown={shown}
+						flagged={defectsOf(front.checks)}
+						target="#batches"
+						language={language}
+					/>
+					<CropDialog id={`crop-${front.id}`} shown={shown} form={form} language={language} />
+				</div>
+			)}
+			{step === "done" && words !== undefined && (
+				<Fold title={t(language, "wasAsked")}>
+					<p class="text-sm text-muted-foreground">{words}</p>
+				</Fold>
+			)}
+			{step === "done" && earlier.length > 0 && (
+				<Fold title={t(language, "firstDrawing")}>
+					{earlier.map((one) => (
+						<div class="grid gap-2">
+							{one.shown !== undefined && (
+								<PictureView
+									shown={one.shown}
+									label={concept.label}
+									from="/studio"
+									class="aspect-square w-full rounded-lg"
+								/>
+							)}
+							<Flags candidate={one} language={language} />
+							{one.shown !== undefined && one.state === "ready" && decision !== "approved" && (
+								<Approve shot={one} shown={one.shown} card={card} main={false} language={language} />
+							)}
+						</div>
+					))}
+				</Fold>
+			)}
 		</article>
 	);
 }
 
-/** The picture a fix started from, beside what came of it. */
-function Before({ batch, view, language }: { batch: Batch; view: ReviewView; language: Language }) {
-	const before = view.batches
-		.flatMap(({ candidates }) => candidates)
-		.find((candidate) => candidate.id === batch.parentId)?.shown;
-	if (before === undefined) {
-		return null;
+/** What a batch was asked for, in a few words. */
+function batchName({ batch, asked }: BatchView, language: Language): string {
+	if (isEdit(batch)) {
+		return asked === undefined ? t(language, "batchFixed") : t(language, "batchEdited", { asked });
 	}
+	if (batch.modelId !== null) {
+		return t(language, "batchRestaged");
+	}
+	if (asked !== undefined) {
+		return t(language, "batchWished", { asked });
+	}
+	return t(language, batch.wanted === 1 ? "batchOne" : "batchIdeas");
+}
+
+/** What a batch is, and why it stopped if it did. */
+export function BatchHead({
+	view,
+	limit,
+	oob = false,
+	language,
+}: {
+	view: BatchView;
+	limit: number;
+	oob?: boolean;
+	language: Language;
+}) {
 	return (
-		<figure class="grid content-start gap-3">
-			<div class="tile">
-				<PictureView shown={before} label={t(language, "fixedFrom")} from="/studio" />
-			</div>
-			<figcaption class="text-sm text-muted-foreground">{t(language, "fixedFrom")}</figcaption>
-		</figure>
+		<div id={`head-${view.batch.id}`} class="grid gap-3" hx-swap-oob={oob ? "true" : undefined}>
+			<h2 class="font-semibold">{batchName(view, language)}</h2>
+			<Paused batch={view.batch} limit={limit} target="#batches" language={language} />
+		</div>
 	);
 }
 
-const IDEAS = "grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3";
-
-/** Every batch of a concept, the latest first. It asks for itself again while one runs. */
-export function Batches({ view, language }: { view: ReviewView; language: Language }) {
-	const { batches, concept, version } = view;
-	const running = batches.some(({ batch }) => batch.state === "running");
+/** Asks for what changed in the page while something is being drawn, and rests once nothing is. */
+export function Poller({ view, oob = false }: { view: ReviewView; oob?: boolean }) {
+	const { batches, concept, versions } = view;
+	const running = batches.filter(({ batch }) => batch.state === "running");
+	const seen = running
+		.flatMap((one) => [`head-${one.batch.id}`, ...slotsOf(one).map(({ id }) => id)])
+		.map((id) => `${id}.${versions.get(id)}`);
+	const asked = new URLSearchParams({ last: String(batches[0]?.batch.id ?? 0), seen: seen.join(",") });
 	return (
 		<div
-			id="batches"
-			class="grid gap-12"
-			hx-get={running ? `/studio/concepts/${concept.id}/batches?seen=${version}` : undefined}
-			hx-trigger={running ? "every 2s" : undefined}
-			hx-swap={running ? "outerHTML" : undefined}
-		>
-			{batches.map((shown, index) => {
-				const { batch, candidates } = shown;
-				const ideas = candidates.filter(({ replaced }) => !replaced);
-				const aside = candidates.filter(({ replaced, shown: picture }) => replaced && picture !== undefined);
-				return (
-					<section class="grid gap-4" aria-busy={batch.state === "running" ? "true" : undefined}>
-						{(batches.length > 1 || batch.state === "running") && (
-							<div class="flex flex-wrap items-baseline gap-x-3">
-								{batches.length > 1 && (
-									<h2 class="font-semibold">{t(language, "batchTitle", { number: batches.length - index })}</h2>
-								)}
-								{batch.state === "running" && (
-									<p class="text-sm text-muted-foreground" role="status">
-										{t(language, candidates.some(({ round }) => round === 2) ? "runningAgain" : "running")}
-									</p>
-								)}
-							</div>
-						)}
-						{isSuggestion(batch) ? (
-							<Suggestion batch={shown} view={view} language={language} />
-						) : (
-							<Paused batch={batch} limit={view.limit} language={language} />
-						)}
-						<div class={IDEAS}>
-							{ideas.map((candidate) => (
-								<CandidateView candidate={candidate} view={view} language={language} />
-							))}
-							<Before batch={batch} view={view} language={language} />
-						</div>
-						{aside.length > 0 && (
-							<Fold title={t(language, "setAside")}>
-								<div class={IDEAS}>
-									{aside.map((candidate) => (
-										<CandidateView candidate={candidate} view={view} language={language} />
-									))}
+			id="poll"
+			hidden
+			hx-swap-oob={oob ? "true" : undefined}
+			{...(running.length === 0
+				? {}
+				: {
+						"hx-get": `/studio/concepts/${concept.id}/changes?${asked}`,
+						"hx-trigger": "every 1500ms",
+						"hx-swap": "none",
+					})}
+		/>
+	);
+}
+
+export const IDEAS = "grid items-start gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3";
+
+/** Every batch of a concept, the latest first. */
+export function Batches({ view, language, oob = false }: { view: ReviewView; language: Language; oob?: boolean }) {
+	return (
+		<div id="batches" class="grid gap-12" hx-swap-oob={oob ? "true" : undefined}>
+			{view.batches.map((one) => (
+				<section class="grid gap-4">
+					{isSuggestion(one.batch) ? (
+						<Suggestion batch={one.batch} view={view} language={language} />
+					) : (
+						<BatchHead view={one} limit={view.limit} language={language} />
+					)}
+					<div class={IDEAS}>
+						{slotsOf(one).map((slot) => (
+							<SlotView slot={slot} view={view} language={language} />
+						))}
+						{one.before !== undefined && (
+							<figure class="grid content-start gap-3 opacity-80 max-sm:w-40">
+								<div class="tile">
+									<PictureView shown={one.before} label={t(language, "before")} from="/studio" />
 								</div>
-							</Fold>
+								<figcaption class="text-sm text-muted-foreground">{t(language, "before")}</figcaption>
+							</figure>
 						)}
-					</section>
-				);
-			})}
+					</div>
+				</section>
+			))}
 		</div>
 	);
 }
 
 /**
- * Asks for another try, unless the last one waits for a person to say whether to draw at all. `oob` puts it in a page
- * that had no scene yet when it was drawn.
+ * What one can ask for next. While something is drawn, there is nothing to ask, and while a sign is suggested, whether
+ * to draw at all is asked there.
  */
-export function Again({ view, language, oob }: { view: ReviewView; language: Language; oob?: boolean }) {
+export function Actions({ view, language, oob = false }: { view: ReviewView; language: Language; oob?: boolean }) {
+	const running = view.batches.some(({ batch }) => batch.state === "running");
 	const [latest] = view.batches;
 	const suggested = latest !== undefined && isSuggestion(latest.batch);
 	return (
-		<div id="again" hx-swap-oob={oob === true ? "true" : undefined}>
-			{view.canDraw && view.hasScene && !suggested && (
-				<button
-					class="btn"
-					data-variant="outline"
-					type="button"
-					hx-post={`/studio/concepts/${view.concept.id}/retry`}
-					hx-disabled-elt="this"
-				>
-					{t(language, view.otherIdeas ? "otherIdeas" : "retry", { cost: dollars(view.cost, language) })}
-				</button>
+		<div id="actions" class="flex flex-wrap gap-2" hx-swap-oob={oob ? "true" : undefined}>
+			{view.canDraw && (
+				<>
+					<button class="btn" data-variant="outline" type="button" disabled={running} data-open="wish">
+						<Icon name="describe" />
+						{t(language, "wishOpen")}
+					</button>
+					{!suggested && (
+						<button
+							class="btn"
+							data-variant="outline"
+							type="button"
+							disabled={running}
+							hx-post={`/studio/concepts/${view.concept.id}/retry`}
+							hx-target="#batches"
+							hx-swap="outerHTML show:window:top"
+							hx-disabled-elt="this"
+						>
+							<Icon name="ideas" />
+							{t(language, view.otherIdeas ? "otherIdeas" : "retry")}
+						</button>
+					)}
+				</>
 			)}
 		</div>
 	);
 }
 
-/** Changes the scene of the picture whose button opened it: that one is drawn, once. */
-function SceneSheet({ view, language }: { view: ReviewView; language: Language }) {
+/** What goes with any answer that changes the page: what can be asked, what waits, and what the day has cost. */
+export function Around({ frame, view }: { frame: Frame; view: ReviewView }) {
 	return (
-		<dialog id="scene-sheet" class="sheet" data-side="right" aria-labelledby="scene-title">
-			<div class="w-[min(28rem,100%)] sm:max-w-none">
-				<header>
-					<h2 id="scene-title" class="text-lg font-semibold">
-						{t(language, "sceneEdit")}
-					</h2>
-				</header>
-				<form
-					class="grid content-start gap-4 px-4 pb-6"
-					hx-post={`/studio/concepts/${view.concept.id}/scene`}
-					hx-disabled-elt="find button[type=submit]"
-				>
-					<Field id="scene" label={t(language, "scene")} tip={t(language, "sceneEditTip")}>
-						<textarea id="scene" class="textarea" name="scene" rows={9} maxlength={SCENE_MAX} />
-					</Field>
-					{ROLES.filter((role) => view.family[`${role}s`].length > 1).map((role) => (
-						<Field id={role} label={t(language, role === "adult" ? "adultInScene" : "siblingWith")}>
-							<select id={role} class="select" name={role}>
-								<option value="" hidden />
-								{view.family[`${role}s`].map(({ id, name }) => (
-									<option value={id}>{name}</option>
-								))}
-							</select>
-						</Field>
-					))}
-					<Check name="withCharacter" checked={false}>
-						{t(language, "sceneWithCharacter")}
-					</Check>
-					<button class="btn w-fit" type="submit">
-						{t(language, "sceneDraw", { cost: dollars(view.oneCost, language) })}
-					</button>
-				</form>
-				<button type="button" aria-label={t(language, "close")} data-close>
-					<Icon name="close" />
-				</button>
-			</div>
-		</dialog>
+		<>
+			<Poller view={view} oob />
+			<Actions view={view} language={frame.language} oob />
+			<WaitingCount count={frame.toReview} oob />
+			<Gauge frame={frame} oob />
+		</>
 	);
 }
 
-/** `closest` are the bank's cards a picture could be taken for. */
-export function ReviewPage({ frame, view, closest }: { frame: Frame; view: ReviewView; closest: readonly Card[] }) {
+/** `closest` are the bank's cards a picture could be taken for, and `next` what waits after this one. */
+export function ReviewPage({
+	frame,
+	view,
+	closest,
+	family,
+	added,
+	next,
+}: {
+	frame: Frame;
+	view: ReviewView;
+	closest: readonly Card[];
+	family: Family;
+	/** A picture was just added to the bank. */
+	added: boolean;
+	next: { id: number; label: string } | undefined;
+}) {
 	const { language } = frame;
-	const { concept, card, hasPhoto } = view;
-	const beside = hasPhoto || card !== undefined || closest.length > 0;
+	const { concept, card, hasPhoto, waiting } = view;
+	const toCard = card !== undefined && !waiting && !added;
+	const back = toCard
+		? { href: `/studio/cards/${card.id}`, label: t(language, "cardOf", { label: card.label }) }
+		: { href: "/studio/review", label: t(language, "review") };
 	return (
-		<Studio frame={frame} title={concept.label} at="/studio/review">
-			<Heading
-				title={concept.label}
-				tip={t(language, "reviewTip")}
-				back={{ href: "/studio/review", label: t(language, "review") }}
-			>
-				<Again view={view} language={language} />
+		<Studio frame={frame} title={concept.label} at={toCard ? "/studio" : "/studio/review"}>
+			<Heading title={concept.label} tip={t(language, "reviewTip")} back={back}>
+				<Actions view={view} language={language} />
 			</Heading>
-			<div class="grid gap-12">
-				<Batches view={view} language={language} />
-				{beside && (
-					<aside class="flex flex-wrap items-start gap-x-12 gap-y-8">
-						{hasPhoto && (
-							<div class="grid gap-2 text-sm">
-								<p>{t(language, "photoKept")}</p>
-								<button
-									class="btn w-fit"
-									data-variant="outline"
-									data-size="sm"
-									type="button"
-									hx-post={`/studio/concepts/${concept.id}/forget-photo`}
-								>
-									{t(language, "photoDelete")}
-								</button>
+			<Poller view={view} />
+			<div class="grid gap-10">
+				{added && card !== undefined && (
+					<div class="advice" data-tone="good" role="status">
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<p class="flex items-center gap-2 font-medium">
+								<Icon name="done" class="size-5" />
+								{t(language, "addedToBank", { label: card.label })}
+							</p>
+							<div class="flex flex-wrap gap-2">
+								<a class="btn" data-variant="outline" data-size="sm" href={`/studio/cards/${card.id}`}>
+									{t(language, "cardSee")}
+								</a>
+								<a class="btn" data-size="sm" href={next === undefined ? "/studio/new" : `/studio/concepts/${next.id}`}>
+									{next === undefined ? t(language, "newPicture") : t(language, "nextToReview", { label: next.label })}
+									<Icon name="next" />
+								</a>
 							</div>
-						)}
-						{card !== undefined && <Beside title={t(language, "cardNow")} cards={[card]} />}
-						{closest.length > 0 && <Beside title={t(language, "closest")} cards={closest} />}
-					</aside>
+						</div>
+					</div>
+				)}
+				{!added && card !== undefined && (
+					<div class="advice">
+						<div class="flex items-center gap-4">
+							<PictureView shown={card} label={card.label} from="/studio" class="size-20 shrink-0 rounded-lg" />
+							<p>{t(language, "cardStays")}</p>
+						</div>
+					</div>
+				)}
+				<Batches view={view} language={language} />
+				{hasPhoto && (
+					<div class="flex flex-wrap items-center gap-3 text-sm">
+						<p>{t(language, "photoKept")}</p>
+						<button
+							class="btn"
+							data-variant="outline"
+							data-size="sm"
+							type="button"
+							hx-post={`/studio/concepts/${concept.id}/forget-photo`}
+						>
+							{t(language, "photoDelete")}
+						</button>
+					</div>
+				)}
+				{closest.length > 0 && (
+					<Fold title={t(language, "closest")}>
+						<p class="mb-3 max-w-prose text-sm text-muted-foreground">{t(language, "closestWhy")}</p>
+						<div class="grid grid-cols-3 gap-3 sm:grid-cols-[repeat(auto-fill,8rem)]">
+							{closest.map((one) => (
+								<CardTile card={one} />
+							))}
+						</div>
+					</Fold>
 				)}
 			</div>
-			<SceneSheet view={view} language={language} />
+			<WishDialog conceptId={concept.id} family={family} target="#batches" language={language} />
 			<Credits cards={[...(card === undefined ? [] : [card]), ...closest]} />
 		</Studio>
 	);
 }
 
-/** Cards of the bank to compare with, beside the candidates. */
-function Beside({ title, cards }: { title: string; cards: readonly Card[] }) {
+/** A concept that waits for a person, with its pictures. */
+export type Waiting = {
+	id: number;
+	label: string;
+	card: Card | undefined;
+	/** The ideas of its last batches that nobody decided on, whatever they are at. */
+	slots: readonly Idea[];
+};
+
+function WaitingTile({ one, language }: { one: Waiting; language: Language }) {
+	const { id, label, card, slots } = one;
+	const href = `/studio/concepts/${id}`;
+	const pictures = slots.flatMap(
+		({ shot, earlier, step }) => shot?.shown ?? (step === "redrawing" ? earlier[0]?.shown : undefined) ?? [],
+	);
+	const busy = slots.find(isBusy);
+	const [only] = slots;
+	// One picture in which nothing was found wrong is decided on from here.
+	const sound =
+		slots.length === 1 && only?.step === "done" && only.shot?.state === "ready" && !isFaulty(only.shot.checks)
+			? only.shot
+			: undefined;
 	return (
-		<section class="grid gap-3">
-			<h2 class="font-semibold">{title}</h2>
-			<div class="grid grid-cols-3 gap-3 sm:grid-cols-[repeat(auto-fill,8rem)] sm:[grid-auto-flow:column]">
-				{cards.map((card) => (
-					<CardTile card={card} />
-				))}
-			</div>
-		</section>
+		<article class="tile grid content-start gap-2">
+			<a class="block rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring" href={href}>
+				{pictures.length === 0 ? (
+					<div class="awaited" data-step={busy?.step ?? "stopped"}>
+						<Icon name={busy === undefined ? "alert" : "retouch"} class="size-9" />
+						{busy === undefined ? (
+							<p class="px-4 text-center text-sm">{t(language, slots[0]?.shot?.problem ?? "noPicture")}</p>
+						) : (
+							<Progress step={busy.step} language={language} />
+						)}
+					</div>
+				) : (
+					<div class="relative">
+						<div class={pictures.length === 1 ? "" : "grid aspect-square grid-cols-2 gap-1"}>
+							{pictures.slice(0, 4).map((shown) => (
+								<PictureView shown={shown} label={label} from="/studio" />
+							))}
+						</div>
+						{busy !== undefined && <Progress step={busy.step} language={language} />}
+					</div>
+				)}
+				<span class="tile-word">{label}</span>
+			</a>
+			{sound?.shown !== undefined && (
+				<Approve shot={sound} shown={sound.shown} card={card} main list language={language} />
+			)}
+			{sound === undefined && busy === undefined && pictures.length > 0 && (
+				<a class="btn w-full" data-variant="outline" href={href}>
+					{t(language, pictures.length === 1 ? "lookAt" : "chooseOne", { count: pictures.length })}
+				</a>
+			)}
+		</article>
 	);
 }
 
-/** A concept that waits for a person, with the first of its pictures. `stopped`: none came, and none will by itself. */
-export type Waiting = { id: number; label: string; pictures: readonly Shown[]; stopped: boolean };
-
-export function ToReviewPage({ frame, concepts }: { frame: Frame; concepts: readonly Waiting[] }) {
-	const { language } = frame;
+/** All that waits, which asks for itself again while something is being drawn. */
+export function WaitingList({
+	concepts,
+	version,
+	language,
+}: {
+	concepts: readonly Waiting[];
+	version: string;
+	language: Language;
+}) {
+	const running = concepts.some(({ slots }) => slots.some(isBusy));
 	return (
-		<Studio frame={frame} title={t(language, "review")} at="/studio/review">
+		<div
+			id="waiting"
+			hx-target="this"
+			hx-swap="outerHTML"
+			hx-get={running ? `/studio/review/list?seen=${version}` : undefined}
+			hx-trigger={running ? "every 2s" : undefined}
+		>
 			{concepts.length === 0 ? (
 				<Empty title={t(language, "toReviewNothing")} text={t(language, "toReviewWhat")}>
 					<a class="btn" href="/studio/new">
@@ -590,32 +915,30 @@ export function ToReviewPage({ frame, concepts }: { frame: Frame; concepts: read
 					</a>
 				</Empty>
 			) : (
-				<>
-					<Heading title={t(language, "review")} />
-					<div class={GRID}>
-						{concepts.map(({ id, label, pictures, stopped }) => (
-							<a class="tile" href={`/studio/concepts/${id}`}>
-								{stopped ? (
-									<p class="grid aspect-square place-content-center text-center text-sm text-attention">
-										{t(language, "noPicture")}
-									</p>
-								) : (
-									<div class="grid aspect-square grid-cols-2 gap-1">
-										{Array.from({ length: 4 }, (_, index) => pictures[index]).map((shown) =>
-											shown === undefined ? (
-												<div class="rounded-md bg-muted" />
-											) : (
-												<PictureView shown={shown} label={label} from="/studio" />
-											),
-										)}
-									</div>
-								)}
-								<span class="tile-word">{label}</span>
-							</a>
-						))}
-					</div>
-				</>
+				<div class="grid grid-cols-2 items-start gap-4 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
+					{concepts.map((one) => (
+						<WaitingTile one={one} language={language} />
+					))}
+				</div>
 			)}
+		</div>
+	);
+}
+
+export function ToReviewPage({
+	frame,
+	concepts,
+	version,
+}: {
+	frame: Frame;
+	concepts: readonly Waiting[];
+	version: string;
+}) {
+	const { language } = frame;
+	return (
+		<Studio frame={frame} title={t(language, "review")} at="/studio/review">
+			<Heading title={t(language, "review")} text={concepts.length === 0 ? undefined : t(language, "toReviewText")} />
+			<WaitingList concepts={concepts} version={version} language={language} />
 		</Studio>
 	);
 }
