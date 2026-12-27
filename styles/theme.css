@@ -1,6 +1,6 @@
 /*
- * Pipelette's palette, as Basecoat's tokens: white paper, so that a picture looks here as it does in front of the
- * child, and one blue for what can be pressed. Light only: a card's own background is white.
+ * Pipelette's palette, as Basecoat's tokens: a quiet desk with the pictures on white paper, as the child sees them,
+ * and one blue for what can be pressed. Light only: a card's own background is white.
  */
 :root {
 	--radius: 0.625rem;
@@ -25,13 +25,20 @@
 	--attention: #92400e;
 	--attention-soft: #fef3c7;
 	--success: #1c7247;
-	--success-soft: #e4f4ea;
+	/* The desk the studio's white paper lies on. */
+	--desk: #f1f4f6;
+	--sidebar: #ffffff;
+	--sidebar-foreground: #3f4a52;
+	--sidebar-accent: #e4eff5;
+	--sidebar-accent-foreground: #1b4c67;
+	--sidebar-border: #e3e8eb;
+	--sidebar-width: 15rem;
 }
 
 @theme inline {
 	--color-attention: var(--attention);
 	--color-attention-soft: var(--attention-soft);
 	--color-success: var(--success);
-	--color-success-soft: var(--success-soft);
-	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+	--color-desk: var(--desk);
+	--font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
 }
