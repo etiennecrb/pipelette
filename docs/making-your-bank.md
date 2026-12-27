@@ -11,6 +11,8 @@ The first time, the studio asks who is in the pictures:
 
 The picture you choose goes with every request that shows the child, and keeps it the same from one picture to the next. Choose well: a new one, on the **Character** page, is for the next pictures only, and the cards you have keep theirs.
 
+The clothes are chosen there too, once: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the swimsuit. They are then the same in every picture. Let each colour carry one idea, as the starter does: green to go outside, pink for the cold, purple for the night, orange for the water.
+
 ## 2. Start from the ideas
 
 **Ideas**, a tab of **New picture**, has everyday concepts whose scenes are already written, for any character. Tick those your child needs now, look at the total cost, and generate. A dozen is a good start.
@@ -23,7 +25,7 @@ Three pictures arrive, best first, each a different idea of the same thing. For 
 
 For a place or a thing of your own, such as your swimming pool, add a photo of it. Nobody may be in it. One picture is then made, of that place. The photo goes to the picture provider and is deleted once you have chosen, or after a day.
 
-A child is never drawn in the bath, on the toilet or undressed: the place or the object is drawn, with nobody. At the pool or the beach, the child wears a suit with short sleeves, from the neck to the knees, whatever their usual clothes.
+A child is never drawn in the bath, on the toilet or undressed: the place or the object is drawn, with nobody. At the pool or the beach, the child wears a one-piece suit with short sleeves, from the neck to the knees. Only its colour can be chosen.
 
 ## 4. Choose
 

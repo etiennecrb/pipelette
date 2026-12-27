@@ -4,7 +4,12 @@
     "pronoun": "she",
     "top": "plain yellow t-shirt",
     "bottom": "blue trousers",
-    "shoes": "red shoes"
+    "shoes": "red shoes",
+    "pyjamas": "plain purple pyjamas, with a long-sleeved round-necked top and matching long trousers",
+    "coat": "green hooded coat with a zip",
+    "hat": "pink woollen hat with a pompom",
+    "gloves": "pink woollen gloves",
+    "swimsuit": "orange"
   },
   "style": "Realistic children's picture book illustration, natural proportions and anatomy, soft light, gentle colours, plain white background. Not a photo, not 3D, not a flat cartoon.",
   "reference": "putting-on-shoes.jpg"

@@ -43,20 +43,23 @@ const BARE = new RegExp(
 
 /** Where one swims, and swimming. */
 const WATER =
-	/ (pool|pools|paddling|swim|swims|swimming|swimmer|beach|piscine|piscines|nager|nage|natation|plage|plages) /;
+	/ (pool|pools|paddling|swim|swims|swimming|swimmer|beach|sunsuit|piscine|piscines|nager|nage|natation|plage|plages) /;
 
 /** Whether `text` has one of `words`, said of the thing itself. */
 const has = (words: RegExp, text: string): boolean => words.test(wordsOf(text).replaceAll(ELSE, "-"));
 
-/** What the child wears there, in place of the character's clothes. One piece: two of them left the waist bare. */
-export const SWIMWEAR = {
-	top: "bright orange one-piece sun suit, closed up to the neck, with the short sleeves of a t-shirt and legs down to the knees",
-	bottom: "loose navy blue shorts over it",
-	shoes: "white pool shoes",
-} as const;
+/** The colours a family may choose the suit in: not its cut, which is what covers the child. */
+export const SUIT_COLOURS = ["orange", "red", "yellow", "green", "pink", "purple"] as const;
+export type SuitColour = (typeof SUIT_COLOURS)[number];
 
-/** `SWIMWEAR` in a few words, and what it hides: for the writer and the reviewer, so that all say the same. */
-export const SUIT = "a one-piece sun suit with short sleeves, from the neck to the knees, with shorts over it";
+/** What the child wears there, in place of the character's clothes. One piece: two of them left the waist bare. */
+export const sunSuit = (colour: SuitColour) =>
+	`bright ${colour} one-piece sun suit, all of one colour, closed up to the neck, with the short sleeves of a t-shirt ` +
+	"and straight legs down to the knees";
+export const POOL_SHOES = "white pool shoes";
+
+/** The suit in a few words, and what it hides: for the writer and the reviewer, so that all say the same. */
+export const SUIT = "a one-piece sun suit of one colour, with short sleeves, from the neck to the knees";
 export const HIDDEN = "shoulders, chest, belly, waist, back and thighs";
 
 const PEOPLE =
@@ -73,7 +76,7 @@ const NO_ONE = new RegExp(`\\b(?:no|without(?: any)?)\\s+(?:${PEOPLE}|one|body)\
 /** Whether `text` is about something a child is never drawn in: it is drawn as a place or an object, without anyone. */
 export const neverWithAChild = (text: string): boolean => has(BARE, text);
 
-/** Whether `text` is about swimming, the pool or the beach, where a child wears `SWIMWEAR`. */
+/** Whether `text` is about swimming, the pool or the beach, where a child wears the sun suit. */
 export const isAboutSwimming = (text: string): boolean => has(WATER, text);
 
 /** Whether `scene`, in English, shows someone. */

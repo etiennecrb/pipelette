@@ -181,6 +181,11 @@ test("an own character is chosen among proposals, becomes the reference, and its
 		top: "green jumper",
 		bottom: "grey trousers",
 		shoes: "white trainers",
+		pyjamas: "striped grey pyjamas",
+		coat: "blue raincoat",
+		hat: "blue cap",
+		gloves: "blue gloves",
+		swimsuit: "red",
 		style: "Watercolour, plain white background.",
 		drawing: new Blob([jpeg()]),
 	});

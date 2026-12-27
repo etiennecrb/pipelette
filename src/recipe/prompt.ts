@@ -3,12 +3,12 @@
 
 import type { Kind } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
-import { HIDDEN, isAboutSwimming, neverWithAChild, SWIMWEAR, showsSomeone } from "./decency.ts";
+import { HIDDEN, isAboutSwimming, neverWithAChild, POOL_SHOES, showsSomeone, sunSuit } from "./decency.ts";
 import type { Character } from "./recipes.ts";
 
 /** What a scene is about: `withCharacter` shows the recipe's child, and otherwise nobody. */
 export type Scene = { text: string; withCharacter: boolean };
-/** What a picture must be held to: nobody in it, such as a bath, or the character at the water, in `SWIMWEAR`. */
+/** What a picture must be held to: nobody in it, such as a bath, or the character at the water, in the sun suit. */
 export type Guard = "nobody" | "swimwear";
 /** A scene that `sceneOf` let through, with its guard if it needs one. */
 export type CheckedScene = Scene & { guard: Guard | undefined };
@@ -18,14 +18,27 @@ export const SCENE_MAX = 1200;
 const POSSESSIVE = { she: ["her", "her"], he: ["his", "him"], they: ["their", "them"] } as const;
 
 /** The words a scene may use for the character's own clothes, so that it works with any character. */
-export const PLACEHOLDERS = ["{their}", "{them}", "{top}", "{bottom}", "{shoes}"] as const;
+export const PLACEHOLDERS = [
+	"{their}",
+	"{them}",
+	"{top}",
+	"{bottom}",
+	"{shoes}",
+	"{pyjamas}",
+	"{coat}",
+	"{sunsuit}",
+] as const;
 
 /** `scene` with the character's own words in place of its placeholders. */
 export function fillScene(scene: string, character: Character): string {
 	const [their, them] = POSSESSIVE[character.pronoun];
-	const { top, bottom, shoes } = character;
+	const { top, bottom, shoes, pyjamas, coat, hat, gloves } = character;
+	const sunsuit = sunSuit(character.swimsuit);
 	// A writer invents "{they}" at times: "the child" goes with any verb.
-	const values: Record<string, string> = { their, them, top, bottom, shoes, they: "the child" };
+	const values: Record<string, string> = {
+		...{ their, them, they: "the child" },
+		...{ top, bottom, shoes, pyjamas, coat, hat, gloves, sunsuit },
+	};
 	return scene.replaceAll(/\{(\w+)\}/g, (whole, name: string) => {
 		const value = values[name.toLowerCase()];
 		if (value === undefined) {
@@ -35,9 +48,36 @@ export function fillScene(scene: string, character: Character): string {
 	});
 }
 
-/** `character` as the scene shows them: in their own clothes, or in swimwear that covers them. */
-export const dressedFor = ({ guard }: CheckedScene, character: Character): Character =>
-	guard === "swimwear" ? { ...character, ...SWIMWEAR } : character;
+/** The words of `scene` for `character`. At the water the suit takes the place of the top and the bottom, as one piece. */
+export function wordsFor({ text, guard }: CheckedScene, character: Character): string {
+	if (guard !== "swimwear") {
+		return fillScene(text, character);
+	}
+	const suit = sunSuit(character.swimsuit);
+	const onePiece = text.replaceAll(/\{top\}(?:,| and) \{bottom\}/gi, "{top}");
+	return fillScene(onePiece, { ...character, top: suit, bottom: suit, shoes: POOL_SHOES });
+}
+
+const byDay = ({ top, bottom, shoes }: Character) => `a ${top}, ${bottom} and ${shoes}`;
+
+/** What the child wears in `scene`, always from the character's own wardrobe. */
+export function clothesIn({ text, guard }: CheckedScene, character: Character): string {
+	if (guard === "swimwear") {
+		return `a ${sunSuit(character.swimsuit)}, and ${POOL_SHOES}`;
+	}
+	if (/\{pyjamas\}/i.test(text)) {
+		return character.pyjamas;
+	}
+	const { coat, hat, gloves } = character;
+	const outdoors = Object.entries({ coat: `a ${coat}`, hat: `a ${hat}`, gloves })
+		.filter(([name]) => new RegExp(`\\{${name}\\}`, "i").test(text))
+		.map(([, piece]) => piece);
+	const over = outdoors.length === 0 ? "" : `, and, when the scene says they are on, ${outdoors.join(", ")}`;
+	return `${byDay(character)}${over}`;
+}
+
+/** Whether the child wears something else than in the reference picture, whose clothes must then not be copied. */
+const inOtherClothes = ({ text, guard }: CheckedScene) => guard === "swimwear" || /\{pyjamas\}/i.test(text);
 
 /** `text` as a scene for `label`, or a refusal: see `decency.ts` for what a child is never drawn in. */
 export function sceneOf(label: string, text: string, withCharacter: boolean): CheckedScene {
@@ -67,7 +107,7 @@ const PLACE_RULES = [
 ].join("\n");
 
 const WHOLE_CHILD = [
-	"The child is whole, with the face visible.",
+	"The child is whole, with the face visible unless the scene shows the child from behind.",
 	"The child has exactly two arms and two hands.",
 	"The child is fully dressed.",
 ];
@@ -92,10 +132,13 @@ const HELPED_RULES = {
 const ALWAYS = "No text, no letters and no numbers anywhere. One single picture, square, on a plain background.";
 
 const COVERED =
-	"The sun suit is one single piece, from the neck to the elbows and the knees, with the shorts over it: " +
-	`${HIDDEN} are covered. No other swimwear, and nobody else in the picture.`;
+	"The sun suit is one single piece of one colour, from the neck to the elbows and the knees, and nothing is worn over " +
+	`it: ${HIDDEN} are covered. No other swimwear, and nobody else in the picture.`;
 
-const look = ({ description, top, bottom, shoes }: Character) => `${description}, in a ${top}, ${bottom} and ${shoes}`;
+/** A bank is learned by its pictures: the same clothes each time, down to their colours. */
+const SAME_CLOTHES =
+	"The child wears exactly the clothes named for the character, in the same shapes and colours as in every other " +
+	"picture, with nothing added but what the scene names.";
 
 /**
  * The request for a picture of `scene`, for a concept of `kind`. `photo` says that a photo of the real place or object
@@ -107,15 +150,16 @@ export function picturePrompt(
 	kind: Kind,
 	photo: boolean,
 ): string {
-	const character = dressedFor(scene, recipe.character);
+	const { character } = recipe;
 	const swimming = scene.guard === "swimwear";
+	const clothes = clothesIn(scene, character);
 	const parts = ["Draw one illustration for a young child's picture bank."];
 	if (scene.withCharacter) {
-		const kept = swimming
-			? "the same face and the same hair, in the swimwear named here and not in the clothes of the reference."
-			: "the same face, the same hair and the same clothes, unless the scene names others.";
+		const kept = inOtherClothes(scene)
+			? "the same face and the same hair, in the clothes named here and not in those of the reference."
+			: "the same face, the same hair and the same clothes.";
 		parts.push(
-			`Character: ${look(character)}. This is the child of the reference picture: keep ${kept} ` +
+			`Character: ${character.description}, in ${clothes}. This is the child of the reference picture: keep ${kept} ` +
 				"Take the pose from the scene, not from the reference.",
 		);
 	}
@@ -125,10 +169,14 @@ export function picturePrompt(
 				"with its shape and its colours, in the style below. Leave out anyone who is in the photo.",
 		);
 	}
-	parts.push(`Scene: ${fillScene(scene.text, character)}`);
+	parts.push(`Scene: ${wordsFor(scene, character)}`);
 	parts.push(`Style: ${recipe.style}`);
 	const withChild = kind === "place" || kind === "object" ? HELPED_RULES[kind] : recipe.rules;
-	const rules = [scene.withCharacter ? withChild : PLACE_RULES, ...(swimming ? [COVERED] : []), ALWAYS];
+	const rules = [
+		...(scene.withCharacter ? [withChild, SAME_CLOTHES] : [PLACE_RULES]),
+		...(swimming ? [COVERED] : []),
+		ALWAYS,
+	];
 	parts.push(`Rules:\n${rules.join("\n")}`);
 	return parts.join("\n\n");
 }
@@ -140,19 +188,19 @@ export function fixPrompt(
 	instruction: string,
 	withReference: boolean,
 ): string {
-	const character = dressedFor(scene, recipe.character);
+	const { character } = recipe;
 	const swimming = scene.guard === "swimwear";
 	const parts = [`Keep everything in the first picture identical, but: ${instruction}`];
 	if (withReference) {
-		const kept = swimming ? "face and hair. The child is" : "face, hair and clothes:";
+		const kept = inOtherClothes(scene) ? "face and hair. The child is" : "face, hair and clothes:";
 		parts.push(
-			`The second picture is only the reference for the child's ${kept} ${look(character)}. ` +
+			`The second picture is only the reference for the child's ${kept} ${character.description}, in ${clothesIn(scene, character)}. ` +
 				`The child has exactly two arms and two hands, and is fully dressed.${swimming ? ` ${COVERED}` : ""}`,
 		);
 	} else {
 		parts.push("There is nobody in the picture.");
 	}
-	parts.push(`The picture shows this scene: ${fillScene(scene.text, character)}`);
+	parts.push(`The picture shows this scene: ${wordsFor(scene, character)}`);
 	parts.push(`Style: ${recipe.style}\n${ALWAYS}`);
 	return parts.join("\n\n");
 }
@@ -161,7 +209,7 @@ export function fixPrompt(
 export function characterPrompt(character: Character, style: string, drawing: boolean): string {
 	const parts = [
 		"Draw the main character of a young child's picture bank. This picture will be the reference for all the others.",
-		`Character: ${look(character)}. An invented child, who looks like no real person.`,
+		`Character: ${character.description}, in ${byDay(character)}. An invented child, who looks like no real person.`,
 	];
 	if (drawing) {
 		parts.push(

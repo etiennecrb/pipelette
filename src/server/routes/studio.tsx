@@ -541,6 +541,11 @@ export function studioRoutes(
 		top: field(form, "top"),
 		bottom: field(form, "bottom"),
 		shoes: field(form, "shoes"),
+		pyjamas: field(form, "pyjamas"),
+		coat: field(form, "coat"),
+		hat: field(form, "hat"),
+		gloves: field(form, "gloves"),
+		swimsuit: field(form, "swimsuit"),
 	});
 
 	app.post("/studio/recipe/starter", (c) => {

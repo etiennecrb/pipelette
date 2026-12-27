@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { type Bytes, type Picture, readPicture } from "../src/bank/pictures.ts";
 import { type Checks, failed, type Question } from "../src/generate/checks.ts";
 import { ChatReviewer } from "../src/generate/reviewer.ts";
-import { fillScene } from "../src/recipe/prompt.ts";
+import { clothesIn, sceneOf, wordsFor } from "../src/recipe/prompt.ts";
 import { starterConcepts, starterPicture, starterRecipe } from "../src/recipe/recipes.ts";
 import { tried } from "./tried.ts";
 
@@ -21,6 +21,8 @@ const root = join(import.meta.dirname, "..");
 const cases = JSON.parse(readFileSync(join(import.meta.dirname, "reviewer.json"), "utf8")) as Case[];
 const { character, reference } = starterRecipe();
 const starter = starterConcepts("fr");
+/** The pictures kept here were drawn before the starter's pyjamas and coat had a colour of their own. */
+const before = { ...character, pyjamas: "plain yellow pyjamas", coat: "red hooded coat" };
 
 function pictureOf(data: Bytes): Picture {
 	const picture = readPicture(data);
@@ -56,11 +58,14 @@ async function review(asked: Parameters<ChatReviewer["review"]>[0], name: string
 for (const tested of cases) {
 	const { picture, concept } = tested;
 	const scene = tested.scene ?? starter.find(({ label }) => label === concept)?.scene ?? "";
+	const checked = sceneOf(concept, scene, true);
+	const wearer = picture.startsWith("evals/") ? before : character;
 	const asked = {
 		picture: pictureOf(new Uint8Array(readFileSync(join(root, picture)))),
 		reference: pictureOf(starterPicture(reference)),
 		label: concept,
-		scene: fillScene(scene, character),
+		scene: wordsFor(checked, wearer),
+		clothes: clothesIn(checked, wearer),
 		kind: "action" as const,
 		guard: undefined,
 	};

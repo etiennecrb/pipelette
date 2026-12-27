@@ -430,6 +430,11 @@ test("a character of one's own gets a few proposals from its words and its drawi
 		top: "green jumper",
 		bottom: "grey trousers",
 		shoes: "blue boots",
+		pyjamas: "striped grey pyjamas",
+		coat: "blue raincoat",
+		hat: "blue cap",
+		gloves: "blue gloves",
+		swimsuit: "red" as const,
 	};
 	harness.propose({ character, style: "Soft watercolour.", drawing: jpeg(), by: BY });
 	await harness.idle();
@@ -500,6 +505,11 @@ const OWN = {
 	top: "green jumper",
 	bottom: "grey trousers",
 	shoes: "blue boots",
+	pyjamas: "striped grey pyjamas",
+	coat: "blue raincoat",
+	hat: "blue cap",
+	gloves: "blue gloves",
+	swimsuit: "red" as const,
 };
 
 test("a character is chosen while the others are still drawn, and the drawing it came from is deleted", async () => {

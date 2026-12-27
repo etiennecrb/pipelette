@@ -11,12 +11,28 @@ import { Refused } from "../bank/refused.ts";
 import { appDir } from "../config.ts";
 import type { Database } from "../db/database.ts";
 import type { SpokenLanguage } from "../shared/speech/index.ts";
-import { isAboutSwimming, neverWithAChild } from "./decency.ts";
+import { isAboutSwimming, neverWithAChild, SUIT_COLOURS, type SuitColour } from "./decency.ts";
 
 export const PRONOUNS = ["she", "he", "they"] as const;
 export type Pronoun = (typeof PRONOUNS)[number];
-/** Who the pictures show: always dressed, so each piece of clothing has its own field. In English, as the prompts are. */
-export type Character = { description: string; pronoun: Pronoun; top: string; bottom: string; shoes: string };
+/**
+ * Who the pictures show, in English, as the prompts are. Always dressed, so each piece of clothing has its own field,
+ * and always the same way: whatever a scene needs them in is chosen here once, and no scene names its own. In the
+ * starter each colour stands for one idea, such as purple for the night, and pink for the cold on the hat and the gloves.
+ */
+export type Character = {
+	description: string;
+	pronoun: Pronoun;
+	top: string;
+	bottom: string;
+	shoes: string;
+	pyjamas: string;
+	coat: string;
+	hat: string;
+	gloves: string;
+	/** Its colour alone: `decency.ts` has its cut. */
+	swimsuit: SuitColour;
+};
 
 export type Recipe = {
 	version: number;
@@ -31,7 +47,7 @@ export type Recipe = {
 /** What every prompt with the character asks for. A version keeps the rules it was made with. */
 export const RULES = [
 	"The child is the main subject and is large in the frame.",
-	"The child's face and every body part that does the action are fully visible.",
+	"The child's face and every body part that does the action are fully visible, unless the scene shows the child from behind.",
 	"The action is obvious at a glance.",
 	"Show only the objects the action needs, used as in real life.",
 	"The child has exactly two arms and two hands.",
@@ -44,7 +60,7 @@ export const STYLE_MAX = 600;
 type Row = Omit<Recipe, "character"> & { character: string };
 const SELECT = `SELECT version, character, style, rules, reference_id AS referenceId, created_by AS createdBy,
 	created_at AS createdAt FROM recipes`;
-const recipe = (row: Row): Recipe => ({ ...row, character: JSON.parse(row.character) as Character });
+const recipe = (row: Row): Recipe => ({ ...row, character: storedCharacter(row.character) });
 
 /** The recipe new pictures are made with, or `undefined` before the first is chosen. */
 export function currentRecipe(db: Database): Recipe | undefined {
@@ -65,15 +81,29 @@ export function recipes(db: Database): Recipe[] {
 export function characterOf(character: Record<keyof Character, string>): Character {
 	const pronoun = PRONOUNS.find((known) => known === character.pronoun);
 	const line = (text: string) => text.replaceAll(/\s+/g, " ").trim();
-	const { description, top, bottom, shoes } = character;
-	const fields = { description: line(description), top: line(top), bottom: line(bottom), shoes: line(shoes) };
-	if (pronoun === undefined || Object.values(fields).some((text) => text === "" || text.length > FIELD_MAX)) {
+	const swimsuit = SUIT_COLOURS.find((known) => known === character.swimsuit);
+	const { description, top, bottom, shoes, pyjamas, coat, hat, gloves } = character;
+	const fields = {
+		description: line(description),
+		top: line(top),
+		bottom: line(bottom),
+		shoes: line(shoes),
+		pyjamas: line(pyjamas),
+		coat: line(coat),
+		hat: line(hat),
+		gloves: line(gloves),
+	};
+	if (
+		pronoun === undefined ||
+		swimsuit === undefined ||
+		Object.values(fields).some((text) => text === "" || text.length > FIELD_MAX)
+	) {
 		throw new Refused("characterMissing");
 	}
 	if (Object.values(fields).some((text) => neverWithAChild(text) || isAboutSwimming(text))) {
 		throw new Refused("notDressed");
 	}
-	return { ...fields, pronoun };
+	return { ...fields, pronoun, swimsuit };
 }
 
 export function styleOf(text: string): string {
@@ -112,6 +142,13 @@ const starterJson = (name: string): unknown => JSON.parse(readFileSync(starterFi
 /** The character and the style the app comes with. */
 export function starterRecipe(): { character: Character; style: string; reference: string } {
 	return starterJson("character.json") as { character: Character; style: string; reference: string };
+}
+
+/** A character as the database has it. One from before some of its clothes were chosen has the starter's. */
+export function storedCharacter(text: string): Character {
+	const { pyjamas, coat, hat, gloves, swimsuit } = starterRecipe().character;
+	const kept = JSON.parse(text) as Pick<Character, "description" | "pronoun" | "top" | "bottom" | "shoes">;
+	return { pyjamas, coat, hat, gloves, swimsuit, ...kept };
 }
 
 /** One of the starter's pictures, by the name its lists give it. */

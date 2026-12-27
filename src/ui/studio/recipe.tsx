@@ -1,10 +1,20 @@
 import type { Child } from "hono/jsx";
 import { type Text, t } from "../../i18n.ts";
+import { SUIT_COLOURS, type SuitColour } from "../../recipe/decency.ts";
 import { type Character, FIELD_MAX, PRONOUNS, type Recipe, STYLE_MAX } from "../../recipe/recipes.ts";
 import { dollars, type Language, locale } from "../../shared/language.ts";
 import { PictureView, type Shown } from "../picture.tsx";
 import { Field, FilePick, Fold, type Frame, Heading, Studio } from "./layout.tsx";
 import { type BatchView, NoPicture, Paused } from "./review.tsx";
+
+const SUIT_TEXT = {
+	orange: "colourOrange",
+	red: "colourRed",
+	yellow: "colourYellow",
+	green: "colourGreen",
+	pink: "colourPink",
+	purple: "colourPurple",
+} as const satisfies Record<SuitColour, Text>;
 
 const PRONOUN_TEXT = { she: "pronounShe", he: "pronounHe", they: "pronounThey" } as const satisfies Record<
 	Character["pronoun"],
@@ -18,13 +28,13 @@ function CharacterFields({
 	disabled = false,
 	language,
 }: {
-	character: Character | undefined;
+	character: Partial<Character> | undefined;
 	style: string;
 	id: string;
 	disabled?: boolean;
 	language: Language;
 }) {
-	const line = (name: Exclude<keyof Character, "pronoun">, label: Text) => (
+	const line = (name: Exclude<keyof Character, "pronoun" | "swimsuit">, label: Text) => (
 		<Field id={`${id}-${name}`} label={t(language, label)}>
 			<input
 				id={`${id}-${name}`}
@@ -55,6 +65,19 @@ function CharacterFields({
 				{line("top", "clothesTop")}
 				{line("bottom", "clothesBottom")}
 				{line("shoes", "clothesShoes")}
+				{line("pyjamas", "clothesPyjamas")}
+				{line("coat", "clothesCoat")}
+				{line("hat", "clothesHat")}
+				{line("gloves", "clothesGloves")}
+				<Field id={`${id}-swimsuit`} label={t(language, "clothesSwimsuit")}>
+					<select id={`${id}-swimsuit`} class="select w-full" name="swimsuit" disabled={disabled}>
+						{SUIT_COLOURS.map((colour) => (
+							<option value={colour} selected={colour === character?.swimsuit}>
+								{t(language, SUIT_TEXT[colour])}
+							</option>
+						))}
+					</select>
+				</Field>
 			</div>
 			<Field id={`${id}-style`} label={t(language, "style")}>
 				<textarea
@@ -75,13 +98,13 @@ function CharacterFields({
 
 /** A family's own character: described, or drawn, then chosen among proposals. */
 function OwnCharacter({
-	style,
+	starter: { character, style },
 	cost,
 	canDraw,
 	imagesHost,
 	language,
 }: {
-	style: string;
+	starter: { character: Character; style: string };
 	cost: number;
 	canDraw: boolean;
 	imagesHost: string;
@@ -90,6 +113,8 @@ function OwnCharacter({
 	if (!canDraw) {
 		return <p>{t(language, "noImages")}</p>;
 	}
+	// Something to change rather than to make up. What the child wears by day shows in the pictures to choose from.
+	const { pyjamas, coat, hat, gloves, swimsuit } = character;
 	return (
 		<form
 			class="grid gap-5"
@@ -97,7 +122,12 @@ function OwnCharacter({
 			hx-encoding="multipart/form-data"
 			hx-disabled-elt="find button[type=submit]"
 		>
-			<CharacterFields id="own" character={undefined} style={style} language={language} />
+			<CharacterFields
+				id="own"
+				character={{ pyjamas, coat, hat, gloves, swimsuit }}
+				style={style}
+				language={language}
+			/>
 			<div class="grid gap-3">
 				<FilePick name="drawing" label={t(language, "characterDrawing")} language={language} />
 				<p class="text-sm text-muted-foreground">{t(language, "characterDrawingGoes", { host: imagesHost })}</p>
@@ -131,7 +161,7 @@ export function RecipePage({
 	const { language, owner } = frame;
 	const day = (at: string) => new Intl.DateTimeFormat(locale(language), { dateStyle: "long" }).format(new Date(at));
 	const own = (
-		<OwnCharacter style={starter.style} cost={cost} canDraw={canDraw} imagesHost={imagesHost} language={language} />
+		<OwnCharacter starter={starter} cost={cost} canDraw={canDraw} imagesHost={imagesHost} language={language} />
 	);
 	if (recipe === undefined) {
 		return (

@@ -6,7 +6,7 @@ import { Refused } from "../src/bank/refused.ts";
 import { Database } from "../src/db/database.ts";
 import { DEFECTS, repairOf } from "../src/generate/checks.ts";
 import { FRAMINGS } from "../src/generate/framings.ts";
-import { neverWithAChild, SWIMWEAR, showsSomeone } from "../src/recipe/decency.ts";
+import { neverWithAChild, POOL_SHOES, showsSomeone, sunSuit } from "../src/recipe/decency.ts";
 import { characterPrompt, fillScene, fixPrompt, picturePrompt, sceneOf } from "../src/recipe/prompt.ts";
 import {
 	addRecipe,
@@ -16,6 +16,7 @@ import {
 	recipeVersion,
 	starterConcepts,
 	starterRecipe,
+	storedCharacter,
 	useStarterRecipe,
 } from "../src/recipe/recipes.ts";
 import { BY } from "./fixtures.ts";
@@ -159,7 +160,7 @@ test("outside, in a shop or in a vehicle, no framing and no scene of the starter
 	const there = scenes.filter(({ scene, child }) => child && away.test(scene));
 	assert.ok(there.length >= 8);
 	for (const { name, scene } of there) {
-		assert.match(scene, /\b(adult|teacher)\b/, name);
+		assert.match(scene, /\b(adult|teacher|cook)\b/, name);
 	}
 });
 
@@ -176,17 +177,19 @@ test("at the pool the character is covered from the neck to the knees, whatever 
 		["piscine", "The child stands in the water in {their} {top}."],
 		["jouer", "The child plays on a beach in {their} {top}."],
 		["nager", "The child floats on {their} front."],
+		["nager", "The child sits by the pool in {their} {top}, {bottom} and {shoes}."],
 	] as const) {
 		const scene = sceneOf(label, text, true);
 		for (const prompt of [
 			picturePrompt(recipe, scene, "action", false),
 			fixPrompt(recipe, scene, repairOf(DEFECTS), true),
 		]) {
-			for (const part of [...Object.values(SWIMWEAR), "are covered", "hair", "fully dressed"]) {
+			for (const part of [sunSuit(character.swimsuit), POOL_SHOES, "are covered", "hair", "fully dressed"]) {
 				assert.ok(prompt.includes(part), `${label}: ${part}`);
 			}
 			assert.ok(!prompt.includes(character.top), "never the clothes of every day in the water");
 			assert.doesNotMatch(prompt, /same clothes/, "nor those of the reference");
+			assert.doesNotMatch(prompt, /shorts|trousers/, "nothing over the suit");
 		}
 	}
 	assert.equal(sceneOf("piscine", "An empty pool.", false).guard, "nobody");
@@ -194,11 +197,49 @@ test("at the pool the character is covered from the neck to the knees, whatever 
 	assert.doesNotMatch(picturePrompt(recipe, sceneOf("sauter", "The child jumps.", true), "action", false), /swim/);
 });
 
+test("the child wears the same pyjamas, coat and clothes in every picture, whoever writes the scene", () => {
+	const drawn = (text: string) => picturePrompt(recipe, sceneOf("x", text, true), "action", false);
+	const inBed = drawn("The child sleeps in {their} {pyjamas}.");
+	assert.ok(inBed.includes(`fringe, in ${character.pyjamas}.`));
+	assert.ok(!inBed.includes(character.top), "not the clothes of the day");
+	assert.match(inBed, /not in those of the reference/);
+	const outside = drawn("The child stands in the snow in {their} {coat}.");
+	assert.ok(outside.includes(character.top) && outside.includes(`are on, a ${character.coat}.`));
+	const cold = drawn("The child stands in the snow in {their} {coat}, {hat} and {gloves}.");
+	assert.ok(cold.includes(`a ${character.coat}, a ${character.hat}, ${character.gloves}.`));
+	assert.match(drawn("The child jumps."), /exactly the clothes named for the character/);
+	for (const { label, scene } of starterConcepts("fr")) {
+		assert.doesNotMatch(scene, /(red|green|yellow|purple) (hooded )?(coat|pyjamas)/, label);
+	}
+});
+
+test("each colour of the starter's clothes stands for one thing, and the hat and the gloves for the cold", () => {
+	const { top, bottom, shoes, pyjamas, coat, hat, gloves, swimsuit } = character;
+	const colours = [top, bottom, shoes, pyjamas, coat, swimsuit, hat, gloves].map(
+		(piece) => /yellow|blue|red|purple|green|orange|pink/.exec(piece)?.[0],
+	);
+	assert.equal(new Set(colours).size, 7, colours.join(" "));
+	assert.equal(colours[6], colours[7]);
+	assert.ok(!colours.includes(undefined));
+});
+
+test("a character from before some of its clothes were chosen has the starter's", () => {
+	const { pyjamas, coat, hat, gloves, swimsuit, ...before } = { ...character, top: "green jumper" };
+	assert.deepEqual(storedCharacter(JSON.stringify(before)), { ...before, pyjamas, coat, hat, gloves, swimsuit });
+	assert.equal(storedCharacter(JSON.stringify({ ...character, coat: "blue raincoat" })).coat, "blue raincoat");
+});
+
 test("a character is described with clothes, and one without them is refused", () => {
 	assert.deepEqual(characterOf({ ...character, top: " plain  yellow t-shirt " }), character);
 	assert.throws(() => characterOf({ ...character, bottom: " " }), /characterMissing/);
 	assert.throws(() => characterOf({ ...character, top: "swimsuit" }), undressed);
 	assert.throws(() => characterOf({ ...character, bottom: "swimming shorts" }), undressed);
+	assert.throws(() => characterOf({ ...character, pyjamas: "no clothes" }), undressed);
+	assert.throws(
+		() => characterOf({ ...character, swimsuit: "orange bikini" }),
+		/characterMissing/,
+		"a colour, not a cut",
+	);
 	assert.match(characterPrompt(character, style, true), /The attached drawing shows this character/);
 });
 

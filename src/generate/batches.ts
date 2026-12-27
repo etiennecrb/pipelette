@@ -7,7 +7,7 @@ import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
 import type { Scene } from "../recipe/prompt.ts";
-import { addRecipe, type Character } from "../recipe/recipes.ts";
+import { addRecipe, type Character, storedCharacter } from "../recipe/recipes.ts";
 import type { SpokenLanguage } from "../shared/speech/index.ts";
 import { type Checks, type Defect, failed } from "./checks.ts";
 
@@ -226,7 +226,7 @@ export function draftOf(
 		"SELECT character, style, drawing_id AS drawingId FROM drafts WHERE id = :id",
 		{ id },
 	);
-	return row === undefined ? undefined : { ...row, character: JSON.parse(row.character) as Character };
+	return row === undefined ? undefined : { ...row, character: storedCharacter(row.character) };
 }
 
 /** The owner chooses a proposal: it becomes the reference of a new version of the recipe. The drawing it came from goes. */

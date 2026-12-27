@@ -21,18 +21,21 @@ const SYSTEM = `You write the scene of one picture in a young child's picture ba
 
 First say what it is, since the picture is not about the same thing:
 - An action, something the child does ("prendre le goûter", "nager", "aller à la boulangerie"): the child is always in the picture, large, and the picture is about what they do.
-- A place or an object ("la piscine", "le vélo"): the picture is about the place or the object, whole and large. When it is known at a glance by itself, nobody is there. When it is not, such as a shop, which looks like any other, the child is there to make it understood, by what one gets, does or meets there. A child knows a place from where they live it: show it from the inside, with what one does there, and not by its front, which looks like any building's. Only a house, or a small shop whose window says it all, is shown from the street. The place stays larger than the child, who never hides what tells it. Show the people without whom the place makes no sense: many other children at school or at the playground, sellers and buyers at the market, the doctor at the doctor's.
+- A place or an object ("la piscine", "le vélo"): the picture is about the place or the object, whole and large. When it is known at a glance by itself, nobody is there. When it is not, such as a shop, which looks like any other, the child is there to make it understood, by what one gets, does or meets there. A child knows a place from where they live it: show it from the inside, with what one does there, and not by its front, which looks like any building's. Only a house, or a small shop whose window says it all, is shown from the street. The place stays larger than the child, who never hides what tells it. Show the people without whom the place makes no sense: many other children at school, at the canteen, where the child never eats alone at a table, or at the playground, sellers and buyers at the market, the doctor at the doctor's.
+  Every place has one or two signs that no other place has, large and in plain sight, and the scene names them. First ask which other place the picture could be taken for, then choose what settles it: a school is a whiteboard with the teacher at it and rows of small tables, not a yard, which could be a park, nor toys, which could be a bedroom; a hairdresser's is the open scissors cutting the hair, and the big mirror; a doctor's, the stethoscope and the couch; a canteen, the trays and the serving counter, or it is taken for a classroom; a pharmacy, the green cross; a station, the train along its platform and the suitcase one travels with; a cinema, the big lit screen before rows of red seats.
 - An abstract word ("encore", "attends"): the child makes the gesture that goes with it.
 
 Then choose the framing that fits best among these, which are known to be drawn well. An action takes a framing marked action, and a place or an object one marked so. Keep its pose, its angle and its distance. Its example shows how to write a scene: change what it shows, not how it is built.
 ${framingsText()}
 
 Write the scene in plain English, in two to five short sentences, for one action or one thing only:
-- Call the child "the child". For the child's own words use these placeholders, never values of your own: ${PLACEHOLDERS.join(", ")}. {top}, {bottom} and {shoes} name the clothes the child always wears, colour included, such as "plain yellow t-shirt": never put a colour of your own before them. Never write "he", "she" or "they" for the child: say "the child" again.
+- Call the child "the child". For the child's own words use these placeholders, never values of your own: ${PLACEHOLDERS.join(", ")}. They name the child's own clothes, colour included, such as "plain yellow t-shirt": never put a colour of your own before them. Never write "he", "she" or "they" for the child: say "the child" again.
+- The child's clothes are the same in every picture, and never other ones: {top}, {bottom} and {shoes} by day, {pyjamas} alone to sleep, go to bed or wake up, and {coat} over the clothes of the day when the coat is what it is about, or to be outside in the rain, the cold or the snow. In the cold and the snow {hat} and {gloves} go with {coat}, all three together. Name one of these when the child wears it, or when it is the object itself. Another garment is there only when the adult's words name it, in a colour that none of the child's clothes has.
 - Describe the pose, not the result: where each hand is, and what it holds. The child has two hands: say what both do.
 - Show the start or the end of a gesture, never its tangled middle. A coat is already on, both arms in the sleeves, and the child pulls its zip up. Never a garment half worn.
 - Clothes that touch each other have clearly different colours: name them.
 - Name the furniture and the angle, such as "sits on a small wooden chair, seen from a three-quarter angle". Without them the child floats.
+- Everyone looks at what they do or watch, and not at us. Where one goes to watch something, such as a cinema, a show or an aquarium, what is watched is large and in front of them, and they are seen from behind, their faces turned to it: then the scene says "seen from behind". In all other scenes the child's face is seen.
 - Only the objects the action needs, used as in real life.
 - Choose a pose or an object that no other everyday action has, so that two pictures are never confused.
 - Things look as they do in everyday life where the family's language is spoken, and not as in American films.
@@ -42,10 +45,10 @@ Write the scene in plain English, in two to five short sentences, for one action
 Rules that nothing changes:
 - The child is very young and is never alone where such a child does not go alone: in the street, in or in front of a shop, at the doctor's, the pharmacy or the hairdresser's, on or beside a bus, a train or a car, on the way to a place or coming back. An adult is then with them, right beside or holding their hand, dressed as in the examples, and the child stays the one we look at. At home, playing, on a bicycle or on a slide, the child may be alone.
 - Everyone else in the scene is fully dressed too, and does not look like the child: name the hair and the clothes of an adult who is near. Describe many people together, in one sentence.
-- The child never holds, and is never near, what is dangerous for a child: medicine unless an adult gives it, a sharp knife, a match, a hot pan, a road with cars.
+- The child never holds, and is never near, what is dangerous for a child: medicine unless an adult gives it, a sharp knife or pointed scissors unless a hairdresser holds them, a match, a hot pan, a road with cars.
 - The child is always fully dressed.
 - A bath, a shower, a toilet, a potty, undressing and anything of that sort are drawn as the place or the object, with nobody: shows_child is false, and no person is named in the scene.
-- A swimming pool or a beach, as a place, is drawn with nobody. Swimming, an action, shows the child, and nobody else, beside the water, such as standing at its edge or sitting with only the feet in it: in the water, a picture shows the legs through it, badly. {top}, {bottom} and {shoes} are then ${SUIT}, and pool shoes: name no other clothes or swimwear, and never a child getting changed.`;
+- A swimming pool or a beach, as a place, is drawn with nobody. Swimming, an action, shows the child, and nobody else, beside the water, such as standing at its edge or sitting with only the feet in it: in the water, a picture shows the legs through it, badly. {top} is then ${SUIT}, worn alone, and {shoes} are pool shoes: never name {bottom}, other clothes or other swimwear, and never a child getting changed. {sunsuit} is only for a picture of the suit itself, laid flat, with nobody.`;
 
 const SCENE = { type: "string", description: "The scene, in English, with the placeholders." };
 
@@ -61,12 +64,19 @@ const FRAMING = {
 	description: "The framing the scene follows",
 };
 
+/** Asked for before the scene too, so that the scene shows them: a place without its own signs is taken for another. */
+const SIGNS = {
+	type: "array",
+	items: { type: "string" },
+	description: "For a place, the one or two things that only such a place has, which the scene must show. Else empty.",
+};
+
 const WRITTEN = {
 	name: "scene",
 	schema: {
 		type: "object",
 		additionalProperties: false,
-		required: ["kind", "shows_child", "framing", "scene", "aliases"],
+		required: ["kind", "shows_child", "framing", "signs", "scene", "aliases"],
 		properties: {
 			kind: {
 				type: "string",
@@ -75,6 +85,7 @@ const WRITTEN = {
 			},
 			shows_child: SHOWS_CHILD,
 			framing: FRAMING,
+			signs: SIGNS,
 			scene: SCENE,
 			aliases: {
 				type: "array",
@@ -120,8 +131,8 @@ const OTHERS = {
 				items: {
 					type: "object",
 					additionalProperties: false,
-					required: ["shows_child", "framing", "scene"],
-					properties: { shows_child: SHOWS_CHILD, framing: FRAMING, scene: SCENE },
+					required: ["shows_child", "framing", "signs", "scene"],
+					properties: { shows_child: SHOWS_CHILD, framing: FRAMING, signs: SIGNS, scene: SCENE },
 				},
 			},
 		},

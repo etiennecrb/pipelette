@@ -70,6 +70,7 @@ async function tryReviewer(setting: ChatSetting, send: Send): Promise<void> {
 		label: "debout",
 		kind: "action",
 		scene,
+		clothes: undefined,
 		guard: undefined,
 	});
 }

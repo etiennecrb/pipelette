@@ -24,12 +24,12 @@ import type { Text } from "../i18n.ts";
 import { neverWithAChild } from "../recipe/decency.ts";
 import {
 	characterPrompt,
-	dressedFor,
-	fillScene,
+	clothesIn,
 	fixPrompt,
 	picturePrompt,
 	type Scene,
 	sceneOf,
+	wordsFor,
 } from "../recipe/prompt.ts";
 import {
 	type Character,
@@ -641,6 +641,7 @@ export class Harness {
 				label: character.description,
 				kind: "action",
 				scene: `The child stands facing us, in a ${character.top}, ${character.bottom} and ${character.shoes}.`,
+				clothes: undefined,
 				guard: undefined,
 			};
 		}
@@ -662,7 +663,8 @@ export class Harness {
 			reference,
 			label: concept.label,
 			kind: concept.kind,
-			scene: fillScene(scene.text, dressedFor(scene, recipe.character)),
+			scene: wordsFor(scene, recipe.character),
+			clothes: scene.withCharacter ? clothesIn(scene, recipe.character) : undefined,
 			guard: scene.guard,
 		};
 		if (batch.instruction !== null && batch.parentId !== null) {
@@ -732,7 +734,7 @@ export class Harness {
 	async #check(
 		batch: Batch,
 		{ id }: Candidate,
-		{ reference, label, kind, scene, guard }: Request,
+		{ reference, label, kind, scene, clothes, guard }: Request,
 		picture: Picture,
 	): Promise<void> {
 		const db = this.#db;
@@ -743,7 +745,7 @@ export class Harness {
 		if (reviewer !== undefined) {
 			try {
 				const answer = await this.#spending.pay("reviewer", reviewer.model, reviewer.highest, () =>
-					reviewer.review({ picture, reference, label, kind, scene, guard }),
+					reviewer.review({ picture, reference, label, kind, scene, clothes, guard }),
 				);
 				({ checks, cost } = answer);
 			} catch (error) {
