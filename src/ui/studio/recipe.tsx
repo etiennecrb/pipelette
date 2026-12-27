@@ -1,0 +1,273 @@
+import type { Child } from "hono/jsx";
+import { type Text, t } from "../../i18n.ts";
+import { type Character, FIELD_MAX, PRONOUNS, type Recipe, STYLE_MAX } from "../../recipe/recipes.ts";
+import { dollars, type Language, locale } from "../../shared/language.ts";
+import { PictureView, type Shown } from "../picture.tsx";
+import { Field, FilePick, Fold, type Frame, Heading, Studio } from "./layout.tsx";
+import { type BatchView, NoPicture, Paused } from "./review.tsx";
+
+const PRONOUN_TEXT = { she: "pronounShe", he: "pronounHe", they: "pronounThey" } as const satisfies Record<
+	Character["pronoun"],
+	Text
+>;
+
+function CharacterFields({
+	character,
+	style,
+	id,
+	disabled = false,
+	language,
+}: {
+	character: Character | undefined;
+	style: string;
+	id: string;
+	disabled?: boolean;
+	language: Language;
+}) {
+	const line = (name: Exclude<keyof Character, "pronoun">, label: Text) => (
+		<Field id={`${id}-${name}`} label={t(language, label)}>
+			<input
+				id={`${id}-${name}`}
+				class="input"
+				type="text"
+				name={name}
+				value={character?.[name] ?? ""}
+				maxlength={FIELD_MAX}
+				required
+				disabled={disabled}
+			/>
+		</Field>
+	);
+	return (
+		<>
+			<p class="text-sm text-muted-foreground">{t(language, "characterEnglish")}</p>
+			{line("description", "characterDescription")}
+			<Field id={`${id}-pronoun`} label={t(language, "pronoun")}>
+				<select id={`${id}-pronoun`} class="select" name="pronoun" disabled={disabled}>
+					{PRONOUNS.map((pronoun) => (
+						<option value={pronoun} selected={pronoun === character?.pronoun}>
+							{t(language, PRONOUN_TEXT[pronoun])}
+						</option>
+					))}
+				</select>
+			</Field>
+			<div class="grid gap-4 sm:grid-cols-3">
+				{line("top", "clothesTop")}
+				{line("bottom", "clothesBottom")}
+				{line("shoes", "clothesShoes")}
+			</div>
+			<Field id={`${id}-style`} label={t(language, "style")}>
+				<textarea
+					id={`${id}-style`}
+					class="textarea"
+					name="style"
+					rows={4}
+					maxlength={STYLE_MAX}
+					required
+					disabled={disabled}
+				>
+					{style}
+				</textarea>
+			</Field>
+		</>
+	);
+}
+
+/** A family's own character: described, or drawn, then chosen among proposals. */
+function OwnCharacter({
+	style,
+	cost,
+	canDraw,
+	imagesHost,
+	language,
+}: {
+	style: string;
+	cost: number;
+	canDraw: boolean;
+	imagesHost: string;
+	language: Language;
+}) {
+	if (!canDraw) {
+		return <p>{t(language, "noImages")}</p>;
+	}
+	return (
+		<form
+			class="grid gap-5"
+			hx-post="/studio/upload/character"
+			hx-encoding="multipart/form-data"
+			hx-disabled-elt="find button[type=submit]"
+		>
+			<CharacterFields id="own" character={undefined} style={style} language={language} />
+			<div class="grid gap-3">
+				<FilePick name="drawing" label={t(language, "characterDrawing")} language={language} />
+				<p class="text-sm text-muted-foreground">{t(language, "characterDrawingGoes", { host: imagesHost })}</p>
+			</div>
+			<button class="btn w-fit" type="submit">
+				{t(language, "characterPropose", { cost: dollars(cost, language) })}
+			</button>
+		</form>
+	);
+}
+
+export function RecipePage({
+	frame,
+	recipe,
+	earlier,
+	reference,
+	starter,
+	cost,
+	canDraw,
+	imagesHost,
+}: {
+	frame: Frame;
+	recipe: Recipe | undefined;
+	earlier: readonly Recipe[];
+	reference: Shown | undefined;
+	starter: { character: Character; style: string };
+	cost: number;
+	canDraw: boolean;
+	imagesHost: string;
+}) {
+	const { language, owner } = frame;
+	const day = (at: string) => new Intl.DateTimeFormat(locale(language), { dateStyle: "long" }).format(new Date(at));
+	const own = (
+		<OwnCharacter style={starter.style} cost={cost} canDraw={canDraw} imagesHost={imagesHost} language={language} />
+	);
+	if (recipe === undefined) {
+		return (
+			<Studio frame={frame} title={t(language, "characterChoose")} at="/studio/recipe">
+				<div class="mx-auto grid max-w-md gap-8">
+					<div class="grid justify-items-center gap-5 text-center">
+						<div class="tile w-full">
+							<img class="aspect-square w-full" src="/studio/starter-pictures/putting-on-shoes.jpg" alt="" />
+						</div>
+						<h1 class="text-2xl font-semibold tracking-tight">{t(language, "characterChoose")}</h1>
+						<p class="text-balance text-muted-foreground">{t(language, owner ? "characterChooseWhy" : "ownerOnly")}</p>
+						{owner && (
+							<button class="btn" data-size="lg" type="button" hx-post="/studio/recipe/starter">
+								{t(language, "characterStarterUse")}
+							</button>
+						)}
+					</div>
+					{owner && <Fold title={t(language, "characterOwn")}>{own}</Fold>}
+				</div>
+			</Studio>
+		);
+	}
+	return (
+		<Studio frame={frame} title={t(language, "character")} at="/studio/recipe">
+			<Heading title={t(language, "character")} tip={t(language, owner ? "characterTip" : "ownerOnly")} />
+			<div class="grid items-start gap-8 md:grid-cols-[2fr_3fr] lg:gap-12">
+				{reference !== undefined && (
+					<div class="tile">
+						<PictureView shown={reference} label={recipe.character.description} from="/studio" />
+					</div>
+				)}
+				<div class="grid gap-8">
+					<form class="grid gap-5" hx-post="/studio/recipe">
+						<CharacterFields
+							id="current"
+							character={recipe.character}
+							style={recipe.style}
+							disabled={!owner}
+							language={language}
+						/>
+						{owner && (
+							<button class="btn w-fit" type="submit">
+								{t(language, "save")}
+							</button>
+						)}
+					</form>
+					<div class="grid gap-3">
+						{owner && <Fold title={t(language, "characterOther")}>{own}</Fold>}
+						<Fold title={t(language, "recipeRules")}>
+							<pre class="rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{recipe.rules}</pre>
+						</Fold>
+						{earlier.length > 0 && (
+							<Fold title={t(language, "recipeEarlier")}>
+								<ul class="grid gap-4 text-sm">
+									{earlier.map(({ version, createdAt, character }) => (
+										<li>
+											<h3 class="font-medium">{t(language, "versionOf", { version, day: day(createdAt) })}</h3>
+											<p class="text-muted-foreground">{character.description}</p>
+										</li>
+									))}
+								</ul>
+							</Fold>
+						)}
+					</div>
+				</div>
+			</div>
+		</Studio>
+	);
+}
+
+/** The proposals for a new character. It asks for itself again while they are drawn. */
+export function Proposals({
+	draftId,
+	view,
+	version,
+	limit,
+	language,
+}: {
+	draftId: number;
+	view: BatchView;
+	version: string;
+	limit: number;
+	language: Language;
+}) {
+	const { batch, candidates } = view;
+	const running = batch.state === "running";
+	return (
+		<div
+			id="proposals"
+			class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4"
+			hx-get={running ? `/studio/drafts/${draftId}/proposals?seen=${version}` : undefined}
+			hx-trigger={running ? "every 2s" : undefined}
+			hx-swap={running ? "outerHTML" : undefined}
+		>
+			{batch.state === "paused" && (
+				<div class="sm:col-span-2 lg:col-span-4">
+					<Paused batch={batch} limit={limit} language={language} />
+				</div>
+			)}
+			{candidates.map((candidate) => {
+				const { id, shown, state } = candidate;
+				if (shown === undefined) {
+					return <NoPicture candidate={candidate} language={language} />;
+				}
+				return (
+					<article class="grid content-start gap-3">
+						<div class="tile">
+							<PictureView shown={shown} label={t(language, "candidate", { id })} from="/studio" />
+						</div>
+						<button
+							class="btn"
+							data-variant="outline"
+							type="button"
+							hx-post={`/studio/drafts/${draftId}/choose`}
+							hx-vals={JSON.stringify({ candidate: String(id) })}
+							disabled={state !== "ready"}
+						>
+							{t(language, "characterChooseThis")}
+						</button>
+					</article>
+				);
+			})}
+		</div>
+	);
+}
+
+export function DraftPage({ frame, children }: { frame: Frame; children: Child }) {
+	const { language } = frame;
+	return (
+		<Studio frame={frame} title={t(language, "characterProposals")} at="/studio/recipe">
+			<Heading
+				title={t(language, "characterProposals")}
+				tip={t(language, "characterProposalsTip")}
+				back={{ href: "/studio/recipe", label: t(language, "character") }}
+			/>
+			{children}
+		</Studio>
+	);
+}

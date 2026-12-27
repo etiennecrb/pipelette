@@ -6,22 +6,381 @@
 @source "../src";
 @source "../public/app/";
 
-/* Inter, vendored by scripts/copy-vendor.mjs with its licence, in Latin and Latin Extended, which cover French. */
+/* Figtree, vendored by scripts/copy-vendor.mjs with its licence, in Latin and Latin Extended, which cover French. */
 @font-face {
-	font-family: "Inter Variable";
+	font-family: "Figtree Variable";
 	font-style: normal;
 	font-display: swap;
 	font-weight: 100 900;
-	src: url("/vendor/fonts/inter-latin.woff2") format("woff2-variations");
+	src: url("/vendor/fonts/figtree-latin.woff2") format("woff2-variations");
 	unicode-range:
 		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-	font-family: "Inter Variable";
+	font-family: "Figtree Variable";
 	font-style: normal;
 	font-display: swap;
 	font-weight: 100 900;
-	src: url("/vendor/fonts/inter-latin-ext.woff2") format("woff2-variations");
+	src: url("/vendor/fonts/figtree-latin-ext.woff2") format("woff2-variations");
 	unicode-range:
 		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* A range is one plain line: Basecoat's own colours a part of it that only its script keeps true. */
+input[type="range"].input {
+	--slider-value: 0%;
+	--muted: var(--input);
+}
+
+/* The studio: white paper on a desk. Basecoat's controls have no background of their own. */
+.studio {
+	@apply min-h-dvh bg-desk;
+
+	& :is(.input:not([type="range"], [type="checkbox"]:checked), .textarea, .select, .input-group) {
+		background-color: var(--card);
+	}
+	& .btn[data-variant="ghost"]:hover {
+		background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+	}
+	/* A chosen page changes colour, never width. */
+	& .sidebar > nav li > a {
+		@apply h-9 gap-2.5 font-medium max-md:h-11;
+	}
+	& .tabs > [role="tablist"] {
+		@apply gap-4 overflow-x-auto overflow-y-hidden px-0 pb-1.5;
+		height: auto;
+		scrollbar-width: none;
+	}
+	& .tabs > [role="tablist"] > [role="tab"] {
+		@apply flex-none px-0 text-base after:bottom-[-6px] after:bg-primary;
+	}
+	& .tabs > [role="tabpanel"] {
+		@apply text-base;
+	}
+	& .empty header {
+		@apply max-w-md;
+	}
+}
+
+/* A long explanation wraps, and takes no room while nobody reads it. */
+[data-tooltip]:not(:hover, :focus-visible)::before {
+	display: none;
+}
+[data-tooltip]:is(:hover, :focus-visible)::before {
+	width: max-content;
+	max-width: min(17rem, 60vw);
+	text-align: start;
+	white-space: normal;
+	line-height: 1.45;
+	font-weight: 400;
+}
+/* On a phone, a tip opens along the bottom: beside its button, it would leave the screen. */
+@media (width < 48rem) {
+	[data-tooltip]:is(:hover, :focus-visible)::before {
+		position: fixed;
+		inset: auto 1rem 1rem;
+		width: auto;
+		max-width: none;
+		margin: 0;
+		translate: none;
+	}
+}
+.tip {
+	@apply inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50;
+}
+
+/* A picture on its own piece of paper, with its word. */
+.tile {
+	@apply block overflow-hidden rounded-xl bg-card p-2 shadow-xs;
+}
+a.tile {
+	@apply outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring;
+}
+.tile-word {
+	@apply flex min-h-10 items-center justify-center px-1 pt-1 text-center text-sm leading-tight font-semibold text-balance break-words;
+}
+/* One of several to tick, the whole of it. */
+.tile-pick {
+	@apply relative cursor-pointer has-focus-visible:ring-[3px] has-focus-visible:ring-ring;
+
+	& > .input {
+		@apply absolute start-3 top-3 z-10 size-5;
+	}
+}
+
+.fold {
+	& > summary {
+		@apply -ms-1 cursor-pointer gap-1.5 rounded-md py-1 pe-2 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50;
+	}
+	& > summary svg {
+		@apply text-muted-foreground transition-transform motion-reduce:transition-none;
+	}
+	&[open] > summary svg {
+		rotate: 90deg;
+	}
+	& > div {
+		@apply pt-3 pb-4;
+	}
+}
+
+.order-label,
+.order-send {
+	@apply h-12 rounded-lg px-4 text-lg;
+}
+
+/* A place to put a picture, then the picture. */
+.file-pick {
+	@apply relative;
+
+	& > label {
+		@apply flex h-56 w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-input bg-card p-4 text-center font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground has-focus-visible:border-ring;
+	}
+	& > label:has(img:not([hidden])) {
+		@apply border-transparent p-2;
+
+		& > :not(img) {
+			@apply sr-only;
+		}
+	}
+	& img {
+		@apply size-full object-contain;
+	}
+	& > button {
+		@apply absolute end-2 top-2;
+	}
+}
+
+/* What the studio says over the page: a refusal, or that something is saved. */
+.notice {
+	@apply fixed inset-x-4 bottom-5 z-50 mx-auto w-fit max-w-lg rounded-lg bg-destructive px-4 py-2.5 text-center text-sm font-medium text-white shadow-lg print:hidden;
+
+	&[data-tone="good"] {
+		@apply bg-foreground;
+	}
+	&[hidden] {
+		display: none;
+	}
+}
+
+/* A picture to decide on. The one in hand shows what adds it. */
+.candidate {
+	@apply flex flex-col gap-3 rounded-xl outline-none;
+
+	&:focus > .tile {
+		@apply ring-[3px] ring-ring;
+	}
+	&:is(:hover, :focus, :focus-within) [data-key="a"] {
+		@apply border-primary bg-primary text-primary-foreground;
+	}
+	&[data-decision="rejected"] > .tile svg[role="img"] {
+		@apply opacity-40;
+	}
+	& [data-popover] {
+		@apply min-w-52;
+	}
+}
+
+/* An A4 sheet: six cards of 8 cm, each with its word under it. */
+@page {
+	size: A4 portrait;
+	margin: 0;
+}
+.paper {
+	width: 210mm;
+	height: 296mm;
+	padding: 8mm 15mm;
+	break-after: page;
+	margin-inline: auto;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	background: white;
+}
+.paper-cards {
+	display: grid;
+	grid-template-columns: 80mm 80mm;
+	justify-content: space-between;
+	row-gap: 2mm;
+}
+.paper-card {
+	margin: 0;
+	text-align: center;
+	font-size: 14pt;
+	font-weight: 600;
+	line-height: 8mm;
+}
+.paper-picture {
+	width: 80mm;
+	height: 80mm;
+	border: 0.2mm solid #bbbbbb;
+}
+.paper-credit {
+	font-size: 7pt;
+	text-align: center;
+	color: #444444;
+}
+
+/* The live display: one screen, nothing to scroll, nothing that moves. */
+.live {
+	height: 100dvh;
+	overflow: hidden;
+	background: white;
+	overscroll-behavior: none;
+
+	& main {
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		padding: max(0.5rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+	}
+	& main[data-listening] {
+		box-shadow: inset 0 0 0 0.375rem var(--destructive);
+	}
+}
+.live-stage {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	display: block;
+	background: white;
+}
+.live-shown,
+.live-cards {
+	height: 100%;
+	display: flex;
+	gap: 1.5rem;
+	justify-content: center;
+}
+.live-frame {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+
+	& h2 {
+		font-size: clamp(1.25rem, 4vmin, 2.5rem);
+		font-weight: 600;
+		text-align: center;
+	}
+	& + & {
+		border-inline-start: 2px solid var(--border);
+	}
+	& .live-cards {
+		flex: 1;
+		min-height: 0;
+	}
+}
+.live-card {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+
+	& figcaption {
+		font-size: clamp(1.5rem, 6vmin, 4rem);
+		font-weight: 600;
+		line-height: 1.3;
+		text-align: center;
+	}
+}
+.live-picture {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+}
+@media (orientation: portrait) {
+	.live-shown,
+	.live-cards {
+		flex-direction: column;
+	}
+	.live-frame + .live-frame {
+		border-inline-start: 0;
+		border-block-start: 2px solid var(--border);
+	}
+}
+.live-status {
+	min-height: 1.75rem;
+	text-align: center;
+	color: var(--muted-foreground);
+}
+main[data-listening] .live-status {
+	color: var(--destructive);
+	font-weight: 600;
+}
+/* What a hand reaches for: the microphone in the middle, wherever the rest is. */
+.live-controls {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 0.75rem 1.25rem;
+	padding-top: 0.5rem;
+}
+.live-quick,
+.live-tools,
+.live-more,
+.live-results {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+}
+.live-talk {
+	@apply col-start-2 flex size-32 cursor-pointer touch-none flex-col items-center justify-center gap-1 rounded-full bg-primary p-3 text-center text-sm leading-tight font-semibold text-balance text-white select-none disabled:opacity-40;
+
+	&[data-on] {
+		@apply bg-destructive;
+	}
+}
+.live-tools {
+	@apply col-start-3 justify-end;
+}
+.live-tool,
+.live-quick-button {
+	@apply flex w-20 cursor-pointer flex-col items-center gap-1 rounded-xl p-2 text-center text-sm leading-tight font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50;
+}
+.live-tool {
+	@apply text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground aria-pressed:bg-destructive aria-pressed:text-white;
+}
+.live-quick-button {
+	& span {
+		@apply line-clamp-2 w-full break-words;
+	}
+}
+@media (width < 48rem) {
+	.live-quick {
+		@apply col-span-3 justify-center;
+	}
+	.live-controls {
+		column-gap: 0.5rem;
+	}
+	/* The microphone stays in the middle: what keeps it open goes to its left. */
+	.live-tools {
+		display: contents;
+	}
+	.live-more {
+		@apply col-start-3 row-start-2 flex-col justify-self-center;
+	}
+	.live-tool#listen {
+		@apply col-start-1 row-start-2 justify-self-center;
+	}
+	.live-talk {
+		grid-row: 2;
+	}
+}
+.live-heard {
+	@apply pb-1 text-center text-muted-foreground;
+}
+.live-search {
+	@apply mx-auto grid w-full max-w-2xl gap-2;
+
+	& .live-results {
+		justify-content: center;
+		max-height: 30dvh;
+		overflow-y: auto;
+	}
+}
+.live [hidden] {
+	display: none;
 }

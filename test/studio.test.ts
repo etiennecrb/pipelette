@@ -1,0 +1,228 @@
+// The studio through the app: a concept typed becomes pictures, a person decides, and nobody else does.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { activeCards } from "../src/bank/bank.ts";
+import { pictureOf } from "../src/bank/pictures.ts";
+import { readSettings } from "../src/bank/settings.ts";
+import { batchesOf, candidatesOf } from "../src/generate/batches.ts";
+import { currentRecipe, useStarterRecipe } from "../src/recipe/recipes.ts";
+import { createApp } from "../src/server/app.tsx";
+import type { Services } from "../src/server/services.ts";
+import type { Send } from "../src/shared/request.ts";
+import { BY, fakeServices, jpeg, png } from "./fixtures.ts";
+
+const HTML = { accept: "text/html", "accept-language": "en" };
+const WRITE = { "hx-request": "true", "accept-language": "en" };
+
+function start({ recipe = true, person = BY, send }: { recipe?: boolean; person?: string; send?: Send } = {}) {
+	const services: Services = fakeServices();
+	if (recipe) {
+		useStarterRecipe(services.db, BY);
+	}
+	const app = createApp(services, { identify: async () => person, owner: BY, ...(send ? { send } : {}) });
+	const post = (path: string, fields: Record<string, string | string[] | Blob> = {}) => {
+		const body = new FormData();
+		for (const [name, value] of Object.entries(fields)) {
+			for (const one of Array.isArray(value) ? value : [value]) {
+				body.append(name, one);
+			}
+		}
+		return app.request(path, { method: "POST", headers: WRITE, body });
+	};
+	const get = async (path: string) => {
+		const response = await app.request(path, { headers: HTML });
+		return { status: response.status, text: await response.text(), response };
+	};
+	/** Orders `label` and waits for its pictures. */
+	const make = async (label: string, fields: Record<string, string | string[] | Blob> = {}) => {
+		const response = await post("/studio/upload/order", { label, ...fields });
+		const path = response.headers.get("hx-redirect") ?? "";
+		await services.harness.idle();
+		const conceptId = Number(path.split("/").at(-1));
+		const [batch] = batchesOf(services.db, conceptId);
+		assert.ok(batch !== undefined, await response.text());
+		return { path, conceptId, batch, candidates: candidatesOf(services.db, batch.id) };
+	};
+	return { ...services, app, post, get, make };
+}
+
+test("the first start leads the owner to a character, then to its pictures, which they keep or not", async () => {
+	const { get, post, db } = start({ recipe: false });
+	const first = await get("/studio");
+	assert.equal(first.response.headers.get("location"), "/studio/recipe");
+	assert.match((await get("/studio/recipe")).text, /Use this character/);
+	assert.equal((await post("/studio/recipe/starter")).headers.get("hx-redirect"), "/studio/starter");
+	assert.equal(activeCards(db).length, 0);
+	await post("/studio/starter/pictures", { label: ["dormir", "mettre son manteau"] });
+	assert.deepEqual(
+		activeCards(db).map(({ label, source, approvedBy }) => [label, source, approvedBy]),
+		[
+			["dormir", "starter", BY],
+			["mettre son manteau", "starter", BY],
+		],
+	);
+});
+
+test("a concept typed and one click give pictures, and one added to the bank is a card", async () => {
+	const { make, get, post, db } = start();
+	const { path, candidates } = await make("sauter dans les flaques");
+	assert.ok(candidates.length >= 3);
+	const page = (await get(path)).text;
+	assert.match(page, /sauter dans les flaques/);
+	assert.doesNotMatch(page, /hx-trigger="every/);
+	const chosen = candidates[0]?.id;
+	const added = await post(`/studio/candidates/${chosen}/approve`, { cropped: "1", size: "0.5", x: "1", y: "0" });
+	const [card] = activeCards(db);
+	assert.equal(added.headers.get("hx-redirect"), `/studio/cards/${card?.id}`);
+	assert.deepEqual([card?.crop, card?.candidateId, card?.approvedBy], [{ x: 0.5, y: 0, size: 0.5 }, chosen, BY]);
+	assert.match((await get(`/studio/cards/${card?.id}`)).text, /Version 1 of the character/);
+});
+
+test("a second picture for a concept that has a card is refused until the person says to replace it", async () => {
+	const { make, post, db } = start();
+	const { candidates } = await make("manger");
+	await post(`/studio/candidates/${candidates[0]?.id}/approve`);
+	const refused = await post(`/studio/candidates/${candidates[1]?.id}/approve`);
+	assert.equal(refused.status, 422);
+	assert.match(await refused.text(), /already has a picture/);
+	await post(`/studio/candidates/${candidates[1]?.id}/approve`, { replace: "1" });
+	assert.deepEqual(
+		activeCards(db).map(({ candidateId }) => candidateId),
+		[candidates[1]?.id],
+	);
+});
+
+test("another try, a fix and an edited scene each make a batch, and each picture opens its own scene", async () => {
+	const { make, post, get, harness, db } = start();
+	const { conceptId, path, candidates } = await make("boire");
+	await post(`${path}/retry`);
+	await post(`/studio/candidates/${candidates[0]?.id}/fix`, { defect: ["hands", "made up"] });
+	const scene = "The child sits at a table, seen from the side, and holds a cup with both hands.";
+	await post(`${path}/scene`, { scene, withCharacter: "1" });
+	await harness.idle();
+	const [edited, fixed, retried] = batchesOf(db, conceptId);
+	assert.equal(fixed?.parentId, candidates[0]?.id);
+	assert.match(fixed?.instruction ?? "", /hand/);
+	assert.deepEqual([edited?.wanted, fixed?.wanted, retried?.wanted], [1, 1, 3]);
+	const page = (await get(path)).text;
+	assert.ok(page.includes(`data-scene="${scene}"`));
+	assert.ok((page.match(/data-scene="/g) ?? []).length >= 8);
+});
+
+test("a page asks again only while a batch runs, and is told when nothing changed", async () => {
+	const { make, app } = start();
+	const { path } = await make("jouer");
+	const fresh = await app.request(`${path}/batches?seen=x`, { headers: WRITE });
+	const html = await fresh.text();
+	assert.match(html, /id="batches"/);
+	assert.match(html, /id="again"[^>]*hx-swap-oob/);
+	assert.doesNotMatch(html, /every 2s/);
+});
+
+test("a child is never ordered in the bath, whoever writes the scene", async () => {
+	const { post, db } = start();
+	const refused = await post("/studio/upload/order", {
+		label: "bain",
+		scene: "The child sits in a bath full of foam.",
+		withCharacter: "1",
+	});
+	assert.equal(refused.status, 422);
+	assert.match(await refused.text(), /never drawn in the bath/);
+	assert.equal(db.all("SELECT id FROM candidates").length, 0);
+});
+
+test("a photo goes with the order, and is deleted once a picture is added", async () => {
+	const { make, post, get, db } = start();
+	const photo = new Blob([jpeg()], { type: "image/jpeg" });
+	const { path, candidates } = await make("notre piscine", { photo });
+	assert.equal(db.all("SELECT id FROM photos").length, 1);
+	assert.match((await get(path)).text, /Delete the photo now/);
+	const added = await post(`/studio/candidates/${candidates[0]?.id}/approve`);
+	assert.equal(added.status, 204, await added.text());
+	assert.equal(db.all("SELECT id FROM photos").length, 0);
+});
+
+test("a family's own picture becomes a card, and a file that is not one is refused by its content", async () => {
+	const { post, db } = start();
+	const fake = new Blob(["<svg onload=alert(1)>"], { type: "image/jpeg" });
+	assert.equal((await post("/studio/upload/card", { label: "doudou", picture: fake })).status, 422);
+	await post("/studio/upload/card", { label: "doudou", aliases: "ton doudou", picture: new Blob([jpeg()]) });
+	const [card] = activeCards(db);
+	assert.deepEqual([card?.label, card?.source, card?.aliases], ["doudou", "upload", ["doudou", "ton doudou"]]);
+});
+
+test("a pictogram becomes a card with its credit, shown when it is printed, and only the word searched leaves", async () => {
+	const asked: string[] = [];
+	const picture = await png();
+	const send = (async (url: string | URL | Request) => {
+		asked.push(String(url));
+		return String(url).endsWith(".png")
+			? new Response(picture)
+			: Response.json([{ _id: 5526, keywords: [{ keyword: "non" }] }, { _id: "../x" }]);
+	}) as Send;
+	const { get, post, db } = start({ send });
+	assert.match((await get("/studio/arasaac?q=non")).text, /arasaac\/pictures\/5526/);
+	await post("/studio/arasaac", { id: "5526", label: "non" });
+	const [card] = activeCards(db);
+	assert.match(card?.credit ?? "", /Sergio Palao, ARASAAC/);
+	assert.match((await get(`/studio/print/sheet?card=${card?.id}&word=1`)).text, /Sergio Palao, ARASAAC/);
+	assert.deepEqual(asked, [
+		"https://api.arasaac.org/v1/pictograms/fr/search/non",
+		"https://static.arasaac.org/pictograms/5526/5526_500.png",
+	]);
+});
+
+test("an own character is chosen among proposals, becomes the reference, and its drawing is deleted", async () => {
+	const { post, get, harness, db } = start({ recipe: false });
+	const answer = await post("/studio/upload/character", {
+		description: "a 5-year-old boy with short curly black hair",
+		pronoun: "he",
+		top: "green jumper",
+		bottom: "grey trousers",
+		shoes: "white trainers",
+		style: "Watercolour, plain white background.",
+		drawing: new Blob([jpeg()]),
+	});
+	const path = answer.headers.get("hx-redirect") ?? "";
+	await harness.idle();
+	assert.match((await get(path)).text, /Choose this one/);
+	const chosen = db.get<{ id: number; pictureId: number }>(
+		"SELECT id, picture_id AS pictureId FROM candidates ORDER BY id LIMIT 1",
+	);
+	await post(`${path}/choose`, { candidate: String(chosen?.id) });
+	const recipe = currentRecipe(db);
+	assert.deepEqual([recipe?.version, recipe?.referenceId, recipe?.character.pronoun], [1, chosen?.pictureId, "he"]);
+	assert.equal(db.all("SELECT id FROM pictures WHERE origin = 'drawing'").length, 0);
+	assert.ok(pictureOf(db, chosen?.pictureId ?? 0) !== undefined);
+});
+
+test("someone of the family who is not the owner makes pictures, and changes neither the settings nor the recipe", async () => {
+	const { post, make, db } = start({ person: "other@example.org" });
+	assert.ok((await make("dormir")).candidates.length >= 3);
+	assert.equal((await post("/studio/settings", { appName: "Mine", dailyLimit: "100" })).status, 403);
+	assert.equal((await post("/studio/recipe", { style: "Other" })).status, 403);
+	assert.equal((await post("/studio/upload/character", {})).status, 403);
+	assert.equal(readSettings(db).dailyLimit, 2);
+});
+
+test("the owner changes the settings, and a value that is not possible changes nothing", async () => {
+	const { post, get, db } = start();
+	const settings = { appName: "Images", spokenLanguage: "fr", quickButtons: "stop\nencore", dailyLimit: "1,5" };
+	await post("/studio/settings", { ...settings, continuous: "1", interfaceLanguage: "fr" });
+	const kept = readSettings(db);
+	assert.deepEqual([kept.appName, kept.quickButtons, kept.dailyLimit], ["Images", ["stop", "encore"], 1.5]);
+	assert.deepEqual([kept.listening, kept.showWord, kept.interfaceLanguage], ["continuous", false, "fr"]);
+	assert.equal((await post("/studio/settings", { ...settings, dailyLimit: "a lot" })).status, 422);
+	assert.equal(readSettings(db).dailyLimit, 1.5);
+	assert.match((await get("/studio/settings")).text, /Réglages/);
+});
+
+test("what a model or a person wrote is text on the page, never markup", async () => {
+	const { make, get } = start();
+	const { path } = await make("<img src=x onerror=alert(1)>", {
+		scene: "The child </textarea><script>alert(1)</script> stands, both arms down.",
+		withCharacter: "1",
+	});
+	assert.doesNotMatch((await get(path)).text, /<img src=x|<script>alert/);
+});

@@ -31,8 +31,15 @@ function scripts(): string[] {
 		.map((name) => join(PUBLIC_DIR, "app", name));
 }
 
+let version: string | undefined;
+
 /** A short build id: the hash of the page's own files. A new build has new URLs, so the old ones can be kept a year. */
 export function assetVersion(): string {
+	version ??= hashOfFiles();
+	return version;
+}
+
+function hashOfFiles(): string {
 	const hash = createHash("sha256");
 	for (const file of [join(PUBLIC_DIR, "app.css"), join(PUBLIC_DIR, "vendor", "htmx.min.js"), ...scripts()]) {
 		hash.update(read(file));

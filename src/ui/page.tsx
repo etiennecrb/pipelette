@@ -1,15 +1,29 @@
 import type { Child } from "hono/jsx";
+import { assetVersion } from "../server/assets.ts";
 
-/** What every page is drawn in: the head, with the app's own styles and scripts, and nothing from another site. */
+/** htmx never evaluates text as code, never adds a style of its own, and swaps only what this app answers. */
+const HTMX = JSON.stringify({
+	allowEval: false,
+	allowScriptTags: false,
+	includeIndicatorStyles: false,
+	historyCacheSize: 0,
+	selfRequestsOnly: true,
+});
+
+const asset = (path: string) => `${path}?v=${assetVersion()}`;
+
+/** What every page is drawn in: the head, with the app's own styles and `scripts`, and nothing from another site. */
 export function Page({
 	title,
 	language,
-	assetVersion,
+	scripts = [],
+	class: className,
 	children,
 }: {
 	title: string;
 	language: string;
-	assetVersion: string;
+	scripts?: string[];
+	class?: string;
 	children?: Child;
 }) {
 	return (
@@ -17,11 +31,15 @@ export function Page({
 			<head>
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+				<meta name="htmx-config" content={HTMX} />
 				<title>{title}</title>
-				<link rel="icon" href={`/icon.svg?v=${assetVersion}`} type="image/svg+xml" />
-				<link rel="stylesheet" href={`/app.css?v=${assetVersion}`} />
+				<link rel="icon" href={asset("/icon.svg")} type="image/svg+xml" />
+				<link rel="stylesheet" href={asset("/app.css")} />
+				{scripts.map((script) => (
+					<script src={asset(script)} defer />
+				))}
 			</head>
-			<body>{children}</body>
+			<body class={className}>{children}</body>
 		</html>
 	);
 }
