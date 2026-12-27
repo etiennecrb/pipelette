@@ -223,14 +223,32 @@ if (talk !== null) {
 	talk.addEventListener("pointerup", stopHolding);
 	talk.addEventListener("pointercancel", stopHolding);
 	talk.addEventListener("contextmenu", (event) => event.preventDefault());
-	talk.addEventListener("keydown", (event) => {
-		if ((event.key === " " || event.key === "Enter") && !event.repeat) {
-			event.preventDefault();
+	// The space bar and Enter are the button too, wherever the page is: nobody has to look for it with the mouse. They
+	// keep their own meaning in a field, and on a button someone reached with the keyboard.
+	const isTalkKey = ({ key }) => key === " " || key === "Enter";
+	document.addEventListener("keydown", (event) => {
+		const { target } = event;
+		const theirs = target !== talk && target.closest("input, button:focus-visible, a:focus-visible") !== null;
+		if (!isTalkKey(event) || theirs || event.ctrlKey || event.metaKey || event.altKey) {
+			return;
+		}
+		event.preventDefault();
+		if (!event.repeat) {
 			startHolding();
 		}
 	});
-	talk.addEventListener("keyup", stopHolding);
-	talk.addEventListener("blur", stopHolding);
+	document.addEventListener("keyup", (event) => {
+		if (isTalkKey(event)) {
+			stopHolding();
+		}
+	});
+	// A button pressed with the mouse keeps the focus, and the next space bar would press it again.
+	document.addEventListener("click", ({ detail }) => {
+		if (detail > 0 && document.activeElement instanceof HTMLButtonElement) {
+			document.activeElement.blur();
+		}
+	});
+	window.addEventListener("blur", stopHolding);
 }
 
 // Continuous listening: only the stretches with a voice are sent, and it stops by itself.

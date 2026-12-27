@@ -20,7 +20,7 @@ The main decisions behind Pipelette, each with its reason. How each one is carri
 
 ## Two halves
 
-The studio is under `/studio`, the live display under `/live`. `/live` never links to the studio, calls no provider but the transcription and the matcher, and its modules import none of the generation code. `test/live.test.ts` follows the imports to hold it to that.
+The studio is under `/studio`, the live display under `/live`. `/live` has one link to the studio, for the adult who holds the tablet, and nothing else of it: it calls no provider but the transcription and the matcher, and its modules import none of the generation code. `test/live.test.ts` follows the imports to hold it to that.
 
 The reasons: the page a child looks at stays small and predictable, and providers' terms may refuse an app directed at minors. Generating is an adult's act, in the studio.
 
