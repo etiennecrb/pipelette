@@ -61,6 +61,7 @@ for (const tested of cases) {
 		reference: pictureOf(starterPicture(reference)),
 		label: concept,
 		scene: fillScene(scene, character),
+		kind: "action" as const,
 		guard: undefined,
 	};
 	const expected = expectedOf(tested);

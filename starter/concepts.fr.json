@@ -161,7 +161,7 @@
     "kind": "action",
     "child": true,
     "aliases": ["dire au revoir", "dis au revoir", "dit au revoir", "au revoir"],
-    "scene": "The child says goodbye. The child stands in front of an open green door, seen from the front, one arm raised high with the palm open to wave, the other hand holding the strap of the small orange backpack on {their} shoulders."
+    "scene": "The child stands facing us, seen from the front, smiling, in {their} {top}, {bottom} and {shoes}. One arm is raised high to the side, the palm open towards us, waving goodbye. The other arm hangs down by {their} side. Nothing else is in the picture."
   },
   {
     "label": "faire un câlin",
@@ -173,16 +173,16 @@
   {
     "label": "école",
     "kind": "place",
-    "child": false,
+    "child": true,
     "aliases": ["école"],
-    "scene": "A small nursery school seen from the front: a low building with large windows and a wide green door, a playground in front of it with a small slide and a tricycle, and a low fence."
+    "scene": "The yard of a nursery school fills the picture, seen from a three-quarter angle, with the school behind it, a low building with large windows and a wide green door. In front, close to us, the child stands whole, facing us and smiling, in {their} {top}, {bottom} and {shoes}, a red backpack on {their} back, both hands on its straps. Behind, smaller, the yard is lively: six other children, each with other hair and other clothes, some in a sandpit, some on a small slide, one on a tricycle. A teacher in a green jumper stands by the door and watches them."
   },
   {
     "label": "cantine",
     "kind": "place",
-    "child": false,
+    "child": true,
     "aliases": ["cantine"],
-    "scene": "A nursery school canteen: a long low wooden table with small coloured chairs on both sides, seen from a three-quarter angle, set with plates of food, glasses and a jug of water."
+    "scene": "A lively nursery school canteen fills the picture, seen from a three-quarter angle, with long low wooden tables and small coloured chairs. In front, close to us, the child sits at a table in {their} {top}, {bottom} and {shoes}, one hand holding a fork over a plate of pasta, the other flat on the table. Behind, smaller, six other children with other hair and other clothes sit at the tables, each with a plate. An adult in a white apron stands behind them, holding a jug of water."
   },
   {
     "label": "maison",
@@ -194,16 +194,16 @@
   {
     "label": "parc",
     "kind": "place",
-    "child": false,
+    "child": true,
     "aliases": ["parc", "aire de jeux"],
-    "scene": "A playground in a park: a large slide in the middle, a swing beside it, a sandpit in front, with grass and two big trees behind."
+    "scene": "A lively playground in a park fills the picture, seen from a three-quarter angle, with grass and two big trees behind: a large slide in the middle, a swing and a sandpit. The child, in {their} {top}, {bottom} and {shoes}, sits at the top of the slide, one hand on each side rail, larger than the others. Four other children with other hair and other clothes play behind, two in the sandpit, one on the swing, one with a ball. An adult in a plain grey jumper and black trousers stands beside the slide and watches the child."
   },
   {
     "label": "magasin",
     "kind": "place",
-    "child": false,
+    "child": true,
     "aliases": ["magasin", "supermarché", "faire les courses"],
-    "scene": "Inside a food shop: a shopping trolley with fruit and bread in it, seen from a three-quarter angle, in front of shelves of vegetables, fruit and milk. No labels and no signs."
+    "scene": "Inside a food shop: shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. An adult in a plain grey jumper and black trousers stands behind the trolley, both hands on its bar. No labels and no signs."
   },
   {
     "label": "voiture",
@@ -215,23 +215,23 @@
   {
     "label": "vélo",
     "kind": "object",
-    "child": false,
+    "child": true,
     "aliases": ["vélo"],
-    "scene": "A child's bicycle seen from the side, red, with small training wheels, a bell on the handlebar, and a blue helmet hanging from the handlebar."
+    "scene": "A small red bicycle with training wheels, seen whole from the side at a slight angle. The child, in {their} {top}, {bottom}, {shoes} and a blue helmet, sits on its saddle, both hands on the handlebar and one foot on the pedal we see."
   },
   {
     "label": "doudou",
     "kind": "object",
-    "child": false,
+    "child": true,
     "aliases": ["doudou"],
-    "scene": "A soft toy rabbit, light grey, with long floppy ears, a little worn, sitting and facing us."
+    "scene": "A soft toy rabbit, light grey, with long floppy ears, a little worn, its face and its ears fully visible. The child sits on the floor, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}, hugging it against {their} chest with both arms, {their} cheek on its head."
   },
   {
     "label": "piscine",
     "kind": "place",
-    "child": true,
+    "child": false,
     "aliases": ["piscine"],
-    "scene": "The child stands on the pale tiled edge of a swimming pool, seen full length from a three-quarter front angle, smiling, in {their} {top}, with {their} {bottom}. Both arms hug a yellow foam board flat against {their} chest. Right behind {them}, the blue water of the pool, with small ripples, and one metal ladder."
+    "scene": "An indoor swimming pool, seen from the edge at a three-quarter angle, a little from above: clear blue water with small ripples, one metal ladder going down into it, and a yellow foam board and an orange swimming ring on the tiled floor beside it. The place is empty."
   },
   {
     "label": "bain",

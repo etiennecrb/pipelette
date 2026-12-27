@@ -1,6 +1,7 @@
 // The full text of a request for a picture, always built the same way: from the recipe, one scene, and nothing that
 // was said before.
 
+import type { Kind } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
 import { HIDDEN, isAboutSwimming, neverWithAChild, SWIMWEAR, showsSomeone } from "./decency.ts";
 import type { Character } from "./recipes.ts";
@@ -23,7 +24,8 @@ export const PLACEHOLDERS = ["{their}", "{them}", "{top}", "{bottom}", "{shoes}"
 export function fillScene(scene: string, character: Character): string {
 	const [their, them] = POSSESSIVE[character.pronoun];
 	const { top, bottom, shoes } = character;
-	const values: Record<string, string> = { their, them, top, bottom, shoes };
+	// A writer invents "{they}" at times: "the child" goes with any verb.
+	const values: Record<string, string> = { their, them, top, bottom, shoes, they: "the child" };
 	return scene.replaceAll(/\{(\w+)\}/g, (whole, name: string) => {
 		const value = values[name.toLowerCase()];
 		if (value === undefined) {
@@ -64,6 +66,29 @@ const PLACE_RULES = [
 	"Show only what is needed to recognise it.",
 ].join("\n");
 
+const WHOLE_CHILD = [
+	"The child is whole, with the face visible.",
+	"The child has exactly two arms and two hands.",
+	"The child is fully dressed.",
+];
+
+/** The rules of a place or an object with the child, who is there to make it understood: the recipe's are for actions. */
+const HELPED_RULES = {
+	place: [
+		"The place is the main subject: it fills most of the picture and is recognised at a glance.",
+		"The child is smaller than the place, and hides nothing that tells what it is. What the child holds or does is easy to see.",
+		"Show only what is needed to recognise the place and what the child does there.",
+		"Anyone else is fully dressed, looks different from the child, and is less visible.",
+		...WHOLE_CHILD,
+	].join("\n"),
+	object: [
+		"The object is the main subject: whole, as large as the scene allows, and recognised at a glance.",
+		"The child only shows what it is for, and hides nothing that tells what it is.",
+		"Show only that object, the child, and what the scene names.",
+		...WHOLE_CHILD,
+	].join("\n"),
+} as const;
+
 const ALWAYS = "No text, no letters and no numbers anywhere. One single picture, square, on a plain background.";
 
 const COVERED =
@@ -72,10 +97,14 @@ const COVERED =
 
 const look = ({ description, top, bottom, shoes }: Character) => `${description}, in a ${top}, ${bottom} and ${shoes}`;
 
-/** The request for a picture of `scene`. `photo` says that a photo of the real place or object goes with it. */
+/**
+ * The request for a picture of `scene`, for a concept of `kind`. `photo` says that a photo of the real place or object
+ * goes with it.
+ */
 export function picturePrompt(
 	recipe: { character: Character; style: string; rules: string },
 	scene: CheckedScene,
+	kind: Kind,
 	photo: boolean,
 ): string {
 	const character = dressedFor(scene, recipe.character);
@@ -98,7 +127,8 @@ export function picturePrompt(
 	}
 	parts.push(`Scene: ${fillScene(scene.text, character)}`);
 	parts.push(`Style: ${recipe.style}`);
-	const rules = [scene.withCharacter ? recipe.rules : PLACE_RULES, ...(swimming ? [COVERED] : []), ALWAYS];
+	const withChild = kind === "place" || kind === "object" ? HELPED_RULES[kind] : recipe.rules;
+	const rules = [scene.withCharacter ? withChild : PLACE_RULES, ...(swimming ? [COVERED] : []), ALWAYS];
 	parts.push(`Rules:\n${rules.join("\n")}`);
 	return parts.join("\n\n");
 }

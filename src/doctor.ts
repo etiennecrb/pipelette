@@ -68,6 +68,7 @@ async function tryReviewer(setting: ChatSetting, send: Send): Promise<void> {
 		picture,
 		reference: undefined,
 		label: "debout",
+		kind: "action",
 		scene,
 		guard: undefined,
 	});

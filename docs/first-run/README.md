@@ -12,7 +12,7 @@ Made on 26 December 2026 with the starter character, `gemini-nano-banana-3` for 
 | se brosser les dents | The child from the waist up, a toothbrush against the teeth, a cup in the other hand. | none | $0.11 |
 | piscine | An empty indoor pool with metal steps, a foam board and a ring. | none | $0.10 |
 
-The scenes were the starter's. "piscine" has another one since, with the child.
+The scenes were the starter's. That of "piscine" changed little since.
 
 **What was seen by looking**
 

@@ -19,7 +19,7 @@ The picture you choose goes with every request that shows the child, and keeps i
 
 **New picture**: write what you say to the child, such as "se brosser les dents", and click **Generate**. The scenes, the spoken words and the checks are taken care of. The highest cost shows before you click.
 
-Three pictures arrive, best first, each a different idea of the same thing. One that fails a check is drawn once more by itself, with its scene made clearer, and the first one goes under **Set aside by the check**.
+Three pictures arrive, best first, each a different idea of the same thing. For a place or a thing, such as "la boulangerie", some show it alone and some with the child: choose the one your child understands. One that fails a check is drawn once more by itself, with its scene made clearer, and the first one goes under **Set aside by the check**.
 
 For a place or a thing of your own, such as your swimming pool, add a photo of it. Nobody may be in it. One picture is then made, of that place. The photo goes to the picture provider and is deleted once you have chosen, or after a day.
 

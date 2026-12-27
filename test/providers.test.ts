@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatSetting, ImagesSetting } from "../src/config.ts";
 import { QUESTIONS } from "../src/generate/checks.ts";
+import { FRAMINGS } from "../src/generate/framings.ts";
 import { imageProvider } from "../src/generate/images/provider.ts";
 import { ChatReviewer } from "../src/generate/reviewer.ts";
 import { ChatWriter } from "../src/generate/writer.ts";
@@ -241,15 +242,40 @@ test("a chat model's JSON is read as a text or as chunks after its reasoning, an
 test("the writer's answer is checked before it is used", async () => {
 	const good = { kind: "place", shows_child: false, scene: "A park.", aliases: ["parc", 3, " "] };
 	const { send, sent } = sender(says(JSON.stringify(good)));
-	const written = await new ChatWriter(CHAT, send).write("parc", "fr", false);
+	const written = await new ChatWriter(CHAT, send).write({ label: "parc", kind: undefined }, "fr", false);
 	assert.deepEqual(written.value, { kind: "place", withCharacter: false, scene: "A park.", aliases: ["parc"] });
 	const [system, user] = bodyOf<{ messages: { content: string }[] }>(sent).messages;
 	assert.match(system?.content ?? "", /Describe the pose, not the result/);
 	assert.match(user?.content ?? "", /in French: "parc"/);
 	for (const bad of [{}, null, { ...good, kind: "person" }, { ...good, scene: "" }, { ...good, shows_child: "no" }]) {
 		const writer = new ChatWriter(CHAT, sender(says(JSON.stringify(bad))).send);
-		await assert.rejects(writer.write("parc", "fr", false), failure("unreadable"));
+		await assert.rejects(writer.write({ label: "parc", kind: undefined }, "fr", false), failure("unreadable"));
 	}
+});
+
+test("the writer is given the framings that work, and its ideas say each whether the child is there", async () => {
+	const ideas = [
+		{ shows_child: true, framing: "going_in", scene: "The child walks to the gate." },
+		{ shows_child: "no", framing: "place_alone", scene: "A school." },
+		{ shows_child: false, framing: "place_alone", scene: "A school yard." },
+	];
+	const { send, sent } = sender(says(JSON.stringify({ scenes: ideas })));
+	const known = [{ scene: "A school.", withCharacter: false }];
+	const place = await new ChatWriter(CHAT, send).others({ label: "école", kind: "place" }, known, 2);
+	assert.deepEqual(place.value, [
+		{ scene: "The child walks to the gate.", withCharacter: true },
+		{ scene: "A school yard.", withCharacter: false },
+	]);
+	const [system, user] = bodyOf<{ messages: { content: string }[] }>(sent).messages;
+	for (const { name, example } of FRAMINGS) {
+		assert.ok(system?.content.includes(name) && system.content.includes(example), name);
+	}
+	assert.match(user?.content ?? "", /- \(nobody\) A school\./);
+	assert.match(user?.content ?? "", /at least one new scene has the child in it/);
+	assert.doesNotMatch(user?.content ?? "", /has nobody in it/, "there is one already");
+	const jump = sender(says(JSON.stringify({ scenes: ideas })));
+	await new ChatWriter(CHAT, jump.send).others({ label: "sauter", kind: "action" }, known, 2);
+	assert.match(bodyOf<{ messages: { content: string }[] }>(jump.sent).messages[1]?.content ?? "", /in each of them/);
 });
 
 test("the reviewer sees the picture then the reference, and must answer every question", async () => {
@@ -260,6 +286,7 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 		picture,
 		reference: picture,
 		label: "manger",
+		kind: "action" as const,
 		scene: "The child eats.",
 		guard: undefined,
 	};

@@ -5,7 +5,8 @@ import { test } from "node:test";
 import { Refused } from "../src/bank/refused.ts";
 import { Database } from "../src/db/database.ts";
 import { DEFECTS, repairOf } from "../src/generate/checks.ts";
-import { neverWithAChild, SWIMWEAR } from "../src/recipe/decency.ts";
+import { FRAMINGS } from "../src/generate/framings.ts";
+import { neverWithAChild, SWIMWEAR, showsSomeone } from "../src/recipe/decency.ts";
 import { characterPrompt, fillScene, fixPrompt, picturePrompt, sceneOf } from "../src/recipe/prompt.ts";
 import {
 	addRecipe,
@@ -42,12 +43,13 @@ test("a scene takes the character's own words, so that it works with any charact
 		fillScene("The child ties {their} {shoes}. {Their} dog helps {them}. {other}", other),
 		"The child ties his white trainers. His dog helps him. {other}",
 	);
+	assert.equal(fillScene("Then {they} look up.", other), "Then the child look up.", "one a writer makes up");
 });
 
 test("a request is built whole from the recipe and the scene, and the same way each time", () => {
 	const scene = sceneOf("sauter", "The child jumps in {their} {shoes}.", true);
-	const prompt = picturePrompt(recipe, scene, false);
-	assert.equal(prompt, picturePrompt(recipe, scene, false));
+	const prompt = picturePrompt(recipe, scene, "action", false);
+	assert.equal(prompt, picturePrompt(recipe, scene, "action", false));
 	for (const part of [
 		character.description,
 		"yellow t-shirt",
@@ -59,7 +61,7 @@ test("a request is built whole from the recipe and the scene, and the same way e
 		assert.ok(prompt.includes(part), part);
 	}
 	assert.doesNotMatch(prompt, /[{}]|photo of the real/);
-	const place = picturePrompt(recipe, sceneOf("piscine", "An empty swimming pool.", false), true);
+	const place = picturePrompt(recipe, sceneOf("piscine", "An empty swimming pool.", false), "place", true);
 	assert.match(place, /There is nobody in the picture/);
 	assert.match(place, /The attached picture is a photo of the real place/);
 	assert.ok(!place.includes(character.description), "the character is not even named");
@@ -128,11 +130,44 @@ test("a word that means something else here is no bath and no pool", () => {
 	assert.throws(() => characterOf({ ...character, bottom: "blue trunks" }), undressed);
 });
 
+test("the child is the subject of an action, and only helps to understand a place or an object", () => {
+	const scene = sceneOf("x", "The child stands beside it.", true);
+	assert.match(picturePrompt(recipe, scene, "action", false), /The child is the main subject/);
+	for (const kind of ["place", "object"] as const) {
+		const prompt = picturePrompt(recipe, scene, kind, false);
+		assert.ok(prompt.includes(`The ${kind} is the main subject`), kind);
+		assert.doesNotMatch(prompt, /The child is the main subject/);
+		assert.match(prompt, /exactly two arms and two hands/);
+		assert.match(prompt, /The child is fully dressed/);
+	}
+});
+
+test("every framing gives a scene that may be drawn, with words for any character", () => {
+	for (const { name, child, example } of FRAMINGS) {
+		assert.equal(sceneOf("x", example, child).withCharacter, child, name);
+		assert.equal(showsSomeone(example), child, name);
+		assert.doesNotMatch(fillScene(example, character), /[{}]/, name);
+	}
+});
+
+test("outside, in a shop or in a vehicle, no framing and no scene of the starter shows the child alone", () => {
+	const scenes = [
+		...FRAMINGS.map(({ name, example, child }) => ({ name, scene: example, child })),
+		...starterConcepts("fr").map(({ label, scene, child }) => ({ name: label, scene, child })),
+	];
+	const away = /\b(pavement|shop|bakery|bus|street|doctor's room|canteen|playground|nursery school)\b/;
+	const there = scenes.filter(({ scene, child }) => child && away.test(scene));
+	assert.ok(there.length >= 8);
+	for (const { name, scene } of there) {
+		assert.match(scene, /\b(adult|teacher)\b/, name);
+	}
+});
+
 test("every scene of the starter passes the app's own rules, with words for any character", () => {
 	for (const { label, scene, child, kind } of starterConcepts("fr")) {
 		sceneOf(label, scene, child);
 		assert.doesNotMatch(fillScene(scene, character), /[{}]/, label);
-		assert.equal(child, kind === "action" || label === "piscine", label);
+		assert.ok(child || kind !== "action", label);
 	}
 });
 
@@ -143,7 +178,10 @@ test("at the pool the character is covered from the neck to the knees, whatever 
 		["nager", "The child floats on {their} front."],
 	] as const) {
 		const scene = sceneOf(label, text, true);
-		for (const prompt of [picturePrompt(recipe, scene, false), fixPrompt(recipe, scene, repairOf(DEFECTS), true)]) {
+		for (const prompt of [
+			picturePrompt(recipe, scene, "action", false),
+			fixPrompt(recipe, scene, repairOf(DEFECTS), true),
+		]) {
 			for (const part of [...Object.values(SWIMWEAR), "are covered", "hair", "fully dressed"]) {
 				assert.ok(prompt.includes(part), `${label}: ${part}`);
 			}
@@ -153,7 +191,7 @@ test("at the pool the character is covered from the neck to the knees, whatever 
 	}
 	assert.equal(sceneOf("piscine", "An empty pool.", false).guard, "nobody");
 	assert.throws(() => sceneOf("piscine", "A little girl smiles beside it.", false), undressed, "not the character");
-	assert.doesNotMatch(picturePrompt(recipe, sceneOf("sauter", "The child jumps.", true), false), /swim/);
+	assert.doesNotMatch(picturePrompt(recipe, sceneOf("sauter", "The child jumps.", true), "action", false), /swim/);
 });
 
 test("a character is described with clothes, and one without them is refused", () => {

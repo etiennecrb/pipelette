@@ -1,0 +1,182 @@
+// The framings that work: a pose, an angle and a distance that gave pictures a person approved, for the writer to start
+// from. A model left to itself finds a new pose each time, and most new poses are drawn badly. The ones measured, and
+// how, are in evals/README.md: add one only for pictures that were looked at.
+
+import type { Kind } from "../bank/bank.ts";
+
+export type Framing = {
+	name: string;
+	/** What it is for. A place or a thing never takes a framing of an action, nor the other way round. */
+	for: "action" | "place or object";
+	child: boolean;
+	when: string;
+	how: string;
+	/** A scene as the writer should write one. */
+	example: string;
+};
+
+export const FRAMINGS: readonly Framing[] = [
+	{
+		name: "at_table",
+		for: "action",
+		child: true,
+		when: "what is done sitting at a table: eating, drawing, cutting, a game",
+		how: "three-quarter angle, the child, the chair and the small table all whole. One hand does the gesture, the other lies flat on the table or holds the thing still.",
+		example:
+			"The child sits on a small wooden chair at a low wooden table, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. One hand holds a sheet of white paper flat on the table, the other holds a thick red crayon, its tip on the paper.",
+	},
+	{
+		name: "close_face",
+		for: "action",
+		child: true,
+		when: "a small gesture at the mouth or the face that would be lost from afar: teeth, glasses, a hat",
+		how: "from the front, from the waist up, the face large. One hand holds the object against the face, the other holds one other useful object at chest height, or nothing.",
+		example:
+			"The child is seen from the front, from the waist up, smiling wide with {their} teeth showing. One hand holds a green toothbrush against {their} front teeth. The other hand holds a white cup at chest height.",
+	},
+	{
+		name: "on_chair",
+		for: "action",
+		child: true,
+		when: "a calm gesture on oneself: hair, nose, hands, socks",
+		how: "three-quarter angle, sitting on a small wooden chair, the whole child. One hand does the gesture, the other holds the same object or lies flat on the knee.",
+		example:
+			"The child sits on a small wooden chair, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. One hand holds a hairbrush against the hair at the side of {their} head, the other hand lies flat on {their} knee.",
+	},
+	{
+		name: "on_floor",
+		for: "action",
+		child: true,
+		when: "playing, building, looking at something small",
+		how: "from the front, cross-legged on the floor, the thing in front of the child, both hands seen and the face not hidden.",
+		example:
+			"The child sits cross-legged on the floor, seen from the front, behind a tower of four large coloured wooden blocks, placing a fifth block on top with one hand, the other hand on {their} knee.",
+	},
+	{
+		name: "standing_at",
+		for: "action",
+		child: true,
+		when: "a gesture made standing, on one thing: drinking, watering, laying the table, washing hands, tidying",
+		how: "from the side or a three-quarter angle, the whole child, standing beside the thing. Both hands are on the one object that matters, each named with its place on it.",
+		example:
+			"The child stands beside a low wooden table, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. Both hands hold a blue watering can, one on its handle and one under its base, its spout over the soil of a potted plant, a thin stream of water falling into the pot.",
+	},
+	{
+		name: "on_something_big",
+		for: "action",
+		child: true,
+		when: "using something bigger than the child: a slide, stairs, a car seat, an armchair, a swing",
+		how: "three-quarter angle, the thing whole and the child whole on it, at the start of the movement. Each hand and each foot has a named place on the thing.",
+		example:
+			"The child sits at the top of a small red slide, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. Each hand holds one side rail, and both feet are on the slide, ready to go down.",
+	},
+	{
+		name: "gesture_alone",
+		for: "action",
+		child: true,
+		when: "a gesture that needs no object: waving, clapping, pointing, waiting",
+		how: "from the front, standing, the whole child, on the plain background with nothing else at all: no door, no bag. One arm makes the gesture well away from the body, the other hangs down.",
+		example:
+			"The child stands facing us, seen from the front, smiling, in {their} {top}, {bottom} and {shoes}. One arm is raised high to the side, the palm open towards us, waving. The other arm hangs down by {their} side. Nothing else is in the picture.",
+	},
+	{
+		name: "going_somewhere",
+		for: "action",
+		child: true,
+		when: "going to a place, leaving, coming home, walking, running",
+		how: "from the side at a slight angle, the child whole and large in front, in the middle of a step, holding the hand of an adult who walks beside, on the far side, in a plain grey jumper and black trousers. The free hand holds the one thing one takes there. The place is behind, smaller, at the side they walk to.",
+		example:
+			"The child, whole and large in front, walks to the right, seen from the side at a slight angle, in {their} {top}, {bottom} and {shoes}, one foot ahead of the other. {Their} near hand holds an empty cloth shopping bag. {Their} far hand is held by an adult in a plain grey jumper and black trousers, who walks beside {them} on the far side, whole and looking ahead. Behind them, smaller, at the right, is a small bakery with loaves and baguettes in its window.",
+	},
+	{
+		name: "beside_the_water",
+		for: "action",
+		child: true,
+		when: "swimming, or playing at a pool or a beach",
+		how: "a three-quarter front angle, the child whole on the dry edge and upright, the water large right behind or in front. Both arms hold one thing that is for swimming.",
+		example:
+			"The child sits on the pale tiled edge of a swimming pool, seen from a three-quarter front angle, in {their} {top}, {bottom} and {shoes}, only the feet in the clear blue water, which makes a small splash. Both hands hold a yellow foam board flat on {their} lap. A metal ladder goes down into the water beside {them}.",
+	},
+	{
+		name: "with_an_adult",
+		for: "action",
+		child: true,
+		when: "what takes two: a hug, holding hands, being carried",
+		how: "a three-quarter angle, the adult kneeling or cut at the shoulders so that the child stays the subject, in a plain grey jumper and black trousers. Every arm can be followed to its hand.",
+		example:
+			"An adult in a grey jumper and black trousers kneels upright on the floor, seen from a three-quarter front angle. The child stands behind the adult, {their} cheek on the adult's shoulder, both arms around the adult's shoulders, each hand flat on the adult's chest.",
+	},
+	{
+		name: "place_and_what_one_gets",
+		for: "place or object",
+		child: true,
+		when: "a shop, or a place known by what one brings back from it",
+		how: "the front of the place behind, three-quarter angle, from edge to edge of the picture. In the foreground, close to us and away from the corner, the child stands whole, facing us, half as tall as the picture, and holds up the thing one gets there, large and easy to see. An adult in a plain grey jumper and black trousers stands right beside the child, one hand on the child's shoulder, the other arm hanging down.",
+		example:
+			"In the foreground, close to us and half as tall as the picture, the child stands whole, facing us, in {their} {top}, {bottom} and {shoes}. Both hands hold one long golden baguette upright against {their} chest, half of it out of its paper bag. Right beside {them} stands an adult in a plain grey jumper and black trousers, whole, one hand on the child's shoulder, the other arm hanging down. Just behind them, a bakery fills the picture from edge to edge, seen from a three-quarter angle, with a dark red wooden front and a large window full of loaves, baguettes and round rolls.",
+	},
+	{
+		name: "going_in",
+		for: "place or object",
+		child: true,
+		when: "a vehicle or a place one goes into, which its people do not make: a bus, a train, a museum, a house one visits",
+		how: "the place or the vehicle, large, three-quarter angle, its open door in sight. The child, whole, is about to go in, seen from the side, holding the hand of an adult in a plain grey jumper and black trousers who stands just behind. The child's free hand holds the one thing one takes there, or the rail.",
+		example:
+			"A large red city bus fills most of the picture, seen whole from a three-quarter front angle, its front door open. At the door, the child is seen from the side in {their} {top}, {bottom} and {shoes}, one foot on the step and one on the ground, one hand on the rail of the door. {Their} other hand is held by an adult in a plain grey jumper and black trousers, who stands on the ground just behind {them}.",
+	},
+	{
+		name: "place_and_whom_one_meets",
+		for: "place or object",
+		child: true,
+		when: "a place known by the person one sees there, and whose building says nothing: the doctor's, the dentist's, the hairdresser's",
+		how: "inside, never the building. The one big piece of furniture of the place, three-quarter angle, the child sitting on it, and the person at work on one side, in the clothes of the job, with the one tool everyone knows. On the other side, the adult who came with the child, in a plain grey jumper and black trousers, holds the child's hand. Every arm can be followed to its hand.",
+		example:
+			"Inside a doctor's room, seen from a three-quarter angle. The child, in {their} {top}, {bottom} and {shoes}, sits on the edge of a green examination couch. At the right, a doctor in a white coat, a stethoscope in the ears, holds its round end against the child's {top} with one hand, the other hand resting on the couch. At the left, an adult in a plain grey jumper and black trousers stands close and holds the child's hand. The child's other hand lies flat on the couch.",
+	},
+	{
+		name: "place_with_its_people",
+		for: "place or object",
+		child: true,
+		when: "a place that makes no sense empty, since it is made by the many people there: school, the nursery, the canteen, the playground, the market, a birthday party",
+		how: "three-quarter angle, the place large all around and lively. The child, whole, in front and close to us, the largest of all, does what one does there. Behind, smaller, five or six other people of the place, such as other children at school, each with other hair and other clothes, in small groups that each do one simple thing. The adult who looks after the child, or came along, is there too.",
+		example:
+			"The yard of a nursery school fills the picture, seen from a three-quarter angle, with the school behind it, a low building with large windows and a wide green door. In front, close to us, the child stands whole, facing us and smiling, in {their} {top}, {bottom} and {shoes}, a red backpack on {their} back, both hands on its straps. Behind, smaller, the yard is lively: six other children, each with other hair and other clothes, some in a sandpit, some on a small slide, one on a tricycle. A teacher in a green jumper stands by the door and watches them.",
+	},
+	{
+		name: "using_the_thing",
+		for: "place or object",
+		child: true,
+		when: "a thing the child knows by using it: a bicycle, a comforter, a pushchair",
+		how: "the thing is whole, hidden by nothing that tells what it is, turned to show its best side. The child uses it in the plainest way and looks at it.",
+		example:
+			"A small red bicycle with training wheels, seen whole from the side at a slight angle. The child, in {their} {top}, {bottom}, {shoes} and a blue helmet, sits on its saddle, both hands on the handlebar and one foot on the pedal we see.",
+	},
+	{
+		name: "place_alone",
+		for: "place or object",
+		child: false,
+		when: "a place known at a glance by what it is made of: a swimming pool, a beach, a house, a bathroom",
+		how: "from a little above, three-quarter angle, the one thing that makes the place filling most of the picture, with two or three objects that are found only there. Nobody.",
+		example:
+			"An indoor swimming pool, seen from the edge at a three-quarter angle, a little from above: clear blue water with small ripples, one metal ladder going down into it, and a yellow foam board and an orange swimming ring on the tiled floor beside it. The place is empty.",
+	},
+	{
+		name: "thing_alone",
+		for: "place or object",
+		child: false,
+		when: "a thing known at a glance by its shape: a car, an apple, a bed, a cup",
+		how: "one single thing, whole, large, in the middle, from the side at a slight angle, in its most common colour. Nothing else but what it stands on. Nobody.",
+		example:
+			"A blue family car, seen whole from the side at a slight angle, on a patch of grey road. Its doors are closed and its seats are empty.",
+	},
+];
+
+/** Whether the child does something, or a place or a thing is what the picture is about. An abstract word is a gesture. */
+export const isOfAThing = (kind: Kind): boolean => kind === "place" || kind === "object";
+
+/** The framings, as the writer reads them. */
+export const framingsText = (): string =>
+	FRAMINGS.map(
+		({ name, for: kind, child, when, how, example }) =>
+			`- ${name} (${kind}, ${child ? "with the child" : "nobody"}), for ${when}.\n  How: ${how}\n  Example: ${example}`,
+	).join("\n");

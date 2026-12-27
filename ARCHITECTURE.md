@@ -41,7 +41,18 @@ One installation is one family: everyone in it uses both halves, and only the ow
 
 A bank is consistent because every request is built the same way, from a character, a style, fixed rules and one reference picture. A change makes a new version. A card keeps the version it was made with, since a picture the child has learned should not change.
 
-What changes from one concept to the next is only the scene. These rules for writing one come from many failed pictures, and are in the writer's instructions (`src/generate/writer.ts`):
+What changes from one concept to the next is only the scene. What it is about depends on the concept:
+
+- **An action is about the child**, who is always there, large.
+- **A place or an object is about the place or the object.** The child is there only when that helps to understand it, such as a baguette in the arms in front of a bakery, whose front alone looks like any shop's. A swimming pool is understood by itself, and has nobody. Of three ideas for a place or an object, one has nobody and one has the child, since only the adult knows which one their child understands.
+- **The child is never alone where a young child would not be**: in the street, in a shop, on a bus, at the doctor's. An adult is with them.
+- **A place made by its people has them**: a school with no other child is only a building.
+
+The prompt and the reviewer follow the same split: a rule that the child is large, meant for actions, once turned each place into a portrait.
+
+**The writer starts from framings that worked**, in `src/generate/framings.ts`: a pose, an angle and a distance, each with a scene to copy. A model that finds a new pose each time finds many that are drawn badly. One is added only for pictures that a person looked at: see [evals/README.md](evals/README.md#the-framings).
+
+These rules for writing one come from many failed pictures, and are in the writer's instructions (`src/generate/writer.ts`):
 
 - **Show the start or the end of a gesture, never its tangled middle.** Image models draw a half-worn garment badly: a coat being put on gave three arms, then an impossible hand. Pulling up its zip worked the first time.
 - **Describe the pose, not the result**: where each hand is, and what it holds. "Is washing" leaves the model to invent the hands.
