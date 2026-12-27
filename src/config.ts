@@ -98,8 +98,17 @@ function baseUrlOf(label: string, value: string, example: string, secret: string
 /** What every provider has: where it is, its model, and its key when it takes one. */
 type Endpoint = { baseUrl: string; model: string; key?: string };
 
-/** IMAGES: what draws the pictures (`generate/images/`), at its price per picture, in US dollars. */
-export type ImagesSetting = Endpoint & { provider: "gemini" | "openai"; pricePerImage: number; quality?: string };
+/**
+ * IMAGES: what draws the pictures (`generate/images/`), at its price per picture, in US dollars. Gemini bills what it
+ * reads and thinks on top, at the prices per million tokens: both are set, or neither and they are not counted.
+ */
+export type ImagesSetting = Endpoint & {
+	provider: "gemini" | "openai";
+	pricePerImage: number;
+	pricePerMillionInput?: number;
+	pricePerMillionOutput?: number;
+	quality?: string;
+};
 
 /** WRITER, REVIEWER and MATCHER: a model of text, or one that sees pictures too, at its prices per million tokens. */
 export type ChatSetting = Endpoint & {
@@ -119,7 +128,7 @@ export type TranscriptionSetting = Endpoint & {
 /** A provider as set, its fake, or `undefined` when there is none: the app then works without it. */
 export type Provider<T> = T | "fake" | undefined;
 
-type FieldKind = "text" | "price" | "optional";
+type FieldKind = "text" | "price" | "optional" | "optionalPrice";
 type Shape = Record<string, FieldKind>;
 
 const ENDPOINT: Shape = { baseUrl: "text", model: "text", keyVariable: "optional" };
@@ -135,6 +144,8 @@ const IMAGES: Shape = {
 	baseUrl: "optional",
 	provider: "text",
 	pricePerImage: "price",
+	pricePerMillionInput: "optionalPrice",
+	pricePerMillionOutput: "optionalPrice",
 	quality: "optional",
 };
 
@@ -154,10 +165,10 @@ function fieldsOf(name: string, parsed: Record<string, unknown>, shape: Shape): 
 	const fields: Record<string, unknown> = {};
 	for (const [key, kind] of Object.entries(shape)) {
 		const field = Object.hasOwn(parsed, key) ? parsed[key] : undefined;
-		if (kind === "optional" && field === undefined) {
+		if (kind.startsWith("optional") && field === undefined) {
 			continue;
 		}
-		if (kind === "price") {
+		if (kind === "price" || kind === "optionalPrice") {
 			if (!(typeof field === "number" && Number.isFinite(field) && field >= 0)) {
 				throw new Error(`${name} "${key}" must be a price in US dollars, a number at least 0`);
 			}
@@ -239,6 +250,15 @@ function providersOf(local: boolean): Providers {
 	const images = providerOf<ImagesSetting>("IMAGES", IMAGES, IMAGE_BASE_URLS);
 	if (typeof images === "object" && !Object.hasOwn(IMAGE_BASE_URLS, images.provider)) {
 		throw new Error('IMAGES "provider" must be gemini or openai');
+	}
+	if (typeof images === "object") {
+		const { provider, pricePerMillionInput: input, pricePerMillionOutput: output } = images;
+		if ((input === undefined) !== (output === undefined)) {
+			throw new Error('IMAGES "pricePerMillionInput" and "pricePerMillionOutput" go together: set both, or neither');
+		}
+		if (input !== undefined && provider !== "gemini") {
+			throw new Error('IMAGES "pricePerMillionInput" and "pricePerMillionOutput" go with the provider gemini only');
+		}
 	}
 	const providers: Providers = {
 		images,

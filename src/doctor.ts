@@ -61,7 +61,7 @@ async function tryChat(setting: ChatSetting, send: Send): Promise<void> {
 }
 
 async function tryReviewer(setting: ChatSetting, send: Send): Promise<void> {
-	const data = await new FakeImages().draw({ prompt: "", pictures: [] });
+	const { data } = await new FakeImages().draw({ prompt: "", pictures: [] });
 	const picture = { type: "image/png" as const, data };
 	const scene = "The child stands, seen from the front.";
 	await new ChatReviewer(setting, send).review({
@@ -75,6 +75,16 @@ async function tryReviewer(setting: ChatSetting, send: Send): Promise<void> {
 
 /** A look at the model is free, and says nothing of the account behind the key. */
 const BILLING = " Whether billing is on shows with the first picture.";
+
+/** What the daily limit misses when IMAGES says only what the picture itself costs. */
+const UNCOUNTED =
+	' Gemini also bills what it reads and thinks, which is not counted: set "pricePerMillionInput" and "pricePerMillionOutput" too.';
+
+/** What to know of IMAGES beside whether it answers. */
+const noteOf = (images: Provider<ImagesSetting>) =>
+	typeof images === "object" && images.provider === "gemini" && images.pricePerMillionInput === undefined
+		? BILLING + UNCOUNTED
+		: BILLING;
 
 /** Tries one provider, and says how it went. Gives whether nothing is wrong. */
 async function examine<T extends { baseUrl: string; model: string }>(
@@ -141,7 +151,7 @@ export async function doctor(send: Send = fetch): Promise<boolean> {
 		say(`ok The app is running on ${config.dataDir}.`);
 	}
 	const results = [
-		await examine("IMAGES", images, "you upload pictures, and none is generated", tryImages, send, BILLING),
+		await examine("IMAGES", images, "you upload pictures, and none is generated", tryImages, send, noteOf(images)),
 		await examine("WRITER", writer, "you write each scene yourself", tryChat, send),
 		await examine("REVIEWER", reviewer, "pictures come without flags", tryReviewer, send),
 		await examine("TRANSCRIPTION", transcription, "the live display has no microphone", tryTranscription, send),

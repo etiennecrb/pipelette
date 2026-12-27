@@ -4,7 +4,7 @@
 import { randomInt } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import type { Bytes } from "../../bank/pictures.ts";
-import type { ImageProvider, ImageRequest } from "./provider.ts";
+import type { Drawn, ImageProvider, ImageRequest } from "./provider.ts";
 
 const SIDE = 256;
 type Color = readonly [number, number, number];
@@ -101,9 +101,9 @@ function png(shapes: readonly Shape[]): Bytes {
 export class FakeImages implements ImageProvider {
 	readonly name = "fake";
 	readonly model = "fake";
-	readonly price = 0;
+	readonly highest = 0;
 
-	async draw({ prompt }: ImageRequest): Promise<Bytes> {
-		return png(prompt.includes("There is nobody in the picture") ? house() : figure());
+	async draw({ prompt }: ImageRequest): Promise<Drawn> {
+		return { data: png(prompt.includes("There is nobody in the picture") ? house() : figure()) };
 	}
 }

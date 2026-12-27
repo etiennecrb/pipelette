@@ -21,7 +21,7 @@ export const jpeg = (): Bytes =>
 	new Uint8Array(readFileSync(join(import.meta.dirname, "../evals/pictures/putting-on-jumper.jpg")));
 
 /** A small PNG, not the same twice. */
-export const png = (): Promise<Bytes> => new FakeImages().draw({ prompt: "", pictures: [] });
+export const png = async (): Promise<Bytes> => (await new FakeImages().draw({ prompt: "", pictures: [] })).data;
 
 /** Checks that all pass but `questions`. */
 export const checksBut = (...questions: Question[]): Checks =>
@@ -32,17 +32,21 @@ export const checksBut = (...questions: Question[]): Checks =>
 		]),
 	) as Checks;
 
-/** A picture provider that notes each request, and fails when `fail` throws. */
-export function images(price = 0.01, fail: (asked: number) => void | Promise<void> = () => {}) {
+/** A picture provider that notes each request, and fails when `fail` throws. It counts `cost` when there is one. */
+export function images(
+	highest = 0.01,
+	fail: (asked: number) => void | Promise<void> = () => {},
+	cost: number | undefined = undefined,
+) {
 	const asked: ImageRequest[] = [];
 	const provider: ImageProvider = {
 		name: "test",
 		model: "test-1",
-		price,
+		highest,
 		async draw(request) {
 			asked.push(request);
 			await fail(asked.length);
-			return png();
+			return { data: await png(), cost };
 		},
 	};
 	return { provider, asked };

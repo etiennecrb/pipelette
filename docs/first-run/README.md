@@ -21,7 +21,7 @@ The scenes were the starter's. "piscine" has another one since, with the child.
 - **The three pictures of a concept are nearly the same.** They cost three times one picture, and leave nothing to choose from.
 - "piscine 2" has a ladder and a flight of steps, each with its rails, where the scene asks for one set of steps. The reviewer let it pass.
 
-**The cost** is $0.32: nine pictures at the `pricePerImage` of the settings, $0.0336, and $0.018 for the reviewer at its measured tokens. The price of a picture is the one set, not one read on a bill: compare it with yours.
+**The cost** is $0.32: nine pictures at the `pricePerImage` of the settings, $0.0336, and $0.018 for the reviewer at its measured tokens. That leaves out what Gemini reads and thinks for each picture, which the app did not count yet: the real cost was higher.
 
 ## Three ideas, each drawn once
 
