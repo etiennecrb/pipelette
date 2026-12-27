@@ -10,8 +10,7 @@ import { pastPictures } from "../src/generate/history.ts";
 import { currentRecipe, useStarterRecipe } from "../src/recipe/recipes.ts";
 import { createApp } from "../src/server/app.tsx";
 import type { Services } from "../src/server/services.ts";
-import type { Send } from "../src/shared/request.ts";
-import { ADULTS, BY, fakeServices, jpeg, png, SIBLINGS } from "./fixtures.ts";
+import { ADULTS, BY, fakeServices, jpeg, SIBLINGS } from "./fixtures.ts";
 
 const HTML = { accept: "text/html", "accept-language": "en" };
 const WRITE = { "hx-request": "true", "accept-language": "en" };
@@ -23,13 +22,13 @@ const family = {
 	adultLooks: ADULTS.map(({ description }) => description),
 };
 
-type Start = { recipe?: boolean; person?: string; send?: Send; adults?: typeof ADULTS };
-function start({ recipe = true, person = BY, send, adults = ADULTS }: Start = {}) {
+type Start = { recipe?: boolean; person?: string; adults?: typeof ADULTS };
+function start({ recipe = true, person = BY, adults = ADULTS }: Start = {}) {
 	const services: Services = fakeServices();
 	if (recipe) {
 		useStarterRecipe(services.db, BY, { adults, siblings: SIBLINGS });
 	}
-	const app = createApp(services, { identify: async () => person, owner: BY, ...(send ? { send } : {}) });
+	const app = createApp(services, { identify: async () => person, owner: BY });
 	const post = (path: string, fields: Record<string, string | string[] | Blob> = {}) => {
 		const body = new FormData();
 		for (const [name, value] of Object.entries(fields)) {
@@ -249,25 +248,16 @@ test("a family's own picture becomes a card, and a file that is not one is refus
 	assert.deepEqual([card?.label, card?.source, card?.aliases], ["doudou", "upload", ["doudou", "ton doudou"]]);
 });
 
-test("a pictogram becomes a card with its credit, shown when it is printed, and only the word searched leaves", async () => {
-	const asked: string[] = [];
-	const picture = await png();
-	const send = (async (url: string | URL | Request) => {
-		asked.push(String(url));
-		return String(url).endsWith(".png")
-			? new Response(picture)
-			: Response.json([{ _id: 5526, keywords: [{ keyword: "non" }] }, { _id: "../x" }]);
-	}) as Send;
-	const { get, post, db } = start({ send });
-	assert.match((await get("/studio/arasaac?q=non")).text, /arasaac\/pictures\/5526/);
-	await post("/studio/arasaac", { id: "5526", label: "non" });
-	const [card] = activeCards(db);
-	assert.match(card?.credit ?? "", /Sergio Palao, ARASAAC/);
-	assert.match((await get(`/studio/print/sheet?card=${card?.id}&word=1`)).text, /Sergio Palao, ARASAAC/);
-	assert.deepEqual(asked, [
-		"https://api.arasaac.org/v1/pictograms/fr/search/non",
-		"https://static.arasaac.org/pictograms/5526/5526_500.png",
-	]);
+test("a pictogram from when the studio took them stays a card, with its credit where it is shown and printed", async () => {
+	const { get, post, db } = start();
+	await post("/studio/upload/card", { label: "non", picture: new Blob([jpeg()]) });
+	const id = activeCards(db)[0]?.id ?? assert.fail();
+	const credit = "Pictograms: Sergio Palao, ARASAAC, Government of Aragon, CC BY-NC-SA";
+	db.run("UPDATE cards SET source = 'arasaac', credit = :credit WHERE id = :id", { id, credit });
+	for (const path of ["/studio", `/studio/print/sheet?card=${id}&word=1`]) {
+		assert.match((await get(path)).text, /Sergio Palao, ARASAAC/);
+	}
+	assert.match((await get(`/studio/cards/${id}`)).text, /A pictogram from ARASAAC/);
 });
 
 test("each picture has the adult a person chose, a family changes who it is, and none is drawn before it has said so", async () => {

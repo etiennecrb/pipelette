@@ -14,6 +14,7 @@ export const isKind = (value: unknown): value is Kind => (KINDS as readonly unkn
 export type Crop = { x: number; y: number; size: number };
 
 export type Concept = { id: number; label: string; kind: Kind; aliases: string[] };
+/** Where a card came from. `arasaac` is a pictogram from when the studio took them: none is added any more. */
 export type Source = "candidate" | "starter" | "upload" | "arasaac";
 
 export type Card = {
@@ -241,10 +242,9 @@ export type NewCard = {
 	conceptId: number;
 	pictureId: number;
 	crop?: Crop;
-	source: Source;
+	source: Exclude<Source, "arasaac">;
 	candidateId?: number;
 	recipeVersion?: number;
-	credit?: string;
 	/** What it answers to, and the concept from then on: the concept's own words otherwise. */
 	aliases?: readonly string[];
 	by: string;
@@ -274,9 +274,9 @@ export function addCard(db: Database, added: NewCard, language: SpokenLanguage):
 			archiveCard(db, current.id);
 		}
 		const id = db.insert(
-			`INSERT INTO cards (concept_id, picture_id, crop, source, candidate_id, recipe_version, credit, approved_by,
+			`INSERT INTO cards (concept_id, picture_id, crop, source, candidate_id, recipe_version, approved_by,
 				approved_at)
-			 VALUES (:conceptId, :pictureId, :crop, :source, :candidateId, :recipeVersion, :credit, :by, :now)`,
+			 VALUES (:conceptId, :pictureId, :crop, :source, :candidateId, :recipeVersion, :by, :now)`,
 			{
 				conceptId: of.id,
 				pictureId: added.pictureId,
@@ -284,7 +284,6 @@ export function addCard(db: Database, added: NewCard, language: SpokenLanguage):
 				source: added.source,
 				candidateId: added.candidateId ?? null,
 				recipeVersion: added.recipeVersion ?? null,
-				credit: added.credit ?? null,
 				by: added.by,
 				now: now(),
 			},

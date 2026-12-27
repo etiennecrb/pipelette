@@ -214,13 +214,6 @@ export function starterConcepts(language: SpokenLanguage): StarterConcept[] {
 	return (starterJson(`concepts.${language}.json`) as StarterConcept[]).filter(({ kind }) => isKind(kind));
 }
 
-/** Pictograms to start with for the abstract words, by their ARASAAC number. The app comes with the numbers alone. */
-export type StarterPictograms = { label: string; aliases: string[]; ids: number[] };
-
-export function starterPictograms(language: SpokenLanguage): StarterPictograms[] {
-	return starterJson(`arasaac.${language}.json`) as StarterPictograms[];
-}
-
 /** Makes the starter character the recipe, with the rest of the `family`, and gives its version. */
 export function useStarterRecipe(
 	db: Database,

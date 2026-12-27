@@ -10,13 +10,12 @@ Everything an installation owns is in one database, on your machine. This page l
 | Each generated picture, with its concept, its scene and the reference | The address of `REVIEWER` | A picture arrives |
 | The sound, and the words of your bank if `vocabularyField` is set | The address of `TRANSCRIPTION` | Someone holds the microphone button, or speaks while continuous listening is on |
 | What was said, as text, and your cards' names | The address of `MATCHER` | No card has the words. What is denied or over is left out |
-| The word you search | ARASAAC | You search pictograms |
 
 The name you give someone of the family stays here, unless a phrase you type has it, such as "un câlin à papi". The name of a place is sent, so write "maison" rather than an address.
 
 Nothing else leaves it: no statistics, no update check, no library loaded from elsewhere.
 
-**Never sent anywhere**: a picture you upload as a card, a pictogram, the list of your family.
+**Never sent anywhere**: a picture you upload as a card, the list of your family.
 
 **Never kept**: the sound, which passes through the app's memory only. What was heard stays in memory until the app restarts, so that you can turn it into a card, and is never written in the database nor in the log.
 

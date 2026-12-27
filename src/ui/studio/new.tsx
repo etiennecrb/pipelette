@@ -1,5 +1,5 @@
-// The four ways to add a picture, as the tabs of one page: have it drawn, bring one, take a pictogram, or start from
-// a list of ideas. The last two are in others.tsx.
+// The three ways to add a picture, as the tabs of one page: have it drawn, bring one, or start from a list of ideas.
+// The last one is in others.tsx.
 
 import type { Child } from "hono/jsx";
 import type { Kind } from "../../bank/bank.ts";
@@ -16,7 +16,6 @@ import { Check, Field, FilePick, Fold, type Frame, Heading, Studio, Warning } fr
 const TABS = [
 	["/studio/new", "generate"],
 	["/studio/upload", "upload"],
-	["/studio/arasaac", "pictograms"],
 	["/studio/starter", "starter"],
 ] as const satisfies readonly (readonly [string, Text])[];
 

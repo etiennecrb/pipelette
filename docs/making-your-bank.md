@@ -55,11 +55,11 @@ A scene that works says where each hand is and what it holds, at the start or th
 
 **All pictures**, in the menu, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as rejected or set aside by the check, and by fault. Each one says what was noticed, the scene it was drawn from and the full request. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
 
-## 5. Words that a scene does not show
+## 5. Abstract words, and pictures of your own
 
-"Encore", "attends" or "fini" have no scene. **Pictograms**, a tab of **New picture**, searches [ARASAAC](https://arasaac.org), a free collection made for this, and suggests a first list. The pictograms are under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): keep their credit, which the studio and the printed sheets show, and do not sell what you make with them.
+Pipelette is for what can be seen: actions above all, then places and objects. "Encore", "attends" or "fini" have no scene. Say them with a sign instead, such as those of the LSF, the French sign language: your hands are always there, and need no picture.
 
-**Upload**, the tab beside it, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
+**Upload**, a tab of **New picture**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere. **Generate** draws an abstract word as a gesture of its own, which is not the sign. If you still want a card for one, add your own picture there, and choose "Core word" as its kind: the live display then leaves it out when a concrete word is said with it.
 
 ## 6. The words you say
 

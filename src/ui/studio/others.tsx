@@ -1,13 +1,12 @@
-// The studio's smaller pages: the starter's concepts, the pictograms, printing and the settings.
+// The studio's smaller pages: the starter's concepts, printing and the settings.
 
 import type { Card } from "../../bank/bank.ts";
-import { ALIAS_MAX, KINDS } from "../../bank/bank.ts";
+import { KINDS } from "../../bank/bank.ts";
 import { APP_NAME_MAX, DAILY_LIMIT_MAX, type Settings } from "../../bank/settings.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { StarterConcept } from "../../recipe/recipes.ts";
 import { dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
-import { Icon } from "../icons.tsx";
 import { Page } from "../page.tsx";
 import { PictureView } from "../picture.tsx";
 import { GRID, kindName } from "./bank.tsx";
@@ -101,95 +100,6 @@ export function StarterPage({
 				</form>
 			)}
 			{drawn.length + toDraw.length === 0 && <p>{t(language, "starterAll")}</p>}
-		</AddPage>
-	);
-}
-
-/** One pictogram to pick, with the word it is for. */
-export type Pictogram = { id: number; label: string; aliases: readonly string[] };
-
-function PictogramGrid({ found, language }: { found: readonly Pictogram[]; language: Language }) {
-	return (
-		<div class={GRID}>
-			{found.map(({ id, label, aliases }) => (
-				<form class="tile grid content-start gap-2" hx-post="/studio/arasaac">
-					<img class="aspect-square w-full" src={`/studio/arasaac/pictures/${id}`} alt={label} loading="lazy" />
-					<input type="hidden" name="id" value={id} />
-					<input type="hidden" name="aliases" value={aliases.join("\n")} />
-					<div class="input-group">
-						<input
-							type="text"
-							name="label"
-							value={label}
-							maxlength={ALIAS_MAX}
-							aria-label={t(language, "concept")}
-							required
-						/>
-						<button
-							class="btn"
-							data-variant="ghost"
-							data-size="icon-xs"
-							data-align="inline-end"
-							type="submit"
-							aria-label={t(language, "addToBank")}
-						>
-							<Icon name="add" />
-						</button>
-					</div>
-				</form>
-			))}
-		</div>
-	);
-}
-
-export function ArasaacPage({
-	frame,
-	query,
-	found,
-	suggested,
-	credit,
-}: {
-	frame: Frame;
-	query: string;
-	/** What the search gave, or nothing before one. */
-	found: readonly Pictogram[] | undefined;
-	suggested: readonly { label: string; pictograms: readonly Pictogram[] }[];
-	credit: string;
-}) {
-	const { language } = frame;
-	return (
-		<AddPage frame={frame} at="/studio/arasaac">
-			<form class="mb-8 flex max-w-lg items-center gap-2" method="get" action="/studio/arasaac">
-				<div class="input-group">
-					<span data-align="inline-start">
-						<Icon name="search" />
-					</span>
-					<input
-						type="search"
-						name="q"
-						value={query}
-						placeholder={t(language, "pictogramsSearch")}
-						aria-label={t(language, "pictogramsSearch")}
-					/>
-				</div>
-				<button class="btn" type="submit">
-					{t(language, "search")}
-				</button>
-				<Tip>{t(language, "pictogramsTip")}</Tip>
-			</form>
-			{found !== undefined && found.length === 0 && <p>{t(language, "pictogramsNothing")}</p>}
-			{found !== undefined && found.length > 0 && <PictogramGrid found={found} language={language} />}
-			{found === undefined && (
-				<div class="grid gap-10">
-					{suggested.map(({ label, pictograms }) => (
-						<section class="grid gap-3">
-							<h2 class="text-lg font-semibold">{label}</h2>
-							<PictogramGrid found={pictograms} language={language} />
-						</section>
-					))}
-				</div>
-			)}
-			<p class="mt-8 text-xs text-muted-foreground">{credit}</p>
 		</AddPage>
 	);
 }

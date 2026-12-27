@@ -58,7 +58,7 @@ function bodyMax(path: string): number {
 export type AppOptions = {
 	identify?: Identify;
 	owner?: string;
-	/** What carries the requests the routes make themselves, to ARASAAC and to the transcription. */
+	/** What carries the requests the live display makes, to the transcription and to the matcher. */
 	send?: Send;
 };
 
@@ -136,7 +136,7 @@ export function createApp(services: Services, options: AppOptions = {}): Hono<En
 	app.get("/", (c) => c.redirect("/studio"));
 	const { send } = options;
 	const unmatched = new Unmatched();
-	studioRoutes(app, services, { unmatched, send });
+	studioRoutes(app, services, unmatched);
 	liveRoutes(app, {
 		db,
 		spending,

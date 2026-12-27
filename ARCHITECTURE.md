@@ -93,9 +93,11 @@ What a model writes is untrusted: it is read against a schema, cut to a length, 
 - **The quick buttons exist because speech is late.** By the time "stop" is transcribed, the moment has passed.
 - **Sound is never stored, and a transcript is never written.** What matched nothing stays in memory until a restart, so that a parent can make a card of it.
 
-## Pictograms
+## Abstract words
 
-ARASAAC's symbols are better than a scene for abstract words. Their licence is not the repository's, so none ships here nor in the image: an installation fetches the ones its family picks, keeps their credit in the database, and never sends one to a model.
+The bank is for what can be seen: actions above all, even complex ones, then places and objects. "Encore" or "attends" have no scene, and an adult says them better with a sign, such as those of the LSF, the French sign language. The studio is not made to draw signs: a wrong one would teach the child something false, and nothing here can check it. An abstract word typed all the same is drawn as the child making a gesture, which is no sign of a language.
+
+The studio once took pictograms from ARASAAC for these words. They were in another style than the rest of the bank, under a licence that is not the repository's. A card made from one stays, with its credit, and is still never sent to a model.
 
 ## What was left out
 
