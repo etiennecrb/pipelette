@@ -376,6 +376,9 @@ async function display() {
 				window.streams.filter((stream) => stream.getTracks().some(({ readyState }) => readyState === "live")).length,
 		);
 	await page.goto("/live");
+	await page.locator(".live-studio").click();
+	await page.waitForURL("**/studio");
+	await page.goto("/live");
 	await page.locator("#talk").waitFor();
 	const talk = await page.locator("#talk").boundingBox();
 	const hold = async () => {
@@ -393,6 +396,17 @@ async function display() {
 	await page.setViewportSize(TABLET);
 	await page.locator("#stage").click();
 	assert.equal(await page.locator(".live-card").count(), 0);
+	// The keys that talk, as the button does, while they are held.
+	const talking = () => page.locator("#talk").evaluate((one) => one.hasAttribute("data-on"));
+	for (const key of ["Space", "Enter"]) {
+		await page.keyboard.down(key);
+		await page.waitForTimeout(800);
+		assert.ok(await talking(), key);
+		await page.keyboard.up(key);
+		await page.locator(".live-card").waitFor();
+		assert.ok(!(await talking()), key);
+		await page.locator("#stage").click();
+	}
 	await page.getByRole("button", { name: "dormir" }).click();
 	assert.equal(await page.locator(".live-card figcaption").innerText(), "dormir");
 	await button("Chercher").click();

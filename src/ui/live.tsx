@@ -1,4 +1,4 @@
-// The live display: what the child sees. Nothing of the studio is here, not even a link to it.
+// The live display: what the child sees. Nothing of the studio is here but the small link that leads back to it.
 
 import type { Card } from "../bank/bank.ts";
 import type { Settings } from "../bank/settings.ts";
@@ -102,6 +102,10 @@ export function LivePage({
 	return (
 		<Page title={settings.appName} language={language} scripts={["/vendor/htmx.min.js", "/app/live.js"]} class="live">
 			<main id="live" {...texts} data-recorder={`/app/recorder.js?v=${assetVersion()}`}>
+				<a class="live-studio" href="/studio" aria-label={t(language, "home")}>
+					<Icon name="back" class="size-5" />
+					<span>{t(language, "studio")}</span>
+				</a>
 				<button id="stage" class="live-stage" type="button" aria-label={t(language, "clear")} aria-live="polite" />
 				<p id="status" class="live-status" role="status" />
 				<p id="heard" class="live-heard" hidden />
@@ -133,6 +137,7 @@ export function LivePage({
 						<button id="talk" class="live-talk" type="button">
 							<Icon name="talk" class="size-11" />
 							{t(language, "holdToTalk")}
+							<kbd class="live-key">{t(language, "holdKey")}</kbd>
 						</button>
 					)}
 					<div class="live-tools">
