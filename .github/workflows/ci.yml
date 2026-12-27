@@ -38,6 +38,44 @@ jobs:
           "${RUNNER_TEMP}/lint/bin/pip" install --quiet -r scripts/lint-requirements.txt
           PATH="${RUNNER_TEMP}/lint/bin:${PATH}" npm run lint:scripts
 
+  # The image an installation runs, built and tried on an empty volume.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -f docker/Dockerfile -t pipelette:ci .
+      - name: Try it
+        run: scripts/image-check.sh pipelette:ci
+      - name: Compose reads its file for both ways in
+        run: |
+          for profile in tailscale cloudflare; do
+            COMPOSE_PROFILES="${profile}" docker compose --env-file .env.example config --quiet
+          done
+
+  # The whole app used in a browser, on the fakes. Playwright's image holds its browser and its libraries. Pinned by
+  # digest, as the actions are: its version is package.json's playwright, and Dependabot does not bump it.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the Node .node-version names
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build:assets
+      - run: npm run check:browser
+
   commits:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -61,7 +99,7 @@ jobs:
   # The one check to require: it passes only when every job above passed.
   check:
     if: always()
-    needs: [code, commits]
+    needs: [code, image, browser, commits]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
