@@ -1,0 +1,153 @@
+// The recipe: the character, the style, the rules and the reference picture that keep a bank's pictures alike. Each
+// change makes the next version, and nothing changes one: a card says which version it was made with.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Kind } from "../bank/bank.ts";
+import { type Crop, isKind } from "../bank/bank.ts";
+import type { Bytes } from "../bank/pictures.ts";
+import { keepPicture } from "../bank/pictures.ts";
+import { Refused } from "../bank/refused.ts";
+import { appDir } from "../config.ts";
+import type { Database } from "../db/database.ts";
+import type { SpokenLanguage } from "../shared/speech/index.ts";
+import { isAboutSwimming, neverWithAChild } from "./decency.ts";
+
+export const PRONOUNS = ["she", "he", "they"] as const;
+export type Pronoun = (typeof PRONOUNS)[number];
+/** Who the pictures show: always dressed, so each piece of clothing has its own field. In English, as the prompts are. */
+export type Character = { description: string; pronoun: Pronoun; top: string; bottom: string; shoes: string };
+
+export type Recipe = {
+	version: number;
+	character: Character;
+	style: string;
+	rules: string;
+	referenceId: number;
+	createdBy: string;
+	createdAt: string;
+};
+
+/** What every prompt with the character asks for. A version keeps the rules it was made with. */
+export const RULES = [
+	"The child is the main subject and is large in the frame.",
+	"The child's face and every body part that does the action are fully visible.",
+	"The action is obvious at a glance.",
+	"Show only the objects the action needs, used as in real life.",
+	"The child has exactly two arms and two hands.",
+	"The child is fully dressed.",
+].join("\n");
+
+export const FIELD_MAX = 300;
+export const STYLE_MAX = 600;
+
+type Row = Omit<Recipe, "character"> & { character: string };
+const SELECT = `SELECT version, character, style, rules, reference_id AS referenceId, created_by AS createdBy,
+	created_at AS createdAt FROM recipes`;
+const recipe = (row: Row): Recipe => ({ ...row, character: JSON.parse(row.character) as Character });
+
+/** The recipe new pictures are made with, or `undefined` before the first is chosen. */
+export function currentRecipe(db: Database): Recipe | undefined {
+	const row = db.get<Row>(`${SELECT} ORDER BY version DESC LIMIT 1`);
+	return row === undefined ? undefined : recipe(row);
+}
+
+export function recipeVersion(db: Database, version: number): Recipe | undefined {
+	const row = db.get<Row>(`${SELECT} WHERE version = :version`, { version });
+	return row === undefined ? undefined : recipe(row);
+}
+
+export function recipes(db: Database): Recipe[] {
+	return db.all<Row>(`${SELECT} ORDER BY version DESC`).map(recipe);
+}
+
+/** `character` with each field on one line, or a refusal when one is empty, too long, or about a child undressed. */
+export function characterOf(character: Record<keyof Character, string>): Character {
+	const pronoun = PRONOUNS.find((known) => known === character.pronoun);
+	const line = (text: string) => text.replaceAll(/\s+/g, " ").trim();
+	const { description, top, bottom, shoes } = character;
+	const fields = { description: line(description), top: line(top), bottom: line(bottom), shoes: line(shoes) };
+	if (pronoun === undefined || Object.values(fields).some((text) => text === "" || text.length > FIELD_MAX)) {
+		throw new Refused("characterMissing");
+	}
+	if (Object.values(fields).some((text) => neverWithAChild(text) || isAboutSwimming(text))) {
+		throw new Refused("notDressed");
+	}
+	return { ...fields, pronoun };
+}
+
+export function styleOf(text: string): string {
+	const style = text.replaceAll(/\s+/g, " ").trim();
+	if (style === "" || style.length > STYLE_MAX) {
+		throw new Refused("styleMissing", { max: STYLE_MAX });
+	}
+	return style;
+}
+
+/** Makes the next version of the recipe, and gives its number. */
+export function addRecipe(
+	db: Database,
+	added: { character: Character; style: string; referenceId: number; by: string },
+): number {
+	const version = (currentRecipe(db)?.version ?? 0) + 1;
+	db.run(
+		`INSERT INTO recipes (version, character, style, rules, reference_id, created_by, created_at)
+		 VALUES (:version, :character, :style, :rules, :referenceId, :by, :now)`,
+		{
+			version,
+			character: JSON.stringify(added.character),
+			style: added.style,
+			rules: RULES,
+			referenceId: added.referenceId,
+			by: added.by,
+			now: new Date().toISOString(),
+		},
+	);
+	return version;
+}
+
+const starterFile = (...path: string[]) => join(appDir, "starter", ...path);
+const starterJson = (name: string): unknown => JSON.parse(readFileSync(starterFile(name), "utf8"));
+
+/** The character and the style the app comes with. */
+export function starterRecipe(): { character: Character; style: string; reference: string } {
+	return starterJson("character.json") as { character: Character; style: string; reference: string };
+}
+
+/** One of the starter's pictures, by the name its lists give it. */
+export function starterPicture(name: string): Bytes {
+	if (!/^[a-z-]+\.jpg$/.test(name)) {
+		throw new Error(`${name} is not one of the starter's pictures`);
+	}
+	return new Uint8Array(readFileSync(starterFile("pictures", name)));
+}
+
+/** A concept the app comes with, whose scene works with any character. `picture` shows it with the starter's own. */
+export type StarterConcept = {
+	label: string;
+	kind: Kind;
+	child: boolean;
+	aliases: string[];
+	scene: string;
+	picture?: string;
+	crop?: Crop;
+};
+
+export function starterConcepts(language: SpokenLanguage): StarterConcept[] {
+	return (starterJson(`concepts.${language}.json`) as StarterConcept[]).filter(({ kind }) => isKind(kind));
+}
+
+/** Pictograms to start with for the abstract words, by their ARASAAC number. The app comes with the numbers alone. */
+export type StarterPictograms = { label: string; aliases: string[]; ids: number[] };
+
+export function starterPictograms(language: SpokenLanguage): StarterPictograms[] {
+	return starterJson(`arasaac.${language}.json`) as StarterPictograms[];
+}
+
+/** Makes the starter character the recipe, and gives its version. */
+export function useStarterRecipe(db: Database, by: string): number {
+	return db.transaction(() => {
+		const { character, style, reference } = starterRecipe();
+		return addRecipe(db, { character, style, referenceId: keepPicture(db, "starter", starterPicture(reference)), by });
+	});
+}

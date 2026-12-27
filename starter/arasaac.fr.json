@@ -1,0 +1,57 @@
+[
+  {
+    "label": "stop",
+    "aliases": ["stop", "arrête", "arrêtez"],
+    "ids": [8289, 38251]
+  },
+  {
+    "label": "attendre",
+    "aliases": ["attends", "attendre", "attendez"],
+    "ids": [16697, 27547, 36914]
+  },
+  {
+    "label": "encore",
+    "aliases": ["encore"],
+    "ids": [37163, 32753]
+  },
+  {
+    "label": "fini",
+    "aliases": ["fini", "c'est fini", "terminé"],
+    "ids": [5358, 28429, 32814]
+  },
+  {
+    "label": "aide",
+    "aliases": ["aide", "aide-moi", "besoin d'aide"],
+    "ids": [12252, 19524, 32648]
+  },
+  {
+    "label": "non",
+    "aliases": ["non"],
+    "ids": [5526, 5525]
+  },
+  {
+    "label": "oui",
+    "aliases": ["oui"],
+    "ids": [5584, 5583]
+  },
+  {
+    "label": "maintenant",
+    "aliases": ["maintenant", "tout de suite"],
+    "ids": [32747, 13026]
+  },
+  {
+    "label": "après",
+    "aliases": ["après", "plus tard"],
+    "ids": [32749, 7818]
+  },
+  {
+    "label": "doucement",
+    "aliases": ["doucement", "moins fort"],
+    "ids": [4676]
+  },
+  {
+    "label": "avant",
+    "aliases": ["avant"],
+    "ids": [32745]
+  }
+]
