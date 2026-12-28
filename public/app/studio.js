@@ -32,7 +32,7 @@ function warn(text) {
 	note.className = "dialog-problem";
 	note.role = "alert";
 	note.textContent = text;
-	const acts = dialog.querySelector("footer");
+	const acts = dialog.querySelector("[data-acts], footer");
 	if (acts === null) {
 		dialog.firstElementChild.append(note);
 	} else {
@@ -51,6 +51,8 @@ document.addEventListener("close", ({ target }) => forget(target), true);
 // htmx swaps no refused answer: what the server says is shown here, as text.
 document.addEventListener("htmx:responseError", ({ detail }) => warn(detail.xhr.responseText));
 document.addEventListener("htmx:sendError", () => warn(problem.dataset.offline));
+// So is what another script of the page has to say.
+document.addEventListener("warn", ({ detail }) => warn(detail));
 
 /** What a click takes back, as the server named it. */
 let undo = {};

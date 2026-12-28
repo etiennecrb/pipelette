@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { activeCards, cardsTakenOut } from "../src/bank/bank.ts";
 import { starterFamily } from "../src/recipe/recipes.ts";
 import { jpeg } from "./fixtures.ts";
-import { start, told } from "./studio.ts";
+import { HTML, start, told } from "./studio.ts";
 
 /** An app whose bank has `labels`, from the pictures that come with it. */
 async function bankOf(...labels: string[]) {
@@ -56,7 +56,7 @@ test("a card whose new pictures wait is there once, with both to compare", async
 });
 
 test("a search looks in everything, whatever the filter is, and leads to a new card when nothing is there", async () => {
-	const { get, post, idOf } = await bankOf("dormir", "boire", "manger");
+	const { app, get, post, idOf } = await bankOf("dormir", "boire", "manger");
 	await post(`/studio/cards/${idOf("boire")}/words`, { alias: ["boisson fraîche"] });
 	await post(`/studio/cards/${idOf("manger")}/archive`);
 	const found = async (query: string) => tilesOf((await get(`/studio?show=place&q=${encodeURIComponent(query)}`)).text);
@@ -67,6 +67,12 @@ test("a search looks in everything, whatever the filter is, and leads to a new c
 	assert.match((await get("/studio?q=lire")).text, /Ready picture.*lire une histoire/s);
 	const nothing = (await get("/studio?q=trottinette")).text;
 	assert.match(nothing, /No card for “trottinette”\..*href="\/studio\/new\?label=trottinette"/s);
+	// What one types there changes the cards alone: the dialogs of the page are not drawn for it.
+	const typed = await app.request("/studio?q=dormir", { headers: { ...HTML, "hx-target": "cards" } });
+	const part = await typed.text();
+	assert.deepEqual(tilesOf(part), ["dormir"]);
+	assert.match(nothing, /<dialog/);
+	assert.doesNotMatch(part, /<dialog/);
 });
 
 test("the page asks again only while something is drawn, and is answered only when that changed", async () => {
@@ -83,6 +89,15 @@ test("the page asks again only while something is drawn, and is answered only wh
 	const drawn = await get(asks);
 	assert.deepEqual([drawn.status, tilesOf(drawn.text)], [200, ["jouer", "boire"]]);
 	assert.doesNotMatch(drawn.text, /every 2s/, "nothing is drawn any more");
+});
+
+test("the page is another one once the only card is taken back, and is drawn again", async () => {
+	const { app, get, post, idOf } = await bankOf("dormir");
+	const cards = () => app.request("/studio", { headers: { ...HTML, "hx-target": "cards" } });
+	assert.deepEqual(tilesOf(await (await cards()).text()), ["dormir"]);
+	await post("/studio/undo", { added: String(idOf("dormir")) });
+	assert.equal((await cards()).headers.get("hx-refresh"), "true");
+	assert.match((await get("/studio")).text, /No picture yet/);
 });
 
 test("a card opens beside the bank, by itself or with the whole page round it", async () => {

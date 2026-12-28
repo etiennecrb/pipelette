@@ -1,0 +1,313 @@
+// Adding cards: what a parent types or says becomes a list of cards, each with what there is of it already, and one button
+// does the rest. Nothing is drawn, nor paid, before they have looked the list over.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { activeCards, archiveCard, conceptOf } from "../src/bank/bank.ts";
+import { openBatches, toReview } from "../src/generate/batches.ts";
+import { silence } from "../src/live/recording.ts";
+import { starterFamily } from "../src/recipe/recipes.ts";
+import type { Send } from "../src/shared/request.ts";
+import { start, told, WRITE } from "./studio.ts";
+
+const plain = (html: string) =>
+	html
+		.replaceAll(/<[^>]+>/g, " ")
+		.replaceAll(/\s+/g, " ")
+		.trim();
+const valuesOf = (html: string, name: string) =>
+	[...html.matchAll(new RegExp(`<input[^>]*name="${name}"[^>]*>`, "g"))].map(
+		([input]) => / value="([^"]*)"/.exec(input)?.[1] ?? "",
+	);
+
+/** The list as its form sends it back, and as one reads it. */
+function listOf(html: string) {
+	const rows = [...html.matchAll(/<li data-fate="(\w+)">(.*?)<\/li>/gs)].map(([, fate = "", row = ""]) => ({
+		fate,
+		label: valuesOf(row, "label")[0] ?? "",
+		scene: valuesOf(row, "scene")[0] ?? "",
+		row,
+	}));
+	const fields = {
+		text: / data-text="([^"]*)"/.exec(html)?.[1] ?? "",
+		read: valuesOf(html, "read")[0] ?? "",
+		said: valuesOf(html, "said"),
+		label: valuesOf(html, "label"),
+		scene: valuesOf(html, "scene"),
+	};
+	return { rows, fields, html, text: plain(html) };
+}
+
+/** An app whose dialog is typed in, and spoken to. */
+function adding(options: Parameters<typeof start>[0] = {}) {
+	const studio = start(options);
+	const read = async (fields: Record<string, string | string[]>) => {
+		const response = await studio.post("/studio/new/read", fields);
+		assert.equal(response.status, 200);
+		return listOf(await response.text());
+	};
+	return {
+		...studio,
+		read,
+		/** What the list becomes when `text` is typed in the place of what was there. */
+		type: (text: string, before?: ReturnType<typeof listOf>) => read({ ...before?.fields, text }),
+		send: (list: ReturnType<typeof listOf>) => studio.post("/studio/new", list.fields),
+		label: (id: number | undefined) => conceptOf(studio.db, id ?? 0)?.label,
+	};
+}
+
+test("what one types is a list of cards, each with what there is of it already", async () => {
+	const { post, type, make, db } = adding({ adults: starterFamily("en") });
+	await post("/studio/starter", { label: ["dormir", "manger"] });
+	const out = activeCards(db).find(({ label }) => label === "manger")?.id ?? assert.fail();
+	archiveCard(db, out);
+	await make("piscine");
+	const { rows, text } = await type("dormir, le repas, Boire\nla piscine, le zoo, elle caresse un poney au zoo");
+	assert.deepEqual(
+		rows.map(({ fate, label, scene }) => [label, fate, scene]),
+		[
+			["dormir", "there", ""],
+			["repas", "drawn", ""],
+			["boire", "added", ""],
+			["piscine", "waiting", ""],
+			["zoo", "drawn", ""],
+			["caresser un poney", "drawn", "elle caresse un poney au zoo"],
+		],
+	);
+	assert.match(text, /6 cards.*Already in the bank.*Ready picture, free.*Pictures to choose from/);
+	assert.match(text, /3 pictures to choose from.*1 picture: elle caresse un poney au zoo/);
+	assert.match(text, /Add 4 cards$/, "one button for them all, last");
+	assert.deepEqual(
+		(await type("manger")).rows.map(({ fate }) => fate),
+		["restored"],
+		"a card taken out comes back as it was",
+	);
+	assert.equal(toReview(db).length, 1, "nothing is drawn for having looked");
+});
+
+test("a word that waits without a picture says why: it is abstract, or its drawing stopped", async () => {
+	const { type, make, db } = adding();
+	await make("encore");
+	await make("zoo");
+	db.run("UPDATE candidates SET state = 'failed', problem = 'problemBlocked', picture_id = NULL");
+	const notes = (await type("encore, le zoo")).rows.map(({ label, fate, row }) => [label, fate, plain(row)]);
+	assert.deepEqual(notes, [
+		["encore", "waiting", "encore To check See"],
+		["zoo", "waiting", "zoo Picture not created See"],
+	]);
+});
+
+test("one button does all of the list, and says what came of it", async () => {
+	const { post, type, send, db, harness, label } = adding({ adults: starterFamily("en") });
+	await post("/studio/starter", { label: ["dormir"] });
+	archiveCard(db, activeCards(db)[0]?.id ?? 0);
+	const list = await type("dormir, boire, le zoo, elle caresse un poney au zoo");
+	const answer = await send(list);
+	assert.equal(answer.headers.get("hx-redirect"), "/studio");
+	assert.match(told(answer).tell?.text ?? "", /2 cards.*2 cards/);
+	await harness.idle();
+	assert.deepEqual(
+		activeCards(db)
+			.map((card) => card.label)
+			.sort(),
+		["boire", "dormir"],
+	);
+	const drawn = toReview(db).map(({ id }) => id);
+	assert.deepEqual(drawn.map(label).sort(), ["caresser un poney", "zoo"]);
+	const wanted = Object.fromEntries(drawn.map((id) => [label(id), openBatches(db, id)[0]?.wanted]));
+	assert.deepEqual(wanted, { zoo: harness.ideas, "caresser un poney": 1 }, "one described is drawn once");
+});
+
+test("cards that are ready are added for nothing, and one click takes them back", async () => {
+	const { type, send, post, db, spending } = adding({ adults: starterFamily("en") });
+	const list = await type("dormir, boire");
+	assert.match(list.text, /Free Add 2 cards$/);
+	const { tell } = told(await send(list));
+	assert.equal(activeCards(db).length, 2);
+	assert.equal(spending.today(), 0);
+	const added = tell?.undo?.added ?? assert.fail("it can be taken back");
+	await post("/studio/undo", { added: added.map(String) });
+	assert.equal(activeCards(db).length, 0);
+});
+
+test("what was typed since the list was shown is looked over before anything is drawn", async () => {
+	const { type, send, post, db } = adding();
+	const list = await type("le zoo");
+	const answer = await post("/studio/new", { ...list.fields, text: "le zoo, le cirque" });
+	assert.equal(answer.headers.get("hx-retarget"), "#wanted");
+	const shown = listOf(await answer.text());
+	assert.deepEqual(shown.fields.label, ["zoo", "cirque"]);
+	assert.equal(toReview(db).length, 0);
+	assert.ok((await send(shown)).headers.has("hx-redirect"));
+	assert.equal(toReview(db).length, 2);
+});
+
+test("a word one corrects stays so as the list goes on, and is what the child will be told", async () => {
+	const { type, send, db, label } = adding();
+	const first = await type("elle caresse un poney");
+	first.fields.label = ["caresser le poney"];
+	const second = await type("elle caresse un poney, le cirque", first);
+	assert.deepEqual(second.fields.label, ["caresser le poney", "cirque"]);
+	const third = await type("le zoo, elle caresse un poney, le cirque", second);
+	assert.deepEqual(third.fields.label, ["zoo", "caresser le poney", "cirque"], "even with a word before it");
+	await send(third);
+	assert.ok(toReview(db).some(({ id }) => label(id) === "caresser le poney"));
+});
+
+test("a card left out takes its words with it, and the others stay as they are", async () => {
+	const { type, read } = adding();
+	const list = await type("le zoo, elle caresse un poney au parc, le cirque");
+	const left = await read({ ...list.fields, drop: "1" });
+	assert.equal(left.fields.text, "le zoo, le cirque");
+	assert.deepEqual(left.fields.label, ["zoo", "cirque"]);
+	const none = await read({ ...(await read({ ...left.fields, drop: "0" })).fields, drop: "0" });
+	assert.equal(none.fields.text, "");
+	assert.deepEqual([none.rows.length, none.text], [0, "Upload a picture"], "one can begin again");
+});
+
+test("what is refused says why on its card, and the others are drawn all the same", async () => {
+	const { type, send, db, label } = adding();
+	const list = await type("elle est toute nue dans le bain, le zoo");
+	assert.deepEqual(
+		list.rows.map(({ fate }) => fate),
+		["refused", "drawn"],
+	);
+	assert.match(plain(list.rows[0]?.row ?? ""), /never drawn in the bath/);
+	assert.match(list.text, /Create the card$/);
+	assert.ok((await send(list)).headers.has("hx-redirect"));
+	assert.deepEqual(
+		toReview(db).map(({ id }) => label(id)),
+		["zoo"],
+	);
+	const alone = await send(await type("elle est toute nue dans le bain"));
+	assert.equal(alone.status, 422, "and alone it does nothing");
+});
+
+test("what is said aloud makes the same list, in the words it was understood by", async () => {
+	const { type, read, harness } = adding();
+	const { assistant = assert.fail() } = harness;
+	const heard: string[] = [];
+	assistant.lines = async (said) => {
+		heard.push(said);
+		const scene = "elle joue avec {adult_1}";
+		return {
+			value: [
+				{ said: "cirque", label: "cirque" },
+				{ said: scene, label: "jouer avec {adult_1}", scene },
+			],
+			cost: 0,
+		};
+	};
+	const typed = await type("le zoo");
+	const spoken = "euh le cirque et puis elle joue avec Mamie";
+	const list = await read({ ...typed.fields, text: `le zoo, ${spoken}`, spoken });
+	assert.deepEqual(heard, ["euh le cirque et puis elle joue avec {adult_1}"], "without the names of the family");
+	assert.deepEqual(list.fields.label, ["zoo", "cirque", "jouer avec Mamie"]);
+	assert.equal(list.fields.text, "le zoo, cirque, elle joue avec Mamie");
+	const more = await type(`${list.fields.text}, le bus`, list);
+	assert.deepEqual(more.fields.label, ["zoo", "cirque", "jouer avec Mamie", "bus"]);
+	assert.equal(heard.length, 1, "typing asks for nothing");
+});
+
+test("a sentence with no card in it says so, and can be said again", async () => {
+	const { read, harness } = adding();
+	const { assistant = assert.fail() } = harness;
+	assistant.lines = async () => ({ value: [], cost: 0 });
+	const list = await read({ text: "hum", spoken: "hum" });
+	assert.equal(list.rows.length, 0);
+	assert.match(list.text, /No card found/);
+});
+
+test("the words heard without a card are one press away, and are forgotten once they have theirs", async () => {
+	const said = ["on va chez le dentiste", "le manège"];
+	const sent: Send = async () => Response.json({ text: said.shift() });
+	const { app, read, send, post, get, harness } = adding({ providers: { transcription: ENDPOINT }, send: sent });
+	for (const _ of [...said]) {
+		await app.request("/live/hear", { method: "POST", headers: WRITE, body: silence(1).bytes });
+	}
+	assert.match(plain((await get("/studio/new")).text), /Words heard without a card.*le manège.*on va chez le dentiste/);
+	const list = await read({ more: "on va chez le dentiste" });
+	assert.deepEqual(list.fields.label, ["aller chez le dentiste"]);
+	assert.match(list.text, /le manège/);
+	assert.doesNotMatch(list.text, /on va chez/, "it is in the list now");
+	await send(list);
+	await harness.idle();
+	const after = await read({});
+	assert.match(after.text, /le manège/);
+	assert.doesNotMatch(after.text, /dentiste/);
+	assert.doesNotMatch(await (await post("/studio/new/forget", {})).text(), /Words heard/);
+});
+
+test("the words heard stay there when no card came of them", async () => {
+	const sent: Send = async () => Response.json({ text: "on va chez le dentiste" });
+	// Without a writer, nobody says what a picture of them would show.
+	const providers = { writer: undefined, transcription: ENDPOINT };
+	const { app, read, send } = adding({ providers, send: sent });
+	await app.request("/live/hear", { method: "POST", headers: WRITE, body: silence(1).bytes });
+	const list = await read({ text: "dormir", more: "on va chez le dentiste" });
+	assert.deepEqual(
+		list.rows.map(({ fate }) => fate),
+		["added", "refused"],
+	);
+	assert.ok((await send(list)).headers.has("hx-redirect"));
+	assert.match((await read({})).text, /Words heard without a card.*on va chez le dentiste/);
+});
+
+test("words asked for from another page open the dialog on the bank, with their card", async () => {
+	const { get } = adding();
+	const { text } = await get("/studio/new?label=le+cirque");
+	assert.match(text, /<dialog id="add"[^>]*data-now/);
+	assert.match(text, /<textarea[^>]*>le cirque<\/textarea>/);
+	assert.deepEqual(
+		listOf(text).rows.map(({ label, fate }) => [label, fate]),
+		[["cirque", "drawn"]],
+	);
+	assert.doesNotMatch((await get("/studio")).text, /data-now/, "and it waits on the bank otherwise");
+});
+
+const ENDPOINT = {
+	baseUrl: "https://speech.example/v1",
+	model: "ear",
+	key: "k",
+	vocabularyField: "context_bias",
+	pricePerMinute: 0.0035,
+};
+
+test("a list says what it will cost, and what is left of the day once that is less, be it nothing", async () => {
+	const { type, harness, spending } = adding();
+	harness.usualCost = (wanted) => wanted * 0.04;
+	assert.match((await type("le zoo")).text, /Estimated cost: \$0\.12 Create the card$/);
+	spending.today = () => spending.limit;
+	assert.match((await type("le zoo")).text, /Estimated cost: \$0\.12\. Today’s budget: \$0\.00 left\. Create/);
+});
+
+test("a recording is written down for the one who speaks, paid for, and kept nowhere", async (t) => {
+	const logged = t.mock.method(console, "error", () => {});
+	const answers = [
+		() => Response.json({ text: " la boulangerie,\nle bus " }),
+		() => new Response("la boulangerie", { status: 400 }),
+	];
+	const send: Send = async () => answers.shift()?.() ?? Response.error();
+	const { app, db, spending } = start({ providers: { transcription: ENDPOINT }, send });
+	const hear = (body: BodyInit) => app.request("/studio/hear", { method: "POST", headers: WRITE, body });
+	const first = await hear(silence(2).bytes);
+	assert.equal(first.headers.get("cache-control"), "no-store");
+	assert.deepEqual(await first.json(), { heard: "la boulangerie, le bus" });
+	assert.ok(spending.today() > 0);
+	const failed = await hear(silence(2).bytes);
+	assert.equal(failed.status, 422);
+	assert.match(await failed.text(), /The transcription failed\. Try again/);
+	assert.equal((await hear("not a sound")).status, 422);
+	assert.doesNotMatch(JSON.stringify(logged.mock.calls.map((call) => call.arguments)), /boulangerie/);
+	for (const { name } of db.all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table'")) {
+		assert.doesNotMatch(JSON.stringify(db.all(`SELECT * FROM "${name}"`)), /boulangerie, le bus/, name);
+	}
+});
+
+test("without a transcription one types, and nothing asks for a microphone", async () => {
+	const { get, post, providers } = adding();
+	assert.match((await get("/studio")).text, /data-speak/);
+	providers.transcription = undefined;
+	assert.doesNotMatch((await get("/studio")).text, /data-speak/);
+	assert.equal((await post("/studio/hear")).status, 422);
+});

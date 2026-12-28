@@ -221,7 +221,7 @@ test("a family's own picture becomes a card, and a file that is not one is refus
 	const [card] = activeCards(db);
 	assert.deepEqual([card?.label, card?.source], ["doudou", "upload"]);
 	assert.deepEqual(card?.aliases, ["doudou", "la peluche"], "it answers to the other words found for it");
-	assert.match((await get("/studio/new/known?label=doudou&replace=1")).text, /already has a card/);
+	assert.match((await get("/studio/upload/known?label=doudou")).text, /already has a card/);
 	assert.equal((await post("/studio/upload/card", { label: "doudou", picture })).status, 422);
 	assert.ok((await post("/studio/upload/card", { label: "doudou", picture, replace: "1" })).status < 400);
 	assert.equal(activeCards(db).length, 1);
@@ -266,7 +266,7 @@ test("a card is given another word on its page, and a ready picture that has one
 	assert.deepEqual(told(await post(`/studio/cards/${id}/name`, { label: "faire dodo" })).card, { was: id, now: id });
 	assert.match((await get(`/studio/cards/${id}`)).text, /name="label" value="faire dodo"/);
 	assert.doesNotMatch((await get("/studio?show=ready")).text, /value="dormir"/);
-	assert.match((await get("/studio/new/known?label=dormir")).text, /“faire dodo” already has a card/);
+	assert.match((await get("/studio/upload/known?label=dormir")).text, /“faire dodo” already has a card/);
 	const taken = await post(`/studio/cards/${id}/name`, { label: "manger" });
 	assert.equal(taken.status, 422);
 	assert.match(await taken.text(), /“manger” already has a picture/);
@@ -298,9 +298,9 @@ test("a pictogram from when the studio took them stays a card, with its credit w
 
 test("each picture has the adult a person chose, or the one their words name", async () => {
 	const { make, get } = start();
-	assert.match((await get("/studio/new")).text, /Automatic.*Mamie.*Tonton/s);
 	const wish = "The child stands and holds the hand of {adult}.";
 	const chosen = await make("donner la main", { wish, adult: "2" });
+	assert.match((await get(chosen.path)).text, /Automatic.*Mamie.*Tonton/s);
 	assert.match(chosen.candidates[0]?.prompt ?? "", /an adult \(un homme chauve/i);
 	const named = await make("faire un câlin", { wish: "The child hugs Mamie." });
 	assert.match(named.candidates[0]?.prompt ?? "", /an adult \(a woman with short white hair/i);

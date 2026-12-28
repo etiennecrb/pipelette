@@ -1,0 +1,289 @@
+// Adding cards: what someone types, or says, is read as a list of cards, each with what there is of it already. They look
+// the list over, and one button then has the new ones drawn, adds the pictures that are ready, and puts back the cards
+// that were taken out.
+
+import type { Hono } from "hono";
+import type { JSX } from "hono/jsx/jsx-runtime";
+import { activeCards, cardsTakenOut, conceptOf, keepConcept, LABEL_MAX, restoreCard } from "../../bank/bank.ts";
+import { Refused } from "../../bank/refused.ts";
+import { batchOf, toReview } from "../../generate/batches.ts";
+import { ASKED_MAX } from "../../generate/harness.ts";
+import { hear } from "../../live/hearing.ts";
+import type { Unmatched } from "../../live/unmatched.ts";
+import { onOneLine } from "../../shared/language.ts";
+import type { Send } from "../../shared/request.ts";
+import { comparedName, speech } from "../../shared/speech/index.ts";
+import { isSameLine, type Line } from "../../shared/speech/language.ts";
+import { AddDialog, type Wanted, WantedList, type WantedView } from "../../ui/studio/add.tsx";
+import { type Context, type Env, field, goTo } from "../http.ts";
+import type { Services } from "../services.ts";
+import { type Brought, bringOf } from "./bring.ts";
+import { allOf, formOf, pagesOf } from "./pages.ts";
+
+/** How many of the phrases heard without a card are proposed: the latest, as many as one sees at a glance. */
+const HEARD_SHOWN = 8;
+
+/** Draws the dialog for the bank's page. With `words`, it opens by itself, and they are read already. */
+export type Adding = (c: Context, words?: string) => JSX.Element;
+
+/** A list as a form holds it: its cards, and the words they were read from. `lost`: something was said, and no card. */
+type Asked = { lines: readonly Line[]; text: string; lost?: boolean };
+
+/** `label` as one may keep it: whole words, as many as fit. */
+function fitting(label: string): string {
+	const line = onOneLine(label);
+	return line.length <= LABEL_MAX ? line : line.slice(0, line.lastIndexOf(" ", LABEL_MAX) + 1 || LABEL_MAX).trim();
+}
+const checked = ({ said, label, scene }: Line): Line => ({
+	said: onOneLine(said),
+	label: fitting(label),
+	...(scene === undefined || scene === "" ? {} : { scene: onOneLine(scene).slice(0, ASKED_MAX) }),
+});
+
+const once = (lines: readonly Line[]) =>
+	lines.filter((line, index) => lines.findIndex((one) => isSameLine(one, line)) === index);
+
+/** Texts as one would type them, one after the other. */
+const joined = (...texts: readonly string[]) =>
+	texts
+		.map((text) => text.replaceAll(/^[\s,;.]+|[\s,;.]+$/g, ""))
+		.filter((text) => text !== "")
+		.join(", ");
+
+export function addRoutes(
+	app: Hono<Env>,
+	services: Services,
+	{ unmatched, send }: { unmatched: Unmatched; send?: Send | undefined },
+): Adding {
+	const { db, harness, spending, providers } = services;
+	const { spoken, recipeNow, openIdeas, starterView } = pagesOf(services);
+	const { addReady, said } = bringOf(services);
+
+	/** Each of `lines` with what there is of it already, and so with what would be done for it. */
+	function wanted(c: Context, lines: readonly Line[]): Wanted[] {
+		if (lines.length === 0) {
+			return [];
+		}
+		const name = (text: string) => comparedName(text, spoken(c));
+		type Named = { label: string; aliases: readonly string[] };
+		/** The names of each thing there is, compared once for all the lines. */
+		const compared = new Map<Named, string[]>();
+		const namesOf = (one: Named): string[] => {
+			const names = compared.get(one) ?? [one.label, ...one.aliases].map(name);
+			compared.set(one, names);
+			return names;
+		};
+		const waits = toReview(db).map((one) => ({ ...one, aliases: conceptOf(db, one.id)?.aliases ?? [] }));
+		const cards = activeCards(db);
+		const out = cardsTakenOut(db);
+		const { ready, redraw } = starterView(c);
+		return lines.map((line): Wanted => {
+			// One says "la télé" for a card that is "regarder la télé", and that answers to both.
+			const names = new Set((line.scene === undefined ? [line.label, line.said] : [line.label]).map(name));
+			names.delete("");
+			const isIt = (one: Named) => namesOf(one).some((name) => names.has(name));
+			const card = cards.find(isIt);
+			const waiting = waits.find(isIt);
+			const conceptId = card?.conceptId ?? waiting?.id;
+			if (line.scene !== undefined) {
+				const why = harness.refusal({ label: line.label, wish: line.scene, conceptId });
+				return why === undefined
+					? { ...line, fate: "drawn", pictures: 1, card, conceptId }
+					: { ...line, fate: "refused", why };
+			}
+			if (waiting !== undefined) {
+				const { ideas, abstract } = openIdeas(c, waiting.id);
+				const shot = ideas.find(({ shot }) => shot?.shown !== undefined)?.shot;
+				const fate = waiting.drawing ? "busy" : "waiting";
+				return { ...line, label: waiting.label, fate, shown: shot?.shown, abstract, conceptId: waiting.id };
+			}
+			if (card !== undefined) {
+				return { ...line, label: card.label, fate: "there", card };
+			}
+			const gone = out.find(isIt);
+			if (gone !== undefined) {
+				return { ...line, label: gone.label, fate: "restored", card: gone };
+			}
+			const starter = ready.find(isIt);
+			if (starter !== undefined) {
+				return { ...line, label: starter.label, fate: "added", starter };
+			}
+			const why = harness.refusal({ label: line.label });
+			if (why !== undefined) {
+				return { ...line, fate: "refused", why };
+			}
+			const other = redraw.find(isIt);
+			return other === undefined
+				? { ...line, fate: "drawn", pictures: harness.ideas }
+				: { ...line, label: other.label, fate: "redrawn", pictures: 1, starter: other };
+		});
+	}
+
+	/** Tells whether one of `lines` is a phrase that was heard without a card. */
+	function isIn(c: Context, lines: readonly Line[]) {
+		const name = (text: string) => comparedName(text, spoken(c));
+		const names = new Set(lines.flatMap(({ said, label }) => [name(said), name(label)]));
+		return ({ text }: { text: string }) => names.has(name(text));
+	}
+
+	/** What the dialog shows for a list: the cards, or what one can begin with when there are none. */
+	function viewOf(c: Context, { lines, text, lost = false }: Asked): WantedView {
+		const isTaken = isIn(c, lines);
+		const rows = wanted(c, lines);
+		return {
+			rows,
+			text,
+			lost,
+			heard: unmatched
+				.all()
+				.filter((phrase) => !isTaken(phrase))
+				.slice(0, HEARD_SHOWN),
+			cost: harness.usualCost(rows.reduce((sum, { pictures = 0 }) => sum + pictures, 0)),
+			left: Math.max(0, spending.limit - spending.today()),
+		};
+	}
+
+	/** The cards a form shows, as a person may have reworded them. */
+	function rowsIn(form: Record<string, unknown>): Line[] {
+		const [labels, scenes] = [allOf(form, "label"), allOf(form, "scene")];
+		return allOf(form, "said").map((said, at) => checked({ said, label: labels[at] ?? "", scene: scenes[at] ?? "" }));
+	}
+
+	/** The cards of `text`, those that were read already as they are: what one adds to a list changes nothing of it. */
+	function readAgain(c: Context, text: string, before: string, rows: readonly Line[]): Line[] {
+		const { lines } = speech(spoken(c));
+		if (text === before) {
+			return [...rows];
+		}
+		const more = before !== "" && text.startsWith(before) ? text.slice(before.length) : undefined;
+		if (more !== undefined && /^\s*[,;.!?\n]/.test(more)) {
+			return lines(more, rows).map(checked);
+		}
+		const labels = new Map(rows.map((row) => [row.said, row.label]));
+		return lines(text).map((line) => checked({ ...line, label: labels.get(line.said) ?? line.label }));
+	}
+
+	/** The list as it is after what someone did: typed, said something more, took one of the words heard, or a card away. */
+	async function askedIn(c: Context, form: Record<string, unknown>): Promise<Asked> {
+		const [text, before, aloud] = [field(form, "text"), field(form, "read"), field(form, "spoken")];
+		const rows = rowsIn(form);
+		const drop = field(form, "drop");
+		if (drop !== "") {
+			const left = rows.filter((_, at) => String(at) !== drop);
+			const words = joined(...left.map(({ said }) => said));
+			const all = joined(words, text.startsWith(before) ? text.slice(before.length) : "");
+			return { lines: readAgain(c, all, words, left), text: all };
+		}
+		const more = field(form, "more");
+		if (more !== "") {
+			const all = joined(text, more);
+			return { lines: readAgain(c, all, before, rows), text: all };
+		}
+		if (aloud === "" || !text.endsWith(aloud)) {
+			return { lines: readAgain(c, text, before, rows), text };
+		}
+		// What was said takes the words it was understood by: they read the same way whatever is typed after them.
+		const typed = text.slice(0, -aloud.length).replace(/[\s,]+$/, "");
+		const known = readAgain(c, typed, before, rows);
+		const lines = once([...known, ...(await harness.read(aloud)).map(checked)]);
+		const words = lines.slice(known.length).map(({ said }) => said);
+		const lost = lines.length === 0;
+		return { lines, text: words.length === 0 ? text : joined(typed, ...words), lost };
+	}
+
+	const list = (c: Context, asked: Asked) => {
+		c.header("Cache-Control", "no-store");
+		return c.html(<WantedList view={viewOf(c, asked)} language={c.get("language")} />);
+	};
+
+	app.post("/studio/new/read", async (c) => list(c, await askedIn(c, await formOf(c))));
+
+	app.post("/studio/new/forget", async (c) => {
+		for (const { id } of unmatched.all()) {
+			unmatched.forget(id);
+		}
+		return list(c, await askedIn(c, await formOf(c)));
+	});
+
+	/** Does what the list says: gives what came of it, the lines that have a card or will, and why another has none. */
+	function bring(c: Context, lines: readonly Wanted[]) {
+		const by = c.get("person");
+		const [added, restored, drawing]: [number[], number[], number[]] = [[], [], []];
+		const done: Wanted[] = [];
+		let refused: Refused | undefined;
+		const drawn = (batchId: number) => drawing.push(batchOf(db, batchId)?.conceptId ?? 0);
+		for (const line of lines) {
+			const { fate, label, scene, conceptId, card, starter } = line;
+			try {
+				if (fate === "drawn") {
+					drawn(harness.order({ label, by, wish: scene, conceptId }));
+				} else if (fate === "redrawn" && starter !== undefined) {
+					drawn(harness.restage(keepConcept(db, starter, spoken(c)).id, by));
+				} else if (fate === "added" && starter !== undefined) {
+					added.push(...addReady(c, [starter]));
+				} else if (fate === "restored" && card !== undefined) {
+					restoreCard(db, card.id, spoken(c));
+					restored.push(card.id);
+				}
+				if (fate !== "refused") {
+					done.push(line);
+				}
+			} catch (error) {
+				// The others are still wanted: this one is told of when there are none.
+				if (!(error instanceof Refused)) {
+					throw error;
+				}
+				refused = error;
+			}
+		}
+		return { brought: { added, restored, drawing } satisfies Brought, done, refused };
+	}
+
+	app.post("/studio/new", async (c) => {
+		const form = await formOf(c);
+		const asked = await askedIn(c, { ...form, spoken: "", drop: "", more: "" });
+		if (asked.text !== field(form, "read")) {
+			// Nobody has looked over what was typed since: it is shown first.
+			c.header("HX-Reswap", "innerHTML");
+			c.header("HX-Retarget", "#wanted");
+			return list(c, asked);
+		}
+		const { brought, done, refused } = bring(c, wanted(c, asked.lines));
+		if (brought.added.length + brought.restored.length + brought.drawing.length === 0) {
+			throw refused ?? new Refused("wantNothing");
+		}
+		for (const { id } of unmatched.all().filter(isIn(c, done))) {
+			unmatched.forget(id);
+		}
+		return goTo(c, "/studio", { tell: said(c, brought) });
+	});
+
+	// What someone says in the place of typing it. The recording is the body, and is dropped once it is transcribed.
+	app.post("/studio/hear", async (c) => {
+		const language = spoken(c);
+		const bytes = new Uint8Array(await c.req.arrayBuffer());
+		const made = () => speech(language).asked(recipeNow().character.pronoun);
+		try {
+			const heard = await hear({ spending, transcription: providers.transcription, send }, bytes, { language, made });
+			c.header("Cache-Control", "no-store");
+			return c.json({ heard: onOneLine(heard) });
+		} catch (error) {
+			throw error instanceof Refused && error.text === "hearFailed" ? new Refused("speakFailed") : error;
+		}
+	});
+
+	return (c, words) => {
+		const text = onOneLine(words ?? "");
+		const { pronoun } = recipeNow().character;
+		return (
+			<AddDialog
+				view={viewOf(c, { lines: readAgain(c, text, "", []), text })}
+				open={words !== undefined}
+				speaks={providers.transcription !== undefined}
+				pronoun={pronoun}
+				example={speech(spoken(c)).asked(pronoun)}
+				language={c.get("language")}
+			/>
+		);
+	};
+}

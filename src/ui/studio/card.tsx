@@ -30,6 +30,8 @@ export type CardWays = {
 	/** How many pictures another try brings. */
 	more: number;
 	canDraw: boolean;
+	/** Something can write down what one says. */
+	speaks: boolean;
 	family: Family;
 };
 
@@ -163,7 +165,7 @@ export function CardPanel({
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long" }).format(new Date(card.approvedAt));
 	const base = `/studio/cards/${card.id}`;
 	const concept = `/studio/concepts/${card.conceptId}`;
-	const { known, outdated, waiting, more, canDraw, family } = ways;
+	const { known, outdated, waiting, more, canDraw, speaks, family } = ways;
 	return (
 		<>
 			<Head language={language} />
@@ -259,9 +261,17 @@ export function CardPanel({
 							{t(language, "archive")}
 						</button>
 						<CropDialog id="crop" shown={card} path={`${base}/crop`} language={language} />
-						{canDraw && known && <EditDialog id="edit" path={`${concept}/change`} shown={card} language={language} />}
+						{canDraw && known && (
+							<EditDialog id="edit" path={`${concept}/change`} shown={card} speaks={speaks} language={language} />
+						)}
 						{canDraw && (
-							<WishDialog conceptId={card.conceptId} label={card.label} family={family} language={language} />
+							<WishDialog
+								conceptId={card.conceptId}
+								label={card.label}
+								family={family}
+								speaks={speaks}
+								language={language}
+							/>
 						)}
 					</>
 				)}

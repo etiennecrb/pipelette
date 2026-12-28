@@ -10,6 +10,7 @@ import type { StarterConcept } from "../../recipe/recipes.ts";
 import { about, type Language } from "../../shared/language.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { ListedPicture, StarterPicture } from "../picture.tsx";
+import { ADD_SCRIPTS } from "./add.tsx";
 import { type Frame, SectionHead, Studio } from "./layout.tsx";
 import { type Idea, STEP_TEXT } from "./review.tsx";
 
@@ -512,17 +513,30 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 	);
 }
 
-/** The bank, with `children`, the card that is open beside it, if there is one. */
-export function BankPage({ frame, view, children }: { frame: Frame; view: BankView; children?: Child }) {
+/** There is nothing in the bank yet, and nothing was asked of it. */
+export const isEmpty = ({ select, show, query, counts, waiting }: BankView): boolean =>
+	!select && show === "all" && query === "" && counts.all + counts.out + waiting.length === 0;
+
+/** The bank, with `children`, the card that is open beside it, if there is one, and the dialog that adds some to it. */
+export function BankPage({
+	frame,
+	view,
+	adding,
+	children,
+}: {
+	frame: Frame;
+	view: BankView;
+	adding: Child;
+	children?: Child;
+}) {
 	const { language } = frame;
 	const { select, show, query, counts } = view;
 	if (select) {
 		return <Selection frame={frame} view={view} />;
 	}
-	const nothing = counts.all + counts.out + view.waiting.length === 0;
-	if (nothing && show === "all" && query === "") {
+	if (isEmpty(view)) {
 		return (
-			<Studio frame={frame} title={t(language, "bank")} at="/studio">
+			<Studio frame={frame} title={t(language, "bank")} at="/studio" scripts={ADD_SCRIPTS}>
 				<Empty title={t(language, "bankEmptyTitle")} text={t(language, "bankEmpty")}>
 					<div class="flex flex-wrap justify-center gap-2">
 						<a class="btn" href="/studio/new">
@@ -536,11 +550,12 @@ export function BankPage({ frame, view, children }: { frame: Frame; view: BankVi
 						)}
 					</div>
 				</Empty>
+				{adding}
 			</Studio>
 		);
 	}
 	return (
-		<Studio frame={frame} title={t(language, "bank")} at="/studio" wide scripts={["/app/bank.js"]}>
+		<Studio frame={frame} title={t(language, "bank")} at="/studio" wide scripts={["/app/bank.js", ...ADD_SCRIPTS]}>
 			<div class="bank">
 				<div class="min-w-0">
 					<div class="bank-row">
@@ -586,6 +601,7 @@ export function BankPage({ frame, view, children }: { frame: Frame; view: BankVi
 					{children}
 				</aside>
 			</div>
+			{adding}
 		</Studio>
 	);
 }

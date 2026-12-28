@@ -92,6 +92,7 @@ import {
 	SUGGESTION,
 	sceneById,
 	scenesOf,
+	suggestionOf,
 } from "./batches.ts";
 import { type Checks, changeOf, type Defect, defectsOf, failed, repairOf } from "./checks.ts";
 import type { ImageProvider } from "./images/provider.ts";
@@ -462,9 +463,8 @@ export class Harness {
 			throw new Refused("sceneNeeded");
 		}
 		// Typed again before anyone said to draw it: the same suggestion, with what they ask for now.
-		const latest = known === undefined ? undefined : batchesOf(db, known.id)[0];
 		const stillAbstract = !alone && known?.kind === "core";
-		const suggested = stillAbstract && latest !== undefined && isSuggestion(latest) ? latest : undefined;
+		const suggested = stillAbstract ? suggestionOf(batchesOf(db, known.id)) : undefined;
 		const sibling = this.#siblingFor(word, company);
 		const adult = this.#adultFor(word, company);
 		if (chosen !== undefined && scene === undefined && this.writer !== undefined) {

@@ -51,7 +51,7 @@ const isNavigation = (c: Context) =>
 
 /** The largest body a request to `path` may have. */
 function bodyMax(path: string): number {
-	if (path === "/live/hear") {
+	if (path === "/live/hear" || path === "/studio/hear") {
 		return MAX_RECORDING;
 	}
 	return path.startsWith("/studio/upload") ? MAX_UPLOAD : MAX_BODY;
@@ -60,7 +60,7 @@ function bodyMax(path: string): number {
 export type AppOptions = {
 	identify?: Identify;
 	owner?: string;
-	/** What carries the requests the live display makes, to the transcription and to the matcher. */
+	/** What carries the requests that hear what is said, and those that match it to a card. */
 	send?: Send;
 };
 
@@ -144,7 +144,7 @@ export function createApp(services: Services, options: AppOptions = {}): Hono<En
 	});
 	const { send } = options;
 	const unmatched = new Unmatched();
-	studioRoutes(app, services, unmatched);
+	studioRoutes(app, services, { unmatched, send });
 	liveRoutes(app, {
 		db,
 		spending,

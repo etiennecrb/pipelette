@@ -6,9 +6,9 @@ import { Refused } from "../../bank/refused.ts";
 import {
 	type Batch,
 	type Candidate,
-	candidateOf,
 	candidatesOf,
 	openBatches,
+	suggestionOf,
 	toChoose,
 	toReview,
 } from "../../generate/batches.ts";
@@ -33,6 +33,10 @@ export function listOf(form: Record<string, unknown>, name: string): string[] {
 	const value = form[name];
 	return (Array.isArray(value) ? value : [value]).filter((one) => typeof one === "string" && one !== "");
 }
+
+/** Every value a form gives `name`, the empty ones too: at one place in several names, they are about one thing. */
+export const allOf = (form: Record<string, unknown>, name: string): string[] =>
+	[form[name] ?? []].flat().map((one) => (typeof one === "string" ? one : ""));
 
 /** The ids a form gives `name`. */
 export const idsOf = (form: Record<string, unknown>, name: string): number[] =>
@@ -76,7 +80,6 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 	}
 
 	function batchView(batch: Batch, language: Language): BatchView {
-		const from = batch.modelId ?? (batch.parentId === null ? null : candidateOf(db, batch.parentId)?.pictureId);
 		return {
 			batch,
 			candidates: candidatesOf(db, batch.id).map((candidate: Candidate) => ({
@@ -84,15 +87,19 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 				shown: shownPicture(candidate.pictureId),
 			})),
 			asked: batch.asked === null ? undefined : sceneRead(db, language, batch.asked),
-			before: shownPicture(from),
 		};
 	}
 
-	/** The ideas for a concept that nobody decided on, whatever they are at, since a person was last done with it. */
-	function openSlots(c: Context, conceptId: number): Idea[] {
-		return openBatches(db, conceptId)
+	/**
+	 * The ideas for a concept that nobody decided on, whatever they are at, since a person was last done with it.
+	 * `abstract`: a sign may say it better, and nothing is drawn until a person says so.
+	 */
+	function openIdeas(c: Context, conceptId: number): { ideas: Idea[]; abstract: boolean } {
+		const batches = openBatches(db, conceptId);
+		const ideas = batches
 			.flatMap((batch) => slotsOf(batchView(batch, c.get("language"))))
 			.filter(({ shot }) => shot?.decision == null);
+		return { ideas, abstract: suggestionOf(batches) !== undefined };
 	}
 
 	/** Whether the family has said who the child and the adults are: nothing is drawn before. */
@@ -136,7 +143,7 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		frameOf,
 		shownPicture,
 		batchView,
-		openSlots,
+		openIdeas,
 		isStarted,
 		recipeNow,
 		starterView,
