@@ -37,7 +37,6 @@ import {
 	starterFamily,
 	starterPicture,
 	starterRecipe,
-	styleOf,
 	useStarterRecipe,
 } from "../../recipe/recipes.ts";
 import { keptFrom, shownIn } from "../../recipe/wording.ts";
@@ -247,10 +246,9 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	});
 
 	/** What a new child starts from: nothing of who they are, and the clothes few families change. */
-	function blank(c: Context): { child: Partial<Child>; style: string } {
-		const { character, style } = starterRecipe();
-		const { pyjamas, coat, hat, gloves, swimsuit } = childShown(c, character);
-		return { child: { pyjamas, coat, hat, gloves, swimsuit }, style: shown(c, style) };
+	function blank(c: Context): Partial<Child> {
+		const { pyjamas, coat, hat, gloves, swimsuit } = childShown(c, starterRecipe().character);
+		return { pyjamas, coat, hat, gloves, swimsuit };
 	}
 
 	app.get("/studio/start/child", (c) => {
@@ -260,7 +258,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			<StartOwnChild
 				frame={frameOf(c)}
 				done={doneSteps()}
-				{...blank(c)}
+				child={blank(c)}
 				assistant={assistant}
 				imagesHost={canDraw ? imagesHost : undefined}
 			/>,
@@ -324,8 +322,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 				return answer;
 			}
 		}
-		const character = { ...recipe.character, adults, siblings };
-		addRecipe(db, { ...recipe, character, by: c.get("person") });
+		addRecipe(db, { character: { ...recipe.character, adults, siblings }, by: c.get("person") });
 		return goTo(c, "/studio/start?step=pictures");
 	});
 
@@ -356,13 +353,12 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 
 	app.get("/studio/family/child", (c) => {
 		ownerOnly(c);
-		const { character, style } = recipeNow();
+		const { character } = recipeNow();
 		return page(
 			c,
 			<ChildPage
 				frame={frameOf(c)}
 				child={childShown(c, character)}
-				style={shown(c, style)}
 				isNew={false}
 				assistant={assistant}
 				imagesHost={canDraw ? imagesHost : undefined}
@@ -376,7 +372,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			c,
 			<ChildPage
 				frame={frameOf(c)}
-				{...blank(c)}
+				child={blank(c)}
 				isNew
 				assistant={assistant}
 				imagesHost={canDraw ? imagesHost : undefined}
@@ -396,7 +392,6 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			pronoun: field(form, "pronoun"),
 			swimsuit: field(form, "swimsuit"),
 		});
-		const style = styleOf(kept(c, field(form, "style")));
 		const drawing = await fileOf(form, "drawing");
 		const action = t(language, isNew ? "childDraw" : "save");
 		const answer = await checkedOnce(c, form, "child", fieldsOf(form, "child"), action);
@@ -412,22 +407,24 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		const { adults = [], siblings = [] } = now?.character ?? {};
 		const character = { ...child, adults, siblings };
 		if (isNew || portrait === "new") {
+			const { style } = now ?? starterRecipe();
 			const draftId = harness.propose({ character, style, by: c.get("person"), drawing });
 			return goTo(c, `/studio/drafts/${draftId}`);
 		}
-		addRecipe(db, { character, style, referenceId: now.referenceId, by: c.get("person") });
+		addRecipe(db, { character, by: c.get("person") });
 		return goTo(c, "/studio/family");
 	});
 
 	app.post("/studio/family/child/versions/:version", (c) => {
 		ownerOnly(c);
-		const now = recipeNow();
+		const { adults, siblings } = recipeNow().character;
 		const then = recipeVersion(db, idOf(c.req.param("version")) ?? 0);
 		if (then === undefined) {
 			throw new Refused("gone");
 		}
-		const { adults, siblings } = now.character;
-		addRecipe(db, { ...then, character: { ...then.character, adults, siblings }, by: c.get("person") });
+		// The family is not the child's: it stays as it is.
+		const character = { ...then.character, adults, siblings };
+		addRecipe(db, { character, referenceId: then.referenceId, by: c.get("person") });
 		return goTo(c, "/studio/family");
 	});
 
@@ -460,9 +457,8 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	});
 
 	const changePeople = (c: Context, role: Role, people: readonly Relative[]) => {
-		const recipe = recipeNow();
-		const character = { ...recipe.character, [`${role}s`]: relativesOf(role, people) };
-		addRecipe(db, { ...recipe, character, by: c.get("person") });
+		const character = { ...recipeNow().character, [`${role}s`]: relativesOf(role, people) };
+		addRecipe(db, { character, by: c.get("person") });
 		return goTo(c, "/studio/family");
 	};
 
@@ -641,8 +637,8 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			throw new Refused("gone");
 		}
 		const drawing = draft.drawingId === null ? undefined : pictureOf(db, draft.drawingId)?.data;
-		const { character, style } = draft;
-		const draftId = harness.propose({ character, style, by: c.get("person"), drawing });
+		const { style } = currentRecipe(db) ?? draft;
+		const draftId = harness.propose({ character: draft.character, style, by: c.get("person"), drawing });
 		return goTo(c, `/studio/drafts/${draftId}`);
 	});
 

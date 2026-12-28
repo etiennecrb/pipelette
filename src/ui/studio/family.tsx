@@ -336,14 +336,12 @@ const toFamily = (language: Language) => ({ href: "/studio/family", label: t(lan
 export function ChildPage({
 	frame,
 	child,
-	style,
 	isNew,
 	assistant,
 	imagesHost,
 }: {
 	frame: Frame;
 	child: Partial<Child>;
-	style: string;
 	/** Another child, rather than the one of the pictures. */
 	isNew: boolean;
 	assistant: boolean;
@@ -361,7 +359,7 @@ export function ChildPage({
 			save={t(language, isNew ? "childDraw" : "save")}
 		>
 			{isNew && <input type="hidden" name="new" value="1" />}
-			<ChildFields child={child} style={style} assistant={assistant} imagesHost={imagesHost} language={language} />
+			<ChildFields child={child} assistant={assistant} imagesHost={imagesHost} language={language} />
 		</EditPage>
 	);
 }
