@@ -19,7 +19,6 @@ import {
 	dropOldLoans,
 	leaveAside,
 	openBatches,
-	reject,
 	scenesOf,
 	takeBack,
 	takeUpAgain,
@@ -77,7 +76,7 @@ test("an abstract word stops before anything is drawn, for a person to sign it, 
 	assert.deepEqual([batchOf(db, id)?.state, batchOf(db, id)?.problem], ["paused", "abstractWord"]);
 	assert.equal(draw.asked.length, 0);
 	assert.ok(Math.abs(spending.today() - 0.0005) < 1e-9, "one text and nothing else");
-	assert.deepEqual(toReview(db), [], "it waits for nobody: they may well sign it");
+	assert.deepEqual(toReview(db), [{ id: 1, label: "encore", drawing: false }], "it waits to be told of");
 	assert.deepEqual(logged, [], "nothing went wrong");
 	assert.equal(harness.order({ label: "Encore", by: BY }), id, "typed again, it says the same");
 	assert.equal(write.asked.length, 1);
@@ -130,6 +129,16 @@ test("an abstract word typed again keeps what is asked for now, and is drawn wit
 	assert.equal(batchOf(db, id)?.recipeVersion, version);
 	assert.equal(candidatesOf(db, id).length, 2);
 	assert.match(draw.asked[0]?.prompt ?? "", /striped green jumper/);
+});
+
+test("an abstract word left aside waits again once someone asks for it by name", async () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer({ kind: "core" }).provider });
+	const id = harness.order({ label: "encore", by: BY });
+	await harness.settled(id);
+	leaveAside(db, 1);
+	assert.deepEqual(toReview(db), []);
+	assert.equal(harness.order({ label: "encore", by: BY }), id);
+	assert.deepEqual(toReview(db), [{ id: 1, label: "encore", drawing: false }]);
 });
 
 test("a concept of the starter needs no writer, and its words come with it", async () => {
@@ -579,20 +588,13 @@ test("a person approves a picture, in their name, and one the child knows is not
 	const id = harness.order({ label: "manger", by: BY });
 	await harness.settled(id);
 	assert.deepEqual(toReview(db), [{ id: 1, label: "manger", drawing: false }]);
-	const [first, second, third] = candidatesOf(db, id).map((candidate) => candidate.id);
-	approve(db, first ?? 0, { by: BY, replace: false, crop: { x: 0, y: 0, size: 0.8 } }, "fr");
+	const [first, second] = candidatesOf(db, id).map((candidate) => candidate.id);
+	approve(db, first ?? 0, { by: BY, replace: false }, "fr");
 	const card = activeCard(db, 1);
 	assert.deepEqual([card?.approvedBy, card?.candidateId, card?.recipeVersion], [BY, first, 1]);
 	assert.deepEqual(toReview(db), [], "decided");
 	assert.throws(() => approve(db, second ?? 0, { by: BY, replace: false }, "fr"), refusal("alreadyInBank"));
 	assert.equal(activeCard(db, 1)?.candidateId, first);
-	reject(db, third ?? 0, BY, "hands");
-	assert.equal(candidateOf(db, third ?? 0)?.reason, "hands");
-	assert.throws(
-		() => reject(db, first ?? 0, BY, undefined),
-		refusal("gone"),
-		"an approved one is archived, not rejected",
-	);
 });
 
 test("a choice is taken back at once: the card goes, and the pictures wait again", async () => {

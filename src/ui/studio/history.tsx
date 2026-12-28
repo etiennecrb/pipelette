@@ -1,3 +1,4 @@
+import type { Card, Concept } from "../../bank/bank.ts";
 import { DEFECTS, type Defect } from "../../generate/checks.ts";
 import { OUTCOMES, type Outcome, type Past } from "../../generate/history.ts";
 import { type Text, t } from "../../i18n.ts";
@@ -5,7 +6,7 @@ import { type Language, locale } from "../../shared/language.ts";
 import { ListedPicture, PictureView, type Shown } from "../picture.tsx";
 import { Empty } from "./bank.tsx";
 import { type Frame, Heading, Studio } from "./layout.tsx";
-import { defectName, Flags, NoPicture, withFaults } from "./review.tsx";
+import { Approve, defectName, Flags, NoPicture, withFaults } from "./review.tsx";
 
 const OUTCOME_TEXT = {
 	kept: "outcomeKept",
@@ -42,9 +43,22 @@ function PastTile({ past, language }: { past: PastView; language: Language }) {
 }
 
 /** One picture of all of them: what was found in it, what was asked for, and the whole request. */
-export function PastPage({ frame, past, scene }: { frame: Frame; past: PastView; scene: string | undefined }) {
+export function PastPage({
+	frame,
+	past,
+	scene,
+	card,
+}: {
+	frame: Frame;
+	past: PastView;
+	scene: string | undefined;
+	/** The card of what it shows, if there is one now. */
+	card: Card | undefined;
+}) {
 	const { language } = frame;
-	const { model, drawnAt, prompt, concept, draftId, shown } = past;
+	const { id, state, decision, model, drawnAt, prompt, concept, draftId, shown } = past;
+	// One that was in the bank comes back from its card.
+	const takes = concept !== undefined && state === "ready" && decision !== "approved";
 	const label = labelOf(past, language);
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long", timeStyle: "short" });
 	return (
@@ -75,13 +89,20 @@ export function PastPage({ frame, past, scene }: { frame: Frame; past: PastView;
 							{t(language, "pastMade", { model, day: day.format(new Date(drawnAt)) })}
 						</p>
 					)}
-					<a
-						class="btn w-fit"
-						data-variant="outline"
-						href={concept === undefined ? `/studio/drafts/${draftId}` : `/studio/concepts/${concept.id}`}
-					>
-						{concept === undefined ? t(language, "pastPortraits") : t(language, "pastConcept", { label })}
-					</a>
+					<div class="flex flex-wrap gap-2">
+						{takes && (
+							<Approve id={id} replace={card !== undefined}>
+								{t(language, card === undefined ? "addToBank" : "pastTake")}
+							</Approve>
+						)}
+						<a
+							class="btn"
+							data-variant="outline"
+							href={concept === undefined ? `/studio/drafts/${draftId}` : `/studio/history?concept=${concept.id}`}
+						>
+							{concept === undefined ? t(language, "pastPortraits") : t(language, "pastConcept", { label })}
+						</a>
+					</div>
 				</div>
 			</div>
 			{prompt !== null && (
@@ -98,6 +119,7 @@ export function HistoryPage({
 	frame,
 	pictures,
 	total,
+	concept,
 	outcome,
 	defect,
 	counts,
@@ -107,6 +129,8 @@ export function HistoryPage({
 	pictures: readonly PastView[];
 	/** How many pictures were ever drawn, whatever is chosen. */
 	total: number;
+	/** The one whose pictures are shown, or `undefined` for all. */
+	concept: Concept | undefined;
 	outcome: Outcome | undefined;
 	defect: Defect | undefined;
 	/** How many of all the pictures each choice shows. */
@@ -125,7 +149,7 @@ export function HistoryPage({
 	return (
 		<Studio frame={frame} title={t(language, "history")} at="/studio/settings">
 			<Heading
-				title={t(language, "history")}
+				title={concept === undefined ? t(language, "history") : t(language, "historyOf", { label: concept.label })}
 				text={t(language, "historyText")}
 				back={{ href: "/studio/settings", label: t(language, "settings") }}
 			/>
@@ -141,6 +165,7 @@ export function HistoryPage({
 					hx-replace-url="true"
 					hx-trigger="change, submit"
 				>
+					{concept !== undefined && <input type="hidden" name="concept" value={concept.id} />}
 					<select class="select max-sm:w-full" name="outcome" aria-label={t(language, "outcome")}>
 						<option value="">{t(language, "outcomeAll")}</option>
 						{OUTCOMES.map((one) => option(one, t(language, OUTCOME_TEXT[one]), one === outcome))}

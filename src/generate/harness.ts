@@ -461,7 +461,8 @@ export class Harness {
 			const sceneId = chosen === undefined ? null : keepScene(db, concept.id, chosen, source);
 			if (suggested !== undefined) {
 				db.run(
-					"UPDATE batches SET scene_id = :sceneId, adult = :adult, sibling = :sibling, wanted = :wanted WHERE id = :id",
+					`UPDATE batches SET scene_id = :sceneId, adult = :adult, sibling = :sibling, wanted = :wanted,
+						dropped_at = NULL WHERE id = :id`,
 					{ id: suggested.id, sceneId, adult: company.adult ?? null, sibling: company.sibling ?? null, wanted },
 				);
 				return suggested.id;
@@ -696,7 +697,10 @@ export class Harness {
 			const { version } = this.#ready(batch.wanted);
 			this.#db.run("UPDATE batches SET recipe_version = :version WHERE id = :id", { id, version });
 		}
-		this.#db.run("UPDATE batches SET state = 'running', problem = NULL WHERE id = :id AND state = 'paused'", { id });
+		this.#db.run(
+			"UPDATE batches SET state = 'running', problem = NULL, dropped_at = NULL WHERE id = :id AND state = 'paused'",
+			{ id },
+		);
 		if (batchOf(this.#db, id)?.state === "running") {
 			this.#start(id);
 		}

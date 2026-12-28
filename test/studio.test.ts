@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { activeCards, conceptOf } from "../src/bank/bank.ts";
+import { activeCards } from "../src/bank/bank.ts";
 import { pictureOf } from "../src/bank/pictures.ts";
 import { readSettings } from "../src/bank/settings.ts";
 import { appDir } from "../src/config.ts";
@@ -111,126 +111,6 @@ test("no page folds anything away, or keeps it for whoever hovers a mark", () =>
 	}
 });
 
-test("a concept typed and one click give pictures, and one added to the bank is a card", async () => {
-	const { make, get, post, db } = start();
-	const { path, candidates } = await make("sauter dans les flaques");
-	assert.ok(candidates.length >= 3);
-	const page = (await get(path)).text;
-	assert.match(page, /sauter dans les flaques/);
-	assert.doesNotMatch(page, /every 1500ms/);
-	const chosen = candidates.find(({ replaced }) => !replaced)?.id;
-	const outside = await post(`/studio/candidates/${chosen}/approve`, { size: "0.5", x: "1", y: "0" });
-	assert.equal(outside.status, 422, "a crop stays inside the picture");
-	const added = await post(`/studio/candidates/${chosen}/approve`, { size: "0.5", x: "0.5", y: "0" });
-	const [card] = activeCards(db);
-	assert.equal(added.headers.get("hx-redirect"), `${path}?added=1`);
-	assert.deepEqual([card?.crop, card?.candidateId, card?.approvedBy], [{ x: 0.5, y: 0, size: 0.5 }, chosen, BY]);
-	assert.match((await get(`${path}?added=1`)).text, new RegExp(`is in the bank.*/studio/cards/${card?.id}`, "s"));
-	assert.match((await get(`/studio/cards/${card?.id}`)).text, /Change the picture/);
-});
-
-test("a second picture for a concept that has a card is refused until the person says to replace it", async () => {
-	const { make, post, db } = start();
-	const { candidates } = await make("manger");
-	await post(`/studio/candidates/${candidates[0]?.id}/approve`);
-	const refused = await post(`/studio/candidates/${candidates[1]?.id}/approve`);
-	assert.equal(refused.status, 422);
-	assert.match(await refused.text(), /already has a picture/);
-	await post(`/studio/candidates/${candidates[1]?.id}/approve`, { replace: "1" });
-	assert.deepEqual(
-		activeCards(db).map(({ candidateId }) => candidateId),
-		[candidates[1]?.id],
-	);
-});
-
-test("other ideas, a picture described, and a detail changed each make a batch, in the words of who asked", async () => {
-	const { make, post, get, harness, db } = start();
-	const { conceptId, path, candidates } = await make("boire");
-	await post(`${path}/retry`);
-	const wish = "The child sits at a table, seen from the side, and holds a cup with both hands.";
-	await post(`${path}/imagine`, { wish });
-	await post(`/studio/candidates/${candidates[0]?.id}/fix`, { defect: ["hands", "made up"], asked: "the cup is blue" });
-	await harness.idle();
-	const [edited, wished, retried] = batchesOf(db, conceptId);
-	assert.equal(edited?.parentId, candidates[0]?.id);
-	assert.match(candidatesOf(db, edited?.id ?? 0)[0]?.prompt ?? "", /"the cup is blue".*hand/s);
-	assert.deepEqual([edited?.wanted, wished?.wanted, retried?.wanted], [1, 1, 3]);
-	const page = (await get(path)).text;
-	assert.match(page, /Changed: “the cup is blue”/);
-	assert.ok(page.includes(wish));
-	assert.equal((await post(`${path}/imagine`, { wish: " " })).status, 422);
-	assert.equal((await post(`/studio/candidates/${candidates[0]?.id}/fix`, { asked: " " })).status, 422);
-});
-
-test("the first drawing of an idea can be added until one of its drawings is in the bank", async () => {
-	const { make, post, get, db } = start();
-	const { path, candidates } = await make("sauter");
-	const [first, second] = candidates.filter(({ replaced }) => !replaced);
-	assert.ok(first && second);
-	// The second becomes what was drawn again in place of the first.
-	db.run("UPDATE candidates SET place = :place, round = :round WHERE id = :id", {
-		id: second.id,
-		place: first.place,
-		round: first.round + 1,
-	});
-	const offers = async () => (await get(path)).text.includes(`/studio/candidates/${first.id}/approve`);
-	assert.ok(await offers());
-	const answer = await (await post(`/studio/candidates/${second.id}/reject`)).text();
-	assert.ok(answer.includes(`/studio/candidates/${first.id}/approve`), "it may be the one they prefer");
-	await post(`/studio/candidates/${second.id}/reconsider`);
-	await post(`/studio/candidates/${second.id}/approve`);
-	assert.ok(!(await offers()));
-});
-
-test("a word already settled still shows what it could be taken for, since its other ideas can be chosen", async () => {
-	const { make, post, get } = start();
-	const settle = async (label: string) => {
-		const { path, candidates } = await make(label);
-		await post(`/studio/candidates/${candidates.find(({ replaced }) => !replaced)?.id}/approve`);
-		return (await get(path)).text;
-	};
-	assert.doesNotMatch(await settle("se laver les dents"), /Not to be mistaken for/);
-	const page = await settle("se laver les mains");
-	assert.match(page, /You decide\..*Not to be mistaken for.*se laver les dents/s);
-});
-
-test("what is asked for shows where it was asked, at once, with a place for each picture to come", async () => {
-	const { make, post } = start();
-	const { path } = await make("boire");
-	const answer = await post(`${path}/retry`, {}, { "hx-target": "batches" });
-	const html = await answer.text();
-	assert.match(html, /^<div id="batches"/);
-	assert.equal(html.match(/class="awaited" data-step="(?:writing|drawing)"/g)?.length, 3);
-	assert.match(html, /every 1500ms/, "and the page asks again");
-});
-
-test("a picture rejected by mistake is taken back", async () => {
-	const { make, post, db } = start();
-	const { candidates } = await make("boire");
-	const id = candidates.find(({ replaced }) => !replaced)?.id ?? 0;
-	const decision = () => db.get<{ decision: string | null }>("SELECT decision FROM candidates WHERE id = :id", { id });
-	assert.match(await (await post(`/studio/candidates/${id}/reject`)).text(), /reconsider/);
-	assert.equal(decision()?.decision, "rejected");
-	await post(`/studio/candidates/${id}/reject`, { reason: "hands" });
-	await post(`/studio/candidates/${id}/reconsider`);
-	assert.equal(decision()?.decision, null);
-});
-
-test("a page asks again only while a batch runs, and is told only what changed", async () => {
-	const { make, get, db } = start();
-	const { path, batch } = await make("jouer");
-	const page = (await get(path)).text;
-	assert.doesNotMatch(page, /every 1500ms/);
-	const all = await get(`${path}/changes?seen=&last=0`);
-	assert.match(all.text, /id="batches"[^>]*hx-swap-oob/);
-	const slots = [...page.matchAll(/id="(slot-\d+-\d+)"/g)].map(([, id]) => id);
-	assert.equal(slots.length, 3);
-	const seen = [`head-${batch.id}.x`, ...slots.map((id) => `${id}.x`)].join();
-	const changed = await get(`${path}/changes?seen=${seen}&last=${batch.id}`);
-	assert.equal(changed.text.match(/id="slot-/g)?.length, 3);
-	assert.equal(db.all("SELECT id FROM batches").length, 1);
-});
-
 test("a child is never ordered in the bath, whoever describes the picture", async () => {
 	const { post, db } = start();
 	for (const [label, wish] of [
@@ -250,7 +130,12 @@ test("every picture drawn stays to be looked at, with what became of it and why"
 	const { conceptId, candidates } = await make("sauter");
 	const [kept, rejected] = candidates.filter(({ replaced }) => !replaced);
 	assert.ok(kept && rejected);
-	await post(`/studio/candidates/${rejected.id}/reject`, { reason: "hands" });
+	// A person could reject one, for a reason, and what they said stays.
+	db.run(
+		`UPDATE candidates SET decision = 'rejected', reason = 'hands', decided_by = :by, decided_at = '2026-01-01'
+		 WHERE id = :id`,
+		{ id: rejected.id, by: BY },
+	);
 	const outcomes = () => new Map(pastPictures(db).map(({ id, outcome }) => [id, outcome]));
 	assert.equal(outcomes().get(kept.id), "waiting");
 	await post(`/studio/candidates/${kept.id}/approve`);
@@ -274,17 +159,6 @@ test("every picture drawn stays to be looked at, with what became of it and why"
 	await harness.idle();
 	assert.equal(outcomes().get(kept.id), "kept");
 	assert.ok([...outcomes().values()].includes("waiting"));
-});
-
-test("a photo goes with the order, and is deleted once a picture is added", async () => {
-	const { make, post, get, db } = start();
-	const photo = new Blob([jpeg()], { type: "image/jpeg" });
-	const { path, candidates } = await make("notre piscine", { photo });
-	assert.equal(db.all("SELECT id FROM photos").length, 1);
-	assert.match((await get(path)).text, /Delete the photo now/);
-	const added = await post(`/studio/candidates/${candidates[0]?.id}/approve`);
-	assert.ok(added.status < 400, await added.text());
-	assert.equal(db.all("SELECT id FROM photos").length, 0);
 });
 
 test("in French, all a person reads is in French, and what they leave keeps the English it was tried in", async () => {
@@ -402,29 +276,12 @@ test("a long list fetches a picture only as one comes to it, and a cropped one s
 	const { get, post, db } = start({ adults: starterFamily("en") });
 	await post("/studio/starter", { label: ["dormir", "manger"] });
 	const [first, second] = activeCards(db);
+	const outside = await post(`/studio/cards/${first?.id}/crop`, { x: "1", y: "0", size: "0.5" });
+	assert.equal(outside.status, 422, "a crop stays inside the picture");
 	await post(`/studio/cards/${first?.id}/crop`, { x: "0.1", y: "0.2", size: "0.5" });
 	const { text } = await get("/studio");
 	assert.match(text, new RegExp(`<img[^>]*src="/studio/pictures/${second?.pictureId}"[^>]*loading="lazy"`));
 	assert.match(text, new RegExp(`viewBox="102.4 204.8 512 512"[^>]*>.*href="/studio/pictures/${first?.pictureId}"`));
-});
-
-test("an abstract word gets a suggestion instead of pictures: sign it, bring a picture, or draw it all the same", async () => {
-	const { make, get, post, db, harness } = start();
-	const { path, conceptId, batch, candidates } = await make("Encore");
-	assert.equal(candidates.length, 0);
-	const { text } = await get(path);
-	assert.match(text, /This is an abstract word.*French sign language/);
-	assert.match(text, /href="\/studio\/upload\?label=Encore"/);
-	assert.doesNotMatch(text, /Draw 3 new pictures/);
-	assert.doesNotMatch((await get("/studio/review")).text, /Encore/, "it waits for nobody");
-	await post("/studio/upload/card", { label: "encore", picture: new Blob([jpeg()]) });
-	assert.equal(conceptOf(db, conceptId)?.kind, "core", "a picture of theirs stays the card of an abstract word");
-	await post(`/studio/batches/${batch.id}/continue`);
-	await harness.idle();
-	assert.equal(candidatesOf(db, batch.id).filter(({ replaced }) => !replaced).length, 3);
-	const drawn = (await get(path)).text;
-	assert.doesNotMatch(drawn, /This is an abstract word/);
-	assert.match(drawn, /Draw 3 new pictures/);
 });
 
 test("a pictogram from when the studio took them stays a card, with its credit where it is shown and printed", async () => {

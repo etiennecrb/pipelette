@@ -3,35 +3,14 @@
 // language (`app.tsx`).
 
 import type { Hono } from "hono";
-import {
-	activeCard,
-	activeCards,
-	addCard,
-	type Concept,
-	closestCards,
-	conceptOf,
-	findConcept,
-	hasNoWords,
-	keepConcept,
-} from "../../bank/bank.ts";
+import { activeCard, activeCards, addCard, conceptOf, findConcept, hasNoWords, keepConcept } from "../../bank/bank.ts";
 import { keepPicture, withoutMetadata } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
 import { changeSettings, QUICK_BUTTONS_MAX } from "../../bank/settings.ts";
 import type { ImagesSetting, Provider } from "../../config.ts";
-import {
-	approve,
-	batchesOf,
-	batchOf,
-	candidateOf,
-	dropPhotos,
-	reconsider,
-	reject,
-	sceneById,
-	toReview,
-} from "../../generate/batches.ts";
+import { batchOf, sceneById, toReview } from "../../generate/batches.ts";
 import { type Defect, isDefect } from "../../generate/checks.ts";
 import { isOutcome, type Outcome, pastPicture, pastPictures } from "../../generate/history.ts";
-import { slotsOf } from "../../generate/slots.ts";
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
@@ -39,15 +18,14 @@ import { sceneRead } from "../../recipe/wording.ts";
 import { isLanguage } from "../../shared/language.ts";
 import { isSpokenLanguage } from "../../shared/speech/index.ts";
 import { HistoryPage, PastPage } from "../../ui/studio/history.tsx";
-import { Waiting as WaitingCount } from "../../ui/studio/layout.tsx";
 import { Known, NewPage, UploadPage } from "../../ui/studio/new.tsx";
 import { PrintSheet, type ProviderLine, SettingsPage } from "../../ui/studio/others.tsx";
-import { Actions, Around, Batches, BatchHead, ReviewPage, SlotView } from "../../ui/studio/review.tsx";
 import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, pathId, reload } from "../http.ts";
 import type { Services } from "../services.ts";
 import { bankRoutes } from "./bank.tsx";
+import { chooseRoutes } from "./choose.tsx";
 import { familyRoutes } from "./family.tsx";
-import { cropFrom, formOf, listOf, pagesOf } from "./pages.ts";
+import { formOf, listOf, pagesOf } from "./pages.ts";
 
 /** Where a provider's requests go, as a person reads it. */
 const hostOf = (provider: { baseUrl: string }) => new URL(provider.baseUrl).host;
@@ -68,7 +46,7 @@ const MOVED = {
 
 export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unmatched): void {
 	const { db, harness, spending, providers } = services;
-	const { spoken, shown, kept, frameOf, shownPicture, batchView, reviewOf, companyIn } = pagesOf(services);
+	const { spoken, shown, kept, frameOf, shownPicture, companyIn } = pagesOf(services);
 
 	// First: it leads to the first steps from anywhere until they are done.
 	familyRoutes(app, services, imagesHost(providers.images));
@@ -76,14 +54,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		app.get(before, (c) => c.redirect(now));
 	}
 	bankRoutes(app, services);
-
-	function conceptAt(c: Context): Concept {
-		const concept = conceptOf(db, pathId(c));
-		if (concept === undefined) {
-			throw new Refused("gone");
-		}
-		return concept;
-	}
+	chooseRoutes(app, services);
 
 	// A new picture.
 
@@ -175,10 +146,11 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		return goTo(c, `/studio/cards/${cardId}`);
 	});
 
-	// The review.
+	// Every picture drawn.
 
 	app.get("/studio/history", (c) => {
-		const all = pastPictures(db);
+		const concept = conceptOf(db, idOf(c.req.query("concept")) ?? 0);
+		const all = pastPictures(db).filter((past) => concept === undefined || past.concept?.id === concept.id);
 		const [outcome, defect] = [c.req.query("outcome"), c.req.query("defect")];
 		const chosen = { outcome: isOutcome(outcome) ? outcome : undefined, defect: isDefect(defect) ? defect : undefined };
 		const found = all.filter(
@@ -191,7 +163,12 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 			counts.set(one, (counts.get(one) ?? 0) + 1);
 		}
 		const whole = c.req.query("all") === "1" || found.length <= HISTORY_FIRST;
-		const address = new URLSearchParams({ outcome: chosen.outcome ?? "", defect: chosen.defect ?? "", all: "1" });
+		const address = new URLSearchParams({
+			...(concept === undefined ? {} : { concept: String(concept.id) }),
+			outcome: chosen.outcome ?? "",
+			defect: chosen.defect ?? "",
+			all: "1",
+		});
 		return page(
 			c,
 			<HistoryPage
@@ -201,6 +178,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 					shown: shownPicture(past.pictureId),
 				}))}
 				total={all.length}
+				concept={concept}
 				{...chosen}
 				counts={counts}
 				more={whole ? undefined : { count: found.length - HISTORY_FIRST, href: `/studio/history?${address}` }}
@@ -220,186 +198,10 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 				frame={frameOf(c)}
 				past={{ ...past, shown: shownPicture(past.pictureId) }}
 				scene={scene && sceneRead(db, c.get("language"), scene.text)}
+				card={activeCard(db, past.concept?.id ?? 0)}
 			/>,
 		);
 	});
-
-	app.get("/studio/concepts/:id", (c) => {
-		const concept = conceptOf(db, idOf(c.req.param("id")) ?? 0);
-		if (concept === undefined) {
-			return c.notFound();
-		}
-		const view = reviewOf(concept, c.get("language"));
-		return page(
-			c,
-			<ReviewPage
-				frame={frameOf(c)}
-				view={view}
-				closest={closestCards(db, concept, spoken(c))}
-				family={currentRecipe(db)?.character ?? NOBODY}
-				added={c.req.query("added") === "1"}
-				next={toReview(db).find(({ id }) => id !== concept.id)}
-			/>,
-		);
-	});
-
-	/** What changed on the page since its parts were at the versions it names: each part by itself, or all of them. */
-	app.get("/studio/concepts/:id/changes", (c) => {
-		const language = c.get("language");
-		const view = reviewOf(conceptAt(c), language);
-		c.header("Cache-Control", "no-store");
-		const seen = new Map(
-			(c.req.query("seen") ?? "")
-				.split(",")
-				.filter((one) => one !== "")
-				.map((one) => one.split(".") as [string, string]),
-		);
-		const open = view.batches.filter(({ batch }) => seen.has(`head-${batch.id}`));
-		const slots = open.flatMap(slotsOf);
-		const parts = [...open.map(({ batch }) => `head-${batch.id}`), ...slots.map(({ id }) => id)];
-		const same = parts.length === seen.size && parts.every((id) => seen.has(id));
-		if (!same || c.req.query("last") !== String(view.batches[0]?.batch.id ?? 0)) {
-			return c.html(
-				<>
-					<Batches view={view} language={language} oob />
-					<Around frame={frameOf(c)} view={view} />
-				</>,
-			);
-		}
-		const changed = new Set(parts.filter((id) => seen.get(id) !== view.versions.get(id)));
-		if (changed.size === 0) {
-			return c.body(null, 204);
-		}
-		return c.html(
-			<>
-				{open
-					.filter(({ batch }) => changed.has(`head-${batch.id}`))
-					.map((one) => (
-						<BatchHead view={one} limit={view.limit} language={language} oob />
-					))}
-				{slots
-					.filter(({ id }) => changed.has(id))
-					.map((slot) => (
-						<SlotView slot={slot} view={view} language={language} oob />
-					))}
-				<Actions view={view} language={language} oob />
-				<Around frame={frameOf(c)} view={view} />
-			</>,
-		);
-	});
-
-	/** After a request for pictures: they show where they were asked for, or first in the bank, where one goes on. */
-	function onItsWay(c: Context, conceptId: number): Response | Promise<Response> {
-		const concept = conceptOf(db, conceptId);
-		if (concept === undefined || c.req.header("hx-target") !== "batches") {
-			const text = activeCard(db, conceptId) === undefined ? "toldDrawing" : "toldRedrawing";
-			return goTo(c, "/studio", { tell: { text: t(c.get("language"), text, { label: concept?.label ?? "" }) } });
-		}
-		const view = reviewOf(concept, c.get("language"));
-		return c.html(
-			<>
-				<Batches view={view} language={c.get("language")} />
-				<Around frame={frameOf(c)} view={view} />
-			</>,
-		);
-	}
-
-	app.post("/studio/concepts/:id/retry", (c) => {
-		const { id, label } = conceptAt(c);
-		const drawn = batchesOf(db, id).length > 0;
-		if (drawn) {
-			harness.retry(id, c.get("person"));
-		} else {
-			harness.order({ label, conceptId: id, by: c.get("person") });
-		}
-		return onItsWay(c, id);
-	});
-
-	app.post("/studio/concepts/:id/imagine", async (c) => {
-		const { id } = conceptAt(c);
-		const form = await formOf(c);
-		harness.imagine(id, c.get("person"), field(form, "wish"), companyIn(form));
-		return onItsWay(c, id);
-	});
-
-	app.post("/studio/concepts/:id/restage", (c) => {
-		const { id } = conceptAt(c);
-		harness.restage(id, c.get("person"));
-		return onItsWay(c, id);
-	});
-
-	app.post("/studio/concepts/:id/change", async (c) => {
-		const { id } = conceptAt(c);
-		harness.changeCard(id, c.get("person"), field(await formOf(c), "asked"));
-		return onItsWay(c, id);
-	});
-
-	app.post("/studio/concepts/:id/forget-photo", (c) => {
-		dropPhotos(db, conceptAt(c).id);
-		return reload(c);
-	});
-
-	app.post("/studio/batches/:id/continue", (c) => {
-		const id = pathId(c);
-		harness.goOn(id);
-		const conceptId = batchOf(db, id)?.conceptId ?? null;
-		return conceptId === null ? reload(c) : onItsWay(c, conceptId);
-	});
-
-	app.post("/studio/candidates/:id/approve", async (c) => {
-		const id = pathId(c);
-		const form = await formOf(c);
-		const candidate = candidateOf(db, id);
-		const crop = cropFrom(form);
-		const replace = field(form, "replace") === "1";
-		approve(db, id, { by: c.get("person"), replace, crop }, spoken(c));
-		return goTo(c, `/studio/concepts/${batchOf(db, candidate?.batchId ?? 0)?.conceptId}?added=1`);
-	});
-
-	/** One idea of the page as it is after a click on it, with how many concepts still wait. */
-	function slotOf(c: Context, candidateId: number): Response | Promise<Response> {
-		const batch = batchOf(db, candidateOf(db, candidateId)?.batchId ?? 0);
-		const concept = batch?.conceptId == null ? undefined : conceptOf(db, batch.conceptId);
-		if (batch === undefined || concept === undefined) {
-			throw new Refused("gone");
-		}
-		const language = c.get("language");
-		const slot = slotsOf(batchView(batch, language)).find(({ shot, earlier }) =>
-			[shot, ...earlier].some((one) => one?.id === candidateId),
-		);
-		return slot === undefined
-			? reload(c)
-			: c.html(
-					<>
-						<SlotView slot={slot} view={reviewOf(concept, language)} language={language} />
-						<WaitingCount count={frameOf(c).toReview} language={language} oob />
-					</>,
-				);
-	}
-
-	app.post("/studio/candidates/:id/reject", async (c) => {
-		const reason = field(await formOf(c), "reason");
-		reject(db, pathId(c), c.get("person"), isDefect(reason) ? reason : undefined);
-		return slotOf(c, pathId(c));
-	});
-
-	app.post("/studio/candidates/:id/reconsider", (c) => {
-		reconsider(db, pathId(c));
-		return slotOf(c, pathId(c));
-	});
-
-	app.post("/studio/candidates/:id/fix", async (c) => {
-		const form = await formOf(c);
-		const batchId = harness.fix(
-			pathId(c),
-			c.get("person"),
-			listOf(form, "defect").filter(isDefect),
-			field(form, "asked"),
-		);
-		return onItsWay(c, batchOf(db, batchId)?.conceptId ?? 0);
-	});
-
-	// Printing.
 
 	app.get("/studio/print/sheet", (c) => {
 		const ids = new Set((c.req.queries("card") ?? []).map(idOf));

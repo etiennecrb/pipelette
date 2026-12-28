@@ -22,7 +22,7 @@ import {
 } from "../../bank/bank.ts";
 import { pictureOf } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
-import { takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
+import { isSuggestion, openBatches, takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
 import { cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
 import { t } from "../../i18n.ts";
 import { compared } from "../../shared/speech/index.ts";
@@ -54,7 +54,14 @@ export function bankRoutes(app: Hono<Env>, services: Services): void {
 				const open = openSlots(c, id);
 				// A drawing that failed says nothing once another came.
 				const slots = open.filter(({ step, shot }) => step !== "done" || shot?.shown !== undefined);
-				return { id, label, drawing, card: activeCard(db, id), slots: slots.length > 0 ? slots : open.slice(0, 1) };
+				return {
+					id,
+					label,
+					drawing,
+					card: activeCard(db, id),
+					slots: slots.length > 0 ? slots : open.slice(0, 1),
+					abstract: openBatches(db, id).some(isSuggestion),
+				};
 			})
 			.sort((a, b) => Number(a.drawing) - Number(b.drawing));
 	}

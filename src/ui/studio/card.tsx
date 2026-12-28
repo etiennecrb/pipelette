@@ -260,7 +260,9 @@ export function CardPanel({
 						</button>
 						<CropDialog id="crop" shown={card} path={`${base}/crop`} language={language} />
 						{canDraw && known && <EditDialog id="edit" path={`${concept}/change`} shown={card} language={language} />}
-						{canDraw && <WishDialog conceptId={card.conceptId} family={family} language={language} />}
+						{canDraw && (
+							<WishDialog conceptId={card.conceptId} label={card.label} family={family} language={language} />
+						)}
 					</>
 				)}
 				<p class="text-sm text-muted-foreground">

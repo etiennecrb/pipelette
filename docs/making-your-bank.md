@@ -47,28 +47,33 @@ A child is never drawn in the bath, on the toilet or undressed: the place or the
 
 ## 3. Choose
 
-Look at each picture large, and at card size: details vanish when it is small. The flags are a machine's: it misses some, and approves nothing. Only you decide.
+The words whose pictures are ready come first in the bank. Open one: its pictures are side by side, or one at a time on a phone, where you slide from one to the next. **Keep this one** puts a picture in the bank and leads to the next word that waits, so that ten words are ten looks and ten clicks. **Choose later** goes back to the bank, and nothing is lost.
+
+Look closely: details vanish once the picture is on a card. The remarks under a picture are a machine's: it misses some, and approves nothing. Only you decide.
 
 - Count the hands, and follow each one to its arm.
 - Would your child see the action at a glance, without the word?
 - Could it be taken for another card? Those that share words with it are shown below.
 - What would your child name first? A rabbit on the screen of a cinema makes it a picture of a rabbit. Screens, pages and covers are drawn plain, unless you ask for something on them.
 
-A picture you add can be cropped first: pinch or use the wheel to zoom, and drag it under the frame.
+When a card already has the word, the picture your child knows is beside the new ones. It changes only if you say **Replace with this one**, and it is kept, so you can put it back from the card.
 
 A try that stopped, or that gave no picture, waits in the bank too: open it to see why.
 
-When none is right, the choices are under the pictures:
+When none is right, the choices are under the pictures. What you ask for takes a while, so you go on with the next word, and it waits for you in the bank.
 
 - **Change a detail**, on one picture: say it in your own words, such as "remove the lamp" or "the bowl is blue", or tick what is wrong. The rest of the picture stays the same, and the one you had is kept.
-- **Describe the picture I want**: say what you have in mind, and one new picture is drawn from it. The names of your family are understood.
 - **Draw 3 new pictures**: other ideas of the same thing, unlike those you have seen. Without a writer, or with a photo, it is **Draw a new picture**: the same scene once more.
+- **Describe the picture I want**: say what you have in mind, and one new picture is drawn from it. The names of your family are understood.
+- **Drop this card**: you want none of them, and the word waits no more.
+
+To crop a picture, open its card once it is in the bank: pinch or use the wheel to zoom, and drag it under the frame.
 
 A card that is in the bank has the same choices, under **Change the picture**. The card stays as it is until you replace it.
 
 A scene that works says where each hand is and what it holds, at the start or the end of the gesture, never in its middle. A coat being put on gives a third arm; a zip being pulled up does not.
 
-**All pictures**, from **Settings**, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as rejected or set aside by the check, and by fault. Open one to read what was noticed, the scene it was drawn from and the full request. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
+**All pictures**, from **Settings**, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as left for another or set aside by the check, and by fault. Open one to read what was noticed, the scene it was drawn from and the full request, or to put it in the bank after all. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
 
 ## 4. Look after the bank
 
@@ -88,7 +93,7 @@ Pipelette is for what can be seen: actions above all, then places and objects. "
 
 When you ask for an abstract word, the studio stops before it draws anything and suggests a sign. From there:
 
-- **Sign it**, and leave the page: nothing waits in the bank. Typing the word again brings the suggestion back.
+- **Sign it**, and drop the card. Until then the word waits in the bank, among those to choose.
 - **Upload a picture** of your own, which is then a "Core word": it is left out when a concrete word is said with it.
 - **Draw it anyway**: the child makes a gesture, which is not the sign.
 - **Describe the picture I want**: what you have in mind is drawn without asking, and so is a photo.
