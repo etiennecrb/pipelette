@@ -3,7 +3,7 @@
 // in words before the database refuses.
 
 import type { Database } from "../db/database.ts";
-import { compared, type SpokenLanguage } from "../shared/speech/index.ts";
+import { compared, type SpokenLanguage, speech } from "../shared/speech/index.ts";
 import { Refused } from "./refused.ts";
 
 export const KINDS = ["action", "place", "object", "core"] as const;
@@ -178,21 +178,18 @@ export function earlierCards(db: Database, conceptId: number): Card[] {
 
 /** The active cards that share the most words with `label` and `aliases`: the ones a new picture could be taken for. */
 export function closestCards(db: Database, of: Concept, language: SpokenLanguage, count = 4): Card[] {
+	const { common } = speech(language);
 	const wordsOf = (texts: readonly string[]) =>
-		new Set(
-			texts
-				.flatMap((text) => compared(text, language).split(" "))
-				.filter((word) => word.length > 2 && !word.startsWith("(")),
-		);
+		new Set(texts.flatMap((text) => compared(text, language).split(" ")).filter((word) => !common.has(word)));
 	const words = wordsOf([of.label, ...of.aliases]);
 	const scored = activeCards(db)
 		.filter((other) => other.conceptId !== of.id)
 		.map((other) => {
 			const shared = [...wordsOf([other.label, ...other.aliases])].filter((word) => words.has(word)).length;
-			return { other, score: shared * 2 + (other.kind === of.kind ? 1 : 0) };
+			return { other, shared, score: shared * 2 + (other.kind === of.kind ? 1 : 0) };
 		});
 	return scored
-		.filter(({ score }) => score > 0)
+		.filter(({ shared }) => shared > 0)
 		.sort((a, b) => b.score - a.score)
 		.slice(0, count)
 		.map(({ other }) => other);

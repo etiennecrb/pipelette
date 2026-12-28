@@ -52,6 +52,18 @@ const HOMONYMS: Record<string, { after?: string; before?: string }> = {
 /** "à manger" is a meal, but after one of these: "la salle à manger", "donne à manger au chat". */
 const EATEN_AT = new Set(["salle", "donne", "donner", "donnes"]);
 
+const FILLERS = new Set("bien vite donc aussi juste vraiment toi".split(" "));
+const ARTICLE_FORMS = new Set([ARTICLE, "un", "une", "des"]);
+/** What says nothing of the thing a name is for: who, where, how, what links two words, and what one does anything with. */
+const COMMON = new Set([
+	...ARTICLE_FORMS,
+	...FILLERS,
+	...SUBJECTS,
+	REFLEXIVE,
+	..."a au aux avec chez dans de d' du en entre et ou par pour qu' que qui sans sous sur vers y".split(" "),
+	..."ce ces cet cette eux lui moi ne n' pas aller va vas faire fais fait".split(" "),
+]);
+
 const setOf = (text: string | undefined) => new Set(text?.split(" ") ?? []);
 const homonyms = new Map(
 	Object.entries(HOMONYMS).map(([word, { after, before }]) => [word, { after: setOf(after), before: setOf(before) }]),
@@ -233,8 +245,9 @@ function misread(all: readonly Word[], start: number, end: number): boolean {
 
 export const french: SpeechRules = {
 	words,
-	fillers: new Set("bien vite donc aussi juste vraiment toi".split(" ")),
-	articles: new Set([ARTICLE, "un", "une", "des"]),
+	fillers: FILLERS,
+	articles: ARTICLE_FORMS,
+	common: COMMON,
 	urgent: new Set(["stop", "attends"]),
 	forbids: new Set(["ne", "n'"]),
 	misread,
