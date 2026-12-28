@@ -1,8 +1,8 @@
 // The rows of the generation: batches, their scenes and their candidates. The harness (`harness.ts`) moves them on, the
 // studio shows them, and what a person decides is written here.
 
-import type { Crop } from "../bank/bank.ts";
-import { addCard } from "../bank/bank.ts";
+import type { Card, Crop } from "../bank/bank.ts";
+import { addCard, takeBackCard } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
@@ -180,16 +180,20 @@ export function drawnCandidate(db: Database, id: number): Candidate | undefined 
 	return row === undefined ? undefined : candidate(row);
 }
 
-/** The last batch of a concept from which someone added a picture to the bank: what came before waits for nobody. */
-const DECIDED = (conceptId: string) => `coalesce((SELECT max(approved.batch_id) FROM candidates AS approved
-	JOIN batches AS decided ON decided.id = approved.batch_id
-	WHERE approved.decision = 'approved' AND decided.concept_id = ${conceptId}), 0)`;
+/**
+ * Whether a person is done with a batch: they left it aside, or added one of its pictures or of a later one's. For a word
+ * they were told to sign, a card of their own does too.
+ */
+export const CLOSED = `(batches.dropped_at IS NOT NULL
+	OR EXISTS (SELECT 1 FROM candidates AS approved JOIN batches AS later ON later.id = approved.batch_id
+		WHERE approved.decision = 'approved' AND later.id >= batches.id
+			AND later.concept_id IS batches.concept_id AND later.draft_id IS batches.draft_id)
+	OR (batches.problem IS '${SUGGESTION}' AND EXISTS (SELECT 1 FROM cards
+		WHERE cards.concept_id = batches.concept_id AND cards.approved_at >= batches.created_at)))`;
 
-/** A concept's batches since a person last added one of its pictures to the bank, the latest first. */
+/** The batches of a concept that nobody is done with, the latest first. */
 export function openBatches(db: Database, conceptId: number): Batch[] {
-	return db.all<Batch>(`${BATCH} WHERE concept_id = :conceptId AND id > ${DECIDED(":conceptId")} ORDER BY id DESC`, {
-		conceptId,
-	});
+	return db.all<Batch>(`${BATCH} WHERE concept_id = :conceptId AND NOT ${CLOSED} ORDER BY id DESC`, { conceptId });
 }
 
 /** How good a candidate looks to the reviewer: 0 for no flag, and one not checked comes after those. */
@@ -214,14 +218,17 @@ export const costOf = (candidates: readonly Candidate[]): number => candidates.r
 /** How long a try that gave no picture at all stays in the list: long enough to be seen. */
 const FAILURE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** A concept that waits for a person. `drawing`: something of it is still being drawn. */
+export type ToReview = { id: number; label: string; drawing: boolean };
+
 /**
  * The concepts that wait for a person, the latest first: pictures to decide on, or a try that stopped or gave none. A
  * word a person was told to sign does not wait: they may well leave it there.
  */
-export function toReview(db: Database, at: number = Date.now()): { id: number; label: string }[] {
+export function toReview(db: Database, at: number = Date.now()): ToReview[] {
 	return db
-		.all<{ id: number; label: string }>(
-			`SELECT concepts.id, concepts.label,
+		.all<{ id: number; label: string; drawing: number }>(
+			`SELECT concepts.id, concepts.label, max(batches.state = 'running') AS drawing,
 				max(candidates.state IN ('drawn', 'ready') AND candidates.decision IS NULL AND NOT ${REPLACED}) AS undecided,
 				max(batches.state IN ('running', 'paused')) AS unfinished,
 				max(batches.created_at > :since
@@ -230,11 +237,11 @@ export function toReview(db: Database, at: number = Date.now()): { id: number; l
 						WHERE seen.batch_id = batches.id AND seen.picture_id IS NOT NULL)) AS failed
 			 FROM batches JOIN concepts ON concepts.id = batches.concept_id
 				LEFT JOIN candidates ON candidates.batch_id = batches.id
-			 WHERE batches.id > ${DECIDED("concepts.id")} AND batches.problem IS NOT :suggestion
+			 WHERE NOT ${CLOSED} AND batches.problem IS NOT :suggestion
 			 GROUP BY concepts.id HAVING undecided OR unfinished OR failed ORDER BY max(batches.id) DESC`,
 			{ since: new Date(at - FAILURE_MS).toISOString(), suggestion: SUGGESTION },
 		)
-		.map(({ id, label }) => ({ id, label }));
+		.map(({ id, label, drawing }) => ({ id, label, drawing: drawing === 1 }));
 }
 
 /** A person adds a candidate to the bank: `by` is that person. Gives the new card's id. */
@@ -271,6 +278,44 @@ export function approve(
 		dropPhotos(db, batch.conceptId);
 		return cardId;
 	});
+}
+
+/** Takes back a card a person just added, and gives it as it was. A picture drawn here waits for them again. */
+export function takeBack(db: Database, cardId: number): Card {
+	return db.transaction(() => {
+		const card = takeBackCard(db, cardId);
+		const { candidateId } = card;
+		db.run(
+			`UPDATE candidates SET decision = NULL, reason = NULL, decided_by = NULL, decided_at = NULL
+			 WHERE id = :candidateId AND decision = 'approved'`,
+			{ candidateId },
+		);
+		return card;
+	});
+}
+
+/** A person wants none of a concept's new pictures: they wait no more. Those still being drawn are not theirs to judge yet. */
+export function leaveAside(db: Database, conceptId: number): void {
+	db.transaction(() => {
+		const open = openBatches(db, conceptId);
+		if (open.length === 0 || open.some(({ state }) => state === "running")) {
+			throw new Refused("gone");
+		}
+		db.run(`UPDATE batches SET dropped_at = :now WHERE concept_id = :conceptId AND NOT ${CLOSED}`, {
+			conceptId,
+			now: now(),
+		});
+		dropPhotos(db, conceptId);
+	});
+}
+
+/** Takes that back: the pictures left aside last wait again. */
+export function takeUpAgain(db: Database, conceptId: number): void {
+	db.run(
+		`UPDATE batches SET dropped_at = NULL WHERE concept_id = :conceptId AND dropped_at =
+			(SELECT max(dropped_at) FROM batches WHERE concept_id = :conceptId)`,
+		{ conceptId },
+	);
 }
 
 /** A new character being tried, and the drawing it comes from, if any. */

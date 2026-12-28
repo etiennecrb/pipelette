@@ -184,6 +184,18 @@ export function earlierCards(db: Database, conceptId: number): Card[] {
 		.map(card);
 }
 
+/** The last card of each concept that has none in the bank any more, by its label: what someone took out, to put back. */
+export function cardsTakenOut(db: Database): Card[] {
+	return db
+		.all<CardRow>(
+			`${CARD} WHERE archived_at IS NOT NULL AND NOT EXISTS (
+				SELECT 1 FROM cards AS other WHERE other.concept_id = cards.concept_id
+					AND (other.archived_at IS NULL OR (other.archived_at, other.id) > (cards.archived_at, cards.id)))`,
+		)
+		.map(card)
+		.sort((a, b) => a.label.localeCompare(b.label, "fr"));
+}
+
 /** The active cards that share the most words with `label` and `aliases`: the ones a new picture could be taken for. */
 export function closestCards(db: Database, of: Concept, language: SpokenLanguage, count = 4): Card[] {
 	const { common } = speech(language);
@@ -272,7 +284,29 @@ export type NewCard = {
 	replace: boolean;
 };
 
-/** Adds a card, archives the one it replaces, and gives its id. */
+/**
+ * Makes room for a card of the concept `of`, at that moment: the one in the bank is put away, when a person said to
+ * `replace` it. Gives the words the new one answers to.
+ */
+function makeRoom(
+	db: Database,
+	of: Concept,
+	{ replace, at }: { replace: boolean; at: string },
+	language: SpokenLanguage,
+): string[] {
+	const current = activeCard(db, of.id);
+	if (current !== undefined && !replace) {
+		throw new Refused("alreadyInBank", { label: of.label });
+	}
+	const aliases = aliasesOf([of.label, ...of.aliases], language);
+	refuseTaken(db, aliases, of.id, language);
+	if (current !== undefined) {
+		archiveCard(db, current.id, at);
+	}
+	return aliases;
+}
+
+/** Adds a card, archives the one it replaces in the same moment, and gives its id. */
 export function addCard(db: Database, added: NewCard, language: SpokenLanguage): number {
 	return db.transaction(() => {
 		const of = conceptOf(db, added.conceptId);
@@ -282,19 +316,12 @@ export function addCard(db: Database, added: NewCard, language: SpokenLanguage):
 		if (of === undefined || picture === undefined) {
 			throw new Refused("gone");
 		}
-		const current = activeCard(db, of.id);
-		if (current !== undefined && !added.replace) {
-			throw new Refused("alreadyInBank", { label: of.label });
-		}
-		const aliases = aliasesOf([of.label, ...of.aliases], language);
-		refuseTaken(db, aliases, of.id, language);
-		if (current !== undefined) {
-			archiveCard(db, current.id);
-		}
+		const at = now();
+		const aliases = makeRoom(db, of, { replace: added.replace, at }, language);
 		const id = db.insert(
 			`INSERT INTO cards (concept_id, picture_id, crop, source, candidate_id, recipe_version, approved_by,
 				approved_at)
-			 VALUES (:conceptId, :pictureId, :crop, :source, :candidateId, :recipeVersion, :by, :now)`,
+			 VALUES (:conceptId, :pictureId, :crop, :source, :candidateId, :recipeVersion, :by, :at)`,
 			{
 				conceptId: of.id,
 				pictureId: added.pictureId,
@@ -303,7 +330,7 @@ export function addCard(db: Database, added: NewCard, language: SpokenLanguage):
 				candidateId: added.candidateId ?? null,
 				recipeVersion: added.recipeVersion ?? null,
 				by: added.by,
-				now: now(),
+				at,
 			},
 		);
 		writeAliases(db, id, aliases, language);
@@ -313,23 +340,57 @@ export function addCard(db: Database, added: NewCard, language: SpokenLanguage):
 }
 
 /** Puts a card away: it stays in the database, and the live display no longer shows it. */
-export function archiveCard(db: Database, id: number): void {
-	db.run("UPDATE cards SET archived_at = :now WHERE id = :id AND archived_at IS NULL", { id, now: now() });
+export function archiveCard(db: Database, id: number, at: string = now()): void {
+	db.run("UPDATE cards SET archived_at = :at WHERE id = :id AND archived_at IS NULL", { id, at });
 }
 
-/** Puts an archived card back, when nothing took its place or its words meanwhile. */
-export function restoreCard(db: Database, id: number, language: SpokenLanguage): void {
+/**
+ * Puts an archived card back, with the words its concept has now. `replace`: it takes the place of the one in the bank,
+ * when a person goes back to an earlier picture.
+ */
+export function restoreCard(
+	db: Database,
+	id: number,
+	language: SpokenLanguage,
+	{ replace = false }: { replace?: boolean } = {},
+): void {
 	db.transaction(() => {
 		const archived = cardOf(db, id);
-		if (archived === undefined) {
+		const of = archived === undefined ? undefined : conceptOf(db, archived.conceptId);
+		if (archived === undefined || of === undefined) {
 			throw new Refused("gone");
 		}
-		if (activeCard(db, archived.conceptId) !== undefined) {
-			throw new Refused("alreadyInBank", { label: archived.label });
-		}
-		refuseTaken(db, archived.aliases, archived.conceptId, language);
+		const aliases = makeRoom(db, of, { replace, at: now() }, language);
+		// Its own old words go first: another card may answer to one of them by now.
+		writeAliases(db, id, [], language);
 		db.run("UPDATE cards SET archived_at = NULL WHERE id = :id", { id });
-		changeConceptAliases(db, archived.conceptId, archived.aliases, language);
+		writeAliases(db, id, aliases, language);
+	});
+}
+
+/** How long after a card was added it can be taken back: long enough for a click on what says so. */
+const TAKE_BACK_MS = 60 * 60 * 1000;
+
+/**
+ * Takes away a card that was just added, as if nobody had added it, and gives it as it was. A picture the family brought
+ * for it goes too. The card it replaced stays archived: `restoreCard` puts it back.
+ */
+export function takeBackCard(db: Database, id: number, at: number = Date.now()): Card {
+	return db.transaction(() => {
+		const added = cardOf(db, id);
+		if (added === undefined || added.archivedAt !== null || Date.parse(added.approvedAt) < at - TAKE_BACK_MS) {
+			throw new Refused("gone");
+		}
+		db.run("DELETE FROM aliases WHERE card_id = :id", { id });
+		db.run("DELETE FROM cards WHERE id = :id", { id });
+		if (added.source === "upload") {
+			const { pictureId } = added;
+			db.run(
+				"DELETE FROM pictures WHERE id = :pictureId AND NOT EXISTS (SELECT 1 FROM cards WHERE picture_id = :pictureId)",
+				{ pictureId },
+			);
+		}
+		return added;
 	});
 }
 
