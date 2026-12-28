@@ -224,6 +224,8 @@ export type Company = { [role in Role]?: number | undefined };
 /** What a person asks for: a concept alone is enough. */
 export type Order = {
 	label: string;
+	/** The concept, when it is there: its own word may lead to the card of another by now. */
+	conceptId?: number;
 	by: string;
 	wanted?: number;
 	/** The scene, when they wrote it or changed it. */
@@ -392,7 +394,7 @@ export class Harness {
 	}
 
 	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
-	order({ label, by, wish, photo, company = {}, ...given }: Order): number {
+	order({ label, conceptId, by, wish, photo, company = {}, ...given }: Order): number {
 		const db = this.#db;
 		const language = this.#language();
 		const asked = wish === undefined ? undefined : this.#asked(label, wish);
@@ -405,8 +407,8 @@ export class Harness {
 		const alone = scene !== undefined || photo !== undefined || asked !== undefined;
 		const wanted = given.wanted ?? (alone ? 1 : this.ideas);
 		const recipe = this.#ready(wanted);
-		const starter = starterFor(label, language);
-		const known = findConcept(db, label, language);
+		const starter = starterFor([label], language);
+		const known = conceptId === undefined ? findConcept(db, label, language) : conceptOf(db, conceptId);
 		const last = known === undefined ? undefined : currentScene(db, known.id);
 		let chosen: Scene | undefined;
 		if (scene !== undefined) {
@@ -437,7 +439,8 @@ export class Harness {
 		}
 		const cleanPhoto = photo === undefined ? undefined : withoutMetadata(photo);
 		const id = db.transaction(() => {
-			const concept = keepConcept(db, { label, kind: starter?.kind, aliases: starter?.aliases ?? [] }, language);
+			const concept =
+				known ?? keepConcept(db, { label, kind: starter?.kind, aliases: starter?.aliases ?? [] }, language);
 			const source = scene === undefined ? "starter" : "person";
 			if (chosen !== undefined) {
 				const text = scene === undefined ? this.#joined(chosen, { adult, sibling }) : chosen.text;
@@ -507,7 +510,7 @@ export class Harness {
 		if (concept === undefined) {
 			throw new Refused("gone");
 		}
-		return this.order({ label: concept.label, by, wish, company });
+		return this.order({ label: concept.label, conceptId, by, wish, company });
 	}
 
 	/** How many pictures another try brings: other ideas, or without a writer or with a photo, the same scene again. */
@@ -593,7 +596,7 @@ export class Harness {
 			return { recipe, concept, scene: origin.scene, modelId: card.pictureId, starter: origin.starter };
 		}
 		const starter =
-			concept === undefined || card !== undefined ? undefined : starterFor(concept.label, this.#language());
+			concept === undefined || card !== undefined ? undefined : starterFor([concept.label], this.#language());
 		if (concept === undefined || starter?.picture === undefined) {
 			throw new Refused("noScene");
 		}

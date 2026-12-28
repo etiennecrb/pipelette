@@ -96,7 +96,8 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 	/** The concepts that come with the app and wait for nothing: neither in the bank, nor being drawn. */
 	function starterView(c: Context): StarterView {
 		const language = spoken(c);
-		const had = new Set([...activeCards(db), ...toReview(db)].map(({ label }) => compared(label, language)));
+		const words = [...activeCards(db).flatMap(({ aliases }) => aliases), ...toReview(db).map(({ label }) => label)];
+		const had = new Set(words.map((word) => compared(word, language)));
 		const left = starterConcepts(language).filter(({ label }) => !had.has(compared(label, language)));
 		const fits = new Set(left.filter((concept) => starterFits(db, concept, language)));
 		return {

@@ -8,11 +8,14 @@ import {
 	archiveCard,
 	cardOf,
 	changeAliases,
+	changeAvoid,
 	changeCrop,
 	closestCards,
 	conceptOf,
 	earlierCards,
+	findConcept,
 	keepConcept,
+	renameCard,
 	restoreCard,
 } from "../src/bank/bank.ts";
 import {
@@ -106,6 +109,37 @@ test("one word leads to one card: a second is refused with the name of the first
 	assert.deepEqual(cardOf(db, other)?.aliases, ["lire", "lis"], "nothing changed");
 	changeAliases(db, other, ["lis un livre"], "fr");
 	assert.deepEqual(cardOf(db, other)?.aliases, ["lire", "lis un livre"], "its own label stays");
+});
+
+test("a card given another word answers to it and to what was said before, and takes no other card's word", async () => {
+	const db = new Database(":memory:");
+	const id = await card(db, "vélo", ["bicyclette"]);
+	await card(db, "lire", ["lis"]);
+	const conceptId = cardOf(db, id)?.conceptId ?? assert.fail();
+	changeAvoid(db, conceptId, ["trottinette", "vélo électrique"], "fr");
+	renameCard(db, id, " Trottinette ", "fr");
+	const renamed = cardOf(db, id);
+	assert.equal(renamed?.label, "Trottinette");
+	assert.deepEqual(renamed?.aliases, ["Trottinette", "bicyclette", "vélo"]);
+	assert.deepEqual(renamed?.avoid, ["vélo électrique"], "its own word never keeps it off the display");
+	assert.equal(findConcept(db, "vélo", "fr")?.id, conceptId, "a habit goes on working");
+	assert.throws(() => renameCard(db, id, "lis", "fr"), refusal("aliasTaken"));
+	assert.throws(() => renameCard(db, id, "Lire", "fr"), refusal("alreadyInBank"));
+	assert.throws(() => renameCard(db, id, " ? ", "fr"), refusal("labelMissing"));
+	assert.equal(cardOf(db, id)?.label, "Trottinette", "nothing changed");
+	archiveCard(db, id);
+	assert.throws(() => renameCard(db, id, "patinette", "fr"), refusal("gone"));
+});
+
+test("a word that was tried and never became a card is free for another one", async () => {
+	const db = new Database(":memory:");
+	const tried = keepConcept(db, { label: "train", kind: "object", aliases: [] }, "fr");
+	const id = await card(db, "le tchou-tchou");
+	renameCard(db, id, "train", "fr");
+	assert.equal(findConcept(db, "train", "fr")?.id, cardOf(db, id)?.conceptId);
+	assert.equal(conceptOf(db, tried.id)?.label, "train", "what was drawn for it keeps its word");
+	renameCard(db, id, "Train", "fr");
+	assert.equal(cardOf(db, id)?.label, "Train", "and a capital letter is no other word");
 });
 
 test("a crop is numbers inside the picture, and the picture's bytes stay", async () => {
