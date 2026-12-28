@@ -48,13 +48,17 @@ export function Stage({ match, settings }: { match: Match<Card>; settings: Setti
 	);
 }
 
-/** A card to tap: it shows without anything being said. */
-function QuickButton({ card }: { card: Card }) {
+/** Cards to tap: one shows without anything being said. */
+function Choices({ cards }: { cards: readonly Card[] }) {
 	return (
-		<button class="live-quick-button" type="button" data-show={card.id} aria-label={card.label}>
-			<PictureView shown={card} label={card.label} from="/live" class="size-16 mix-blend-multiply" />
-			<span>{card.label}</span>
-		</button>
+		<>
+			{cards.map((card) => (
+				<button class="live-choice" type="button" data-show={card.id} aria-label={card.label}>
+					<PictureView shown={card} label={card.label} from="/live" class="aspect-square w-full mix-blend-multiply" />
+					<span>{card.label}</span>
+				</button>
+			))}
+		</>
 	);
 }
 
@@ -77,6 +81,7 @@ const SAID = [
 	"thinking",
 	"heardNothing",
 	"hearFailed",
+	"offline",
 	"continuousOn",
 	"continuousEnded",
 ] as const satisfies readonly Text[];
@@ -84,12 +89,12 @@ const SAID = [
 export function LivePage({
 	language,
 	settings,
-	quick,
+	favourites,
 	hasMicrophone,
 }: {
 	language: Language;
 	settings: Settings;
-	quick: readonly Card[];
+	favourites: readonly Card[];
 	hasMicrophone: boolean;
 }) {
 	return (
@@ -109,48 +114,54 @@ export function LivePage({
 				<button id="stage" class="live-stage" type="button" aria-label={t(language, "clear")} aria-live="polite" />
 				<p id="status" class="live-status" role="status" />
 				<p id="heard" class="live-heard" hidden />
-				<div id="search" class="live-search" hidden>
-					<div id="results" class="live-results" />
-					<div class="input-group">
-						<span data-align="inline-start">
-							<Icon name="search" />
-						</span>
-						<input
-							type="search"
-							name="q"
-							placeholder={t(language, "searchCard")}
-							aria-label={t(language, "searchCard")}
-							autocomplete="off"
-							hx-get="/live/search"
-							hx-trigger="input changed delay:150ms"
-							hx-target="#results"
-						/>
-					</div>
+				{/* Any picture beside the one shown is one more for the child to make sense of: the others wait here, closed. */}
+				<div class="live-menus">
+					<section id="favourites" class="live-menu" aria-label={t(language, "favourites")} hidden>
+						<div class="live-choices">
+							<Choices cards={favourites} />
+						</div>
+					</section>
+					<section id="search" class="live-menu" aria-label={t(language, "searchCard")} hidden>
+						<div id="results" class="live-choices" />
+						<div class="input-group">
+							<span data-align="inline-start">
+								<Icon name="search" />
+							</span>
+							<input
+								type="search"
+								name="q"
+								placeholder={t(language, "searchCard")}
+								aria-label={t(language, "searchCard")}
+								autocomplete="off"
+								hx-get="/live/search"
+								hx-trigger="input changed delay:150ms"
+								hx-target="#results"
+							/>
+						</div>
+					</section>
 				</div>
 				<div class="live-controls">
-					<div class="live-quick">
-						{quick.map((card) => (
-							<QuickButton card={card} />
-						))}
+					<div class="live-tools">
+						{favourites.length > 0 && (
+							<Tool icon="favourite" label={t(language, "favourites")} data-menu="favourites" aria-expanded="false" />
+						)}
+						<Tool icon="search" label={t(language, "search")} data-menu="search" aria-expanded="false" />
 					</div>
 					{hasMicrophone && (
-						<button id="talk" class="live-talk" type="button">
-							<Icon name="talk" class="size-11" />
-							{t(language, "holdToTalk")}
-							<kbd class="live-key">{t(language, "holdKey")}</kbd>
-						</button>
+						<>
+							<button id="talk" class="live-talk" type="button">
+								<Icon name="talk" class="size-11" />
+								{t(language, "holdToTalk")}
+								<kbd class="live-key">{t(language, "holdKey")}</kbd>
+							</button>
+							<div class="live-tools">
+								{settings.listening === "continuous" && (
+									<Tool id="listen" icon="listen" label={t(language, "continuous")} aria-pressed="false" />
+								)}
+								<Tool id="transcript" icon="heard" label={t(language, "lastHeard")} aria-expanded="false" />
+							</div>
+						</>
 					)}
-					<div class="live-tools">
-						{hasMicrophone && settings.listening === "continuous" && (
-							<Tool id="listen" icon="listen" label={t(language, "continuous")} aria-pressed="false" />
-						)}
-						<div class="live-more">
-							<Tool icon="search" label={t(language, "search")} data-toggle="search" aria-expanded="false" />
-							{hasMicrophone && (
-								<Tool icon="heard" label={t(language, "lastHeard")} data-toggle="heard" aria-expanded="false" />
-							)}
-						</div>
-					</div>
 				</div>
 			</main>
 		</Page>
@@ -162,11 +173,5 @@ export function SearchResults({ cards, language }: { cards: readonly Card[]; lan
 	if (cards.length === 0) {
 		return <p class="p-2 text-muted-foreground">{t(language, "searchNothing")}</p>;
 	}
-	return (
-		<>
-			{cards.map((card) => (
-				<QuickButton card={card} />
-			))}
-		</>
-	);
+	return <Choices cards={cards} />;
 }

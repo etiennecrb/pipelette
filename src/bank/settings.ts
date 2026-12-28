@@ -14,7 +14,7 @@ export type Settings = {
 	interfaceLanguage: Language | undefined;
 	/** The language spoken to the child, which the matcher reads. */
 	spokenLanguage: SpokenLanguage;
-	/** The live display's quick buttons, by an alias of the card each one shows. */
+	/** The live display's favourites, by an alias of the card each one shows. They were buttons always in sight, once. */
 	quickButtons: string[];
 	/** Whether the live display writes the word under its picture. */
 	showWord: boolean;

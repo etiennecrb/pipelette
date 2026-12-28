@@ -731,14 +731,43 @@ async function display() {
 		assert.ok(!(await talking()), key);
 		await page.locator("#stage").click();
 	}
+	// The other pictures wait in a menu: one chosen there is alone on the screen.
+	const alone = async (word) => {
+		await page.locator(".live-card figcaption", { hasText: word }).waitFor();
+		assert.equal(await page.locator("[data-show]:visible").count(), 0, "no other picture beside it");
+	};
+	assert.equal(await page.locator("[data-show]:visible").count(), 0);
+	await button("Favoris").click();
+	await shoot("32-live-favourites", live);
+	await page.setViewportSize(TABLET);
 	await page.getByRole("button", { name: "dormir" }).click();
-	assert.equal(await page.locator(".live-card figcaption").innerText(), "dormir");
+	await alone("dormir");
+	await button("Favoris").click();
+	await page.locator("#stage").click({ position: { x: 20, y: 200 } });
+	await alone("dormir");
+	const field = page.getByRole("searchbox", { name: "Rechercher une carte" });
 	await button("Rechercher").click();
-	await page.getByLabel("Rechercher une carte").fill("flaq");
-	await page.locator("#results button").click();
-	await page.locator(".live-card figcaption", { hasText: "sauter dans les flaques" }).waitFor();
+	await field.fill("flaq");
+	await page.locator("#results button").waitFor();
 	await shoot("32-live-search", live);
 	await page.setViewportSize(TABLET);
+	await page.locator("#results button").click();
+	await alone("sauter dans les flaques");
+	await button("Rechercher").click();
+	assert.equal(await field.inputValue(), "", "the next search starts from nothing");
+	await button("Favoris").click();
+	assert.ok(await field.isHidden(), "one menu at a time");
+	await hold();
+	await alone("");
+	// With the keyboard, the menu opens on its first card, and closed gives the focus back.
+	await button("Favoris").focus();
+	await page.keyboard.press("Enter");
+	await page.keyboard.press("Escape");
+	assert.equal(await page.evaluate(() => document.activeElement.dataset.menu), "favourites");
+	await page.keyboard.press("Enter");
+	await page.keyboard.press("Enter");
+	await alone("");
+	await page.evaluate(() => document.activeElement.blur());
 	await button("Écoute continue").click();
 	await page.waitForTimeout(500);
 	assert.equal(await page.locator("#live").getAttribute("data-listening"), "true");

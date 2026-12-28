@@ -21,7 +21,7 @@ Open [localhost:8080](http://localhost:8080).
 - **A way in**: a Tailscale account, or a domain on Cloudflare. Pipelette has no passwords of its own: what stands in front of it signs people in, and says who each one is.
 - **Keys**, if you want them: one for the pictures, one for the texts, the checks and the transcription. [Every provider may be left out](settings.md#the-providers).
 
-**The microphone needs https.** A browser opens it only on an https address, or on `localhost`. Both ways in below give one. On a plain `http://` address of your network, the live display has its buttons and its search, and no microphone, and you add cards by typing.
+**The microphone needs https.** A browser opens it only on an https address, or on `localhost`. Both ways in below give one. On a plain `http://` address of your network, the live display has its favourites and its search, and no microphone, and you add cards by typing.
 
 ## 1. Get the code
 

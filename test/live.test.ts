@@ -184,7 +184,7 @@ test("what the matcher makes up, or does not answer, changes nothing, and is not
 	assert.doesNotMatch(JSON.stringify(logged.mock.calls.map((call) => call.arguments)), /jardin/);
 });
 
-test("the page has the family's quick buttons, a way back to the studio, and no continuous listening unless allowed", async () => {
+test("the page has the family's favourites, a way back to the studio, and no continuous listening unless allowed", async () => {
 	const { app, db } = await start("");
 	changeSettings(db, { quickButtons: ["stop"] });
 	const page = async () => await (await app.request("/live", { headers: { "accept-language": "en" } })).text();
@@ -195,6 +195,22 @@ test("the page has the family's quick buttons, a way back to the studio, and no 
 	assert.doesNotMatch(before, /id="listen"/);
 	changeSettings(db, { listening: "continuous" });
 	assert.match(await page(), /id="listen"/);
+});
+
+test("no picture is beside the one shown: the favourites wait in a closed menu, and without any there is no menu", async () => {
+	const { app, db } = await start("");
+	const page = async () => await (await app.request("/live", { headers: { "accept-language": "en" } })).text();
+	const [inSight, ...closed] = (await page()).split(/<section(?=[^>]*\shidden)/);
+	assert.deepEqual(
+		closed.map((menu) => /id="(\w+)"/.exec(menu)?.[1]),
+		["favourites", "search"],
+	);
+	assert.match(closed[0] ?? "", /aria-label="manger"/);
+	assert.doesNotMatch(inSight ?? "", /<image/);
+	assert.doesNotMatch((closed.at(-1) ?? "").split("</section>").at(-1) ?? "", /<image/);
+	assert.match(await page(), /data-menu="favourites"/);
+	changeSettings(db, { quickButtons: ["dormir"] });
+	assert.doesNotMatch(await page(), /data-menu="favourites"/, "its card is not in the bank");
 });
 
 test("only an approved card's picture is served, and a card taken away no longer is", async () => {
