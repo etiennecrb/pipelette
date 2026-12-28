@@ -14,9 +14,11 @@ import { Unmatched } from "../live/unmatched.ts";
 import { type Language, preferredLanguage } from "../shared/language.ts";
 import type { Send } from "../shared/request.ts";
 import { MessagePage } from "../ui/message.tsx";
+import { MANIFEST, STARTS } from "../ui/page.tsx";
 import { ASSET_ROUTES, assetVersion, isAssetPath, PUBLIC_DIR } from "./assets.ts";
 import { type Context, type Env, MAX_BODY, MAX_RECORDING, MAX_UPLOAD, OwnerOnly, page } from "./http.ts";
 import { accessIdentity, headerIdentity, type Identify, localIdentity } from "./identity.ts";
+import { manifestOf } from "./manifest.ts";
 import { liveRoutes } from "./routes/live.tsx";
 import { studioRoutes } from "./routes/studio.tsx";
 import type { Services } from "./services.ts";
@@ -134,6 +136,12 @@ export function createApp(services: Services, options: AppOptions = {}): Hono<En
 	}
 
 	app.get("/", (c) => c.redirect("/studio"));
+	app.get(MANIFEST, (c) => {
+		c.header("Cache-Control", "no-cache");
+		c.header("Content-Type", "application/manifest+json");
+		const start = STARTS.find((path) => path === c.req.query("start")) ?? "/studio";
+		return c.body(JSON.stringify(manifestOf(c.get("settings").appName, c.get("language"), start)));
+	});
 	const { send } = options;
 	const unmatched = new Unmatched();
 	studioRoutes(app, services, unmatched);

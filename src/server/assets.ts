@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 export const PUBLIC_DIR = fileURLToPath(new URL("../../public", import.meta.url));
 
 /** The routes the files of `PUBLIC_DIR` are served on, which the pages name with `?v=`. */
-export const ASSET_ROUTES = ["/app.css", "/app/*", "/vendor/*", "/icon.svg"] as const;
+export const ASSET_ROUTES = ["/app.css", "/app/*", "/vendor/*", "/icon.svg", "/icons/*"] as const;
 
 /** Whether `path` is one of the assets (`ASSET_ROUTES`). */
 export function isAssetPath(path: string): boolean {
@@ -25,24 +25,21 @@ function read(path: string): Buffer {
 	}
 }
 
-function scripts(): string[] {
-	return readdirSync(join(PUBLIC_DIR, "app"))
-		.sort()
-		.map((name) => join(PUBLIC_DIR, "app", name));
-}
-
 let version: string | undefined;
 
 /** A short build id: the hash of the page's own files. A new build has new URLs, so the old ones can be kept a year. */
 export function assetVersion(): string {
-	version ??= hashOfFiles();
+	version ??= hashOf(PUBLIC_DIR);
 	return version;
 }
 
-function hashOfFiles(): string {
+/** The hash of every file under `dir` that a page names. */
+export function hashOf(dir: string): string {
+	const all = (folder: string) => readdirSync(join(dir, folder)).map((name) => join(folder, name));
+	const named = ["app.css", "icon.svg", join("vendor", "htmx.min.js"), ...all("app"), ...all("icons")];
 	const hash = createHash("sha256");
-	for (const file of [join(PUBLIC_DIR, "app.css"), join(PUBLIC_DIR, "vendor", "htmx.min.js"), ...scripts()]) {
-		hash.update(read(file));
+	for (const file of named.sort()) {
+		hash.update(read(join(dir, file)));
 	}
 	return hash.digest("hex").slice(0, 12);
 }

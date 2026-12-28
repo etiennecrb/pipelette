@@ -1,6 +1,14 @@
 import type { Child } from "hono/jsx";
 import { assetVersion } from "../server/assets.ts";
 
+/** The studio's own ground, `--desk` in `styles/theme.css`: what a phone paints round the page. */
+export const DESK = "#f1f4f6";
+/** Where the app says what a phone needs to install it (`src/server/manifest.ts`). */
+export const MANIFEST = "/manifest.webmanifest";
+/** The two pages an icon may open on: that of the half of the app it was added from. */
+export const STARTS = ["/studio", "/live"] as const;
+export type StartsOn = (typeof STARTS)[number];
+
 /** htmx never evaluates text as code, never adds a style of its own, and swaps only what this app answers. */
 const HTMX = JSON.stringify({
 	allowEval: false,
@@ -20,12 +28,18 @@ export function Page({
 	language,
 	scripts = [],
 	class: className,
+	ground = DESK,
+	startsOn = "/studio",
 	children,
 }: {
 	title: string;
 	language: string;
 	scripts?: string[];
 	class?: string;
+	/** The colour behind the page, which a phone carries on round its own clock and battery. */
+	ground?: string;
+	/** What the icon opens that one adds to a home screen from this page. */
+	startsOn?: StartsOn;
 	children?: Child;
 }) {
 	return (
@@ -33,9 +47,13 @@ export function Page({
 			<head>
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+				<meta name="theme-color" content={ground} />
 				<meta name="htmx-config" content={HTMX} />
 				<title>{title}</title>
 				<link rel="icon" href={asset("/icon.svg")} type="image/svg+xml" />
+				<link rel="apple-touch-icon" href={asset("/icons/whole-180.png")} />
+				{/* Asked for with the person's own sign-in: like any page, it is for the family alone. */}
+				<link rel="manifest" href={`${MANIFEST}?start=${startsOn}`} crossorigin="use-credentials" />
 				<link rel="stylesheet" href={asset("/app.css")} />
 				{scripts.map((script) => (
 					<script src={asset(script)} defer />
