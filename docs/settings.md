@@ -80,6 +80,7 @@ With Docker Compose, only the variables that `compose.yaml` names reach the app.
 | The quick buttons of the live display, eight at most | manger, boire, dormir, toilettes |
 | The word under the picture | Written |
 | Continuous listening | Not allowed |
+| The drawing style, which holds for every picture | The ready child's |
 | The most to spend in a day | $2 |
 
-The page also says which address the sound and the words go to, and what was spent. The child, the drawing style and the family are on the **Family** page.
+The page also says which address the sound and the words go to, and what was spent. The child and the family are on the **Family** page.

@@ -293,10 +293,10 @@ export function chooseCharacter(db: Database, draftId: number, candidateId: numb
 		) {
 			throw new Refused("gone");
 		}
-		// Only the child is new: the family may have changed since the drawing was asked for.
+		// Only the child is new: the family and the style may have changed since the portraits were asked for.
 		const { adults, siblings } = currentRecipe(db)?.character ?? draft.character;
 		const character = { ...draft.character, adults, siblings };
-		const version = addRecipe(db, { character, style: draft.style, referenceId: chosen.pictureId, by });
+		const version = addRecipe(db, { character, referenceId: chosen.pictureId, by });
 		db.run("UPDATE candidates SET decision = 'approved', decided_by = :by, decided_at = :now WHERE id = :candidateId", {
 			candidateId,
 			by,

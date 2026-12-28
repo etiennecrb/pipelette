@@ -3,7 +3,7 @@
 import type { Card } from "../../bank/bank.ts";
 import { APP_NAME_MAX, DAILY_LIMIT_MAX, type Settings } from "../../bank/settings.ts";
 import { type Text, t } from "../../i18n.ts";
-import type { StarterConcept } from "../../recipe/recipes.ts";
+import { STYLE_MAX, type StarterConcept } from "../../recipe/recipes.ts";
 import { dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Page } from "../page.tsx";
@@ -175,6 +175,7 @@ function Row({ id, label, tip, children }: { id: string; label: string; tip?: st
 export function SettingsPage({
 	frame,
 	settings,
+	style,
 	providers,
 	hearsAt,
 	meansAt,
@@ -183,6 +184,8 @@ export function SettingsPage({
 }: {
 	frame: Frame;
 	settings: Settings;
+	/** The drawing style of every picture, once there is a child. */
+	style: string | undefined;
 	providers: readonly ProviderLine[];
 	/** The address the sound goes to, when there is one. */
 	hearsAt: string | undefined;
@@ -254,6 +257,25 @@ export function SettingsPage({
 							</p>
 						</div>
 					</section>
+					{style !== undefined && (
+						<section class="grid gap-2">
+							<h2 class={heading}>
+								<label for="style">{t(language, "style")}</label>
+							</h2>
+							<p class="text-sm text-muted-foreground">{t(language, "styleHint")}</p>
+							<textarea
+								id="style"
+								class="textarea grow-field"
+								name="style"
+								rows={3}
+								maxlength={STYLE_MAX}
+								required
+								disabled={disabled}
+							>
+								{style}
+							</textarea>
+						</section>
+					)}
 					<section id="spending" class={section}>
 						<h2 class={heading}>{t(language, "spending")}</h2>
 						<Row id="dailyLimit" label={t(language, "dailyLimit")} tip={t(language, "dailyLimitTip")}>

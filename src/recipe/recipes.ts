@@ -184,22 +184,30 @@ export function styleOf(text: string): string {
 	return style;
 }
 
-/** Makes the next version of the recipe, and gives its number. */
+/**
+ * Makes the next version of the recipe, and gives its number. What is not given stays as it is, so that a child, a
+ * family and a drawing style each change by themselves. The first version has the app's own style.
+ */
 export function addRecipe(
 	db: Database,
-	added: { character: Character; style: string; referenceId: number; by: string },
+	{ by, ...changed }: Partial<Pick<Recipe, "character" | "style" | "referenceId">> & { by: string },
 ): number {
-	const version = (currentRecipe(db)?.version ?? 0) + 1;
+	const now = currentRecipe(db);
+	const { character, style, referenceId } = { style: starterRecipe().style, ...now, ...changed };
+	if (character === undefined || referenceId === undefined) {
+		throw new Refused("noRecipe");
+	}
+	const version = (now?.version ?? 0) + 1;
 	db.run(
 		`INSERT INTO recipes (version, character, style, rules, reference_id, created_by, created_at)
 		 VALUES (:version, :character, :style, :rules, :referenceId, :by, :now)`,
 		{
 			version,
-			character: JSON.stringify(added.character),
-			style: added.style,
+			character: JSON.stringify(character),
+			style,
 			rules: RULES,
-			referenceId: added.referenceId,
-			by: added.by,
+			referenceId,
+			by,
 			now: new Date().toISOString(),
 		},
 	);
@@ -274,8 +282,8 @@ export function hasStarterPortrait(db: Database): boolean {
 /** Makes the starter character the recipe, with the rest of the `family`, and gives its version. */
 export function useStarterRecipe(db: Database, by: string, family: Partial<Family> = {}): number {
 	return db.transaction(() => {
-		const { character, style, reference } = starterRecipe();
+		const { character, reference } = starterRecipe();
 		const referenceId = keepPicture(db, "starter", starterPicture(reference));
-		return addRecipe(db, { character: { ...character, ...family }, style, referenceId, by });
+		return addRecipe(db, { character: { ...character, ...family }, referenceId, by });
 	});
 }

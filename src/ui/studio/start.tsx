@@ -145,10 +145,9 @@ export function StartOwnChild({
 	frame,
 	done,
 	child,
-	style,
 	assistant,
 	imagesHost,
-}: StepProps & { child: Partial<Child>; style: string; assistant: boolean; imagesHost: string | undefined }) {
+}: StepProps & { child: Partial<Child>; assistant: boolean; imagesHost: string | undefined }) {
 	const { language } = frame;
 	return (
 		<StartPage frame={frame} at="child" done={done} title={t(language, "startOwn")} text={t(language, "childNewText")}>
@@ -164,7 +163,7 @@ export function StartOwnChild({
 				}
 			>
 				<input type="hidden" name="new" value="1" />
-				<ChildFields child={child} style={style} assistant={assistant} imagesHost={imagesHost} language={language} />
+				<ChildFields child={child} assistant={assistant} imagesHost={imagesHost} language={language} />
 			</CheckedForm>
 		</StartPage>
 	);

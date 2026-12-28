@@ -46,7 +46,8 @@ import { canRefresh, cardFits, originOf, outdatedCards } from "../../generate/li
 import { slotsOf } from "../../generate/slots.ts";
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
-import { currentRecipe } from "../../recipe/recipes.ts";
+import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
+import { keptFrom, shownIn } from "../../recipe/wording.ts";
 import { isLanguage } from "../../shared/language.ts";
 import { compared, isSpokenLanguage } from "../../shared/speech/index.ts";
 import { BankPage, CardPage, type CardWays } from "../../ui/studio/bank.tsx";
@@ -586,6 +587,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 	app.get("/studio/settings", (c) => {
 		const language = c.get("language");
 		const { images, writer, reviewer, transcription, matcher } = providers;
+		const recipe = currentRecipe(db);
 		const line = (name: ProviderLine["name"], provider: Provider<{ baseUrl: string; model: string }>): ProviderLine => {
 			if (provider === undefined || provider === "fake") {
 				return { name, text: t(language, provider === "fake" ? "providerFake" : "providerNone") };
@@ -597,6 +599,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 			<SettingsPage
 				frame={frameOf(c)}
 				settings={c.get("settings")}
+				style={recipe && shownIn(db, language, recipe.style)}
 				providers={[
 					line("serviceImages", images),
 					line("serviceWriter", writer),
@@ -622,15 +625,21 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 			.map((word) => word.trim())
 			.filter((word) => word !== "")
 			.slice(0, QUICK_BUTTONS_MAX);
+		const style = form.style === undefined ? undefined : styleOf(keptFrom(db, c.get("language"), field(form, "style")));
 		try {
-			changeSettings(db, {
-				appName: field(form, "appName"),
-				interfaceLanguage: isLanguage(interfaceLanguage) ? interfaceLanguage : undefined,
-				...(isSpokenLanguage(spokenLanguage) ? { spokenLanguage } : {}),
-				quickButtons,
-				showWord: field(form, "showWord") === "1",
-				listening: field(form, "continuous") === "1" ? "continuous" : "hold",
-				dailyLimit: limit === "" ? Number.NaN : Number(limit),
+			db.transaction(() => {
+				changeSettings(db, {
+					appName: field(form, "appName"),
+					interfaceLanguage: isLanguage(interfaceLanguage) ? interfaceLanguage : undefined,
+					...(isSpokenLanguage(spokenLanguage) ? { spokenLanguage } : {}),
+					quickButtons,
+					showWord: field(form, "showWord") === "1",
+					listening: field(form, "continuous") === "1" ? "continuous" : "hold",
+					dailyLimit: limit === "" ? Number.NaN : Number(limit),
+				});
+				if (style !== undefined && style !== currentRecipe(db)?.style) {
+					addRecipe(db, { style, by: c.get("person") });
+				}
 			});
 		} catch (error) {
 			throw error instanceof RangeError ? new Refused("settingWrong") : error;

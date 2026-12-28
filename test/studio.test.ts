@@ -35,7 +35,6 @@ const boy = {
 	hat: "blue cap",
 	gloves: "blue gloves",
 	swimsuit: "red",
-	style: "Watercolour, plain white background.",
 };
 
 type Start = { recipe?: boolean; person?: string; adults?: typeof ADULTS };
@@ -296,8 +295,9 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 	};
 	const childPage = await read("/studio/family/child");
 	assert.match(childPage, />t-shirt jaune uni</);
-	assert.match(childPage, /Illustration réaliste/);
-	assert.doesNotMatch(childPage, /plain yellow|picture book|two arms|anglais/);
+	const settingsPage = await read("/studio/settings");
+	assert.match(settingsPage, /Illustration réaliste/);
+	assert.doesNotMatch(childPage + settingsPage, /plain yellow|picture book|two arms|anglais/);
 	const before = currentRecipe(db)?.character ?? assert.fail();
 	const fields = {
 		description: "une fille de 4 ans aux cheveux bruns mi-longs, avec une frange",
@@ -310,7 +310,6 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 		hat: "bonnet de laine rose à pompon",
 		gloves: "gants de laine roses",
 		swimsuit: "orange",
-		style: "Aquarelle.",
 	};
 	const asks = await send("/studio/upload/child", { ...fields, checked: "1" });
 	assert.match(await asks.text(), /Faut-il redessiner le portrait/, "the portrait shows the clothes of before");
@@ -541,8 +540,16 @@ test("a child of one's own is chosen among portraits, keeps the family, and the 
 	assert.equal(db.all("SELECT id FROM pictures WHERE origin = 'drawing'").length, 0);
 	assert.ok(pictureOf(db, chosen?.pictureId ?? 0) !== undefined);
 
+	await post("/studio/settings", { dailyLimit: "2", appName: "Pipelette", style: "Watercolour." });
 	await post("/studio/family/child/versions/1");
 	assert.equal(currentRecipe(db)?.character.pronoun, "she", "the child of before may come back");
+	assert.equal(currentRecipe(db)?.style, "Watercolour.", "and the style is not theirs");
+	await post(`${path}/choose`, { candidate: String(chosen?.id) });
+	await post("/studio/start/child");
+	assert.deepEqual([currentRecipe(db)?.character.pronoun, currentRecipe(db)?.style], ["she", "Watercolour."]);
+	await post(`${path}/again`);
+	await harness.idle();
+	assert.match(pastPictures(db)[0]?.prompt ?? "", /Watercolour/, "nor of a portrait asked for before it changed");
 });
 
 test("someone of the family who is not the owner makes pictures, and changes neither the settings nor the family", async () => {
@@ -565,6 +572,15 @@ test("the owner changes the settings, and a value that is not possible changes n
 	assert.equal((await post("/studio/settings", { ...settings, dailyLimit: "a lot" })).status, 422);
 	assert.equal(readSettings(db).dailyLimit, 1.5);
 	assert.match((await get("/studio/settings")).text, /Réglages/);
+
+	// The style is the recipe's: another one makes a version, and the same one, or none, does not.
+	const version = () => currentRecipe(db)?.version;
+	assert.equal(version(), 1);
+	await post("/studio/settings", { ...settings, style: "Watercolour, plain white background." });
+	await post("/studio/settings", { ...settings, style: "Watercolour, plain white background." });
+	assert.deepEqual([version(), currentRecipe(db)?.style], [2, "Watercolour, plain white background."]);
+	assert.equal((await post("/studio/settings", { ...settings, appName: "Lost", style: " " })).status, 422);
+	assert.equal(readSettings(db).appName, "Images", "nothing is half saved");
 });
 
 test("what a model or a person wrote is text on the page, never markup", async () => {

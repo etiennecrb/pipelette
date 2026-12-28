@@ -15,7 +15,6 @@ import {
 	type Pronoun,
 	RELATIVE_NAME_MAX,
 	type Role,
-	STYLE_MAX,
 } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
@@ -259,13 +258,11 @@ export function Checked({
 /** The child, piece by piece. What a family seldom changes is filled in already, and folded. */
 export function ChildFields({
 	child,
-	style,
 	assistant,
 	imagesHost,
 	language,
 }: {
 	child: Partial<Child>;
-	style: string;
 	/** An assistant can fill the fields in from a few words. */
 	assistant: boolean;
 	/** Where a drawing to start from goes, when it can go anywhere. */
@@ -338,11 +335,6 @@ export function ChildFields({
 							options={SUIT_COLOURS.map((value) => ({ value, label: t(language, COLOUR_TEXT[value]) }))}
 						/>
 					</div>
-				</Fold>
-				<Fold title={t(language, "style")}>
-					<Field id="style" label={t(language, "style")} hint={t(language, "styleHint")}>
-						<Words id="style" name="style" value={style} rows={3} max={STYLE_MAX} />
-					</Field>
 				</Fold>
 				{imagesHost !== undefined && (
 					<Fold title={t(language, "childDrawing")}>
