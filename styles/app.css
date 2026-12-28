@@ -36,22 +36,11 @@ input[type="range"].input {
 .studio {
 	@apply min-h-dvh bg-desk;
 
-	& :is(.input:not([type="range"], [type="checkbox"]:checked), .textarea, .select, .input-group) {
+	& :is(.input:not([type="range"], [type="checkbox"]:checked), .textarea, .select) {
 		background-color: var(--card);
 	}
 	& .btn[data-variant="ghost"]:hover {
 		background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
-	}
-	& .tabs > [role="tablist"] {
-		@apply gap-4 overflow-x-auto overflow-y-hidden px-0 pb-1.5;
-		height: auto;
-		scrollbar-width: none;
-	}
-	& .tabs > [role="tablist"] > [role="tab"] {
-		@apply flex-none px-0 text-base after:bottom-[-6px] after:bg-primary;
-	}
-	& .tabs > [role="tabpanel"] {
-		@apply text-base;
 	}
 	& .empty header {
 		@apply max-w-md;
@@ -331,9 +320,7 @@ input[type="range"].input {
 	.want-write {
 		@apply flex flex-col gap-2.5 px-4 pt-4 sm:px-5;
 
-		& > label {
-			@apply text-[1.0625rem] font-bold;
-		}
+		& > label,
 		& h3 {
 			@apply text-[1.0625rem] font-bold;
 		}
@@ -387,7 +374,7 @@ input[type="range"].input {
 	}
 	/* The microphone alone, while there is nothing to read yet, and all of the dialog while it listens. */
 	.want-voice {
-		@apply hidden flex-1 flex-col items-center gap-1 px-4 pt-6 pb-8 text-center text-muted-foreground;
+		@apply hidden flex-1 flex-col items-center gap-1 px-4 pt-6 text-center text-muted-foreground;
 		padding-bottom: calc(2rem + env(safe-area-inset-bottom));
 
 		& > .speak-big {
@@ -458,7 +445,7 @@ input[type="range"].input {
 		& .want-wait {
 			display: grid;
 		}
-		& :is(#wanted, .speak),
+		& :is(#wanted, .import-buttons, .speak),
 		& > .want-voice {
 			display: none;
 		}
@@ -476,12 +463,31 @@ input[type="range"].input {
 			@apply grid gap-2.5;
 		}
 	}
-	.want-heard,
-	.want-have {
+	.want-heard {
 		@apply flex flex-wrap items-center gap-2;
+	}
+	#wanted:has(> [data-empty]) {
+		display: none;
+	}
+	.want-write > .import-buttons {
+		@apply mt-2 mb-5;
+	}
+	/* Once one types, or for the picture of one card, there is nothing else to bring. */
+	.want-write:not(:has(textarea:placeholder-shown)) > .import-buttons,
+	.importing:has([name="label"]:read-only) > .import-buttons {
+		display: none;
+	}
+	.import-buttons {
+		@apply shrink-0 font-semibold sm:w-fit;
 
-		& > .btn {
-			@apply h-11 rounded-[0.625rem] px-3.5 text-base font-semibold;
+		/* Only what one holds takes a photo. */
+		@media (hover: hover) and (pointer: fine) {
+			& > [data-camera] {
+				display: none;
+			}
+			& > [data-camera] + * {
+				border-top-width: 0;
+			}
 		}
 	}
 	.want-heard > button {
@@ -547,6 +553,85 @@ input[type="range"].input {
 		.want-wait > i {
 			animation: none;
 		}
+	}
+
+	/* The pictures one brings: each with the name of its card, and what is done with it. */
+	.importing {
+		@apply gap-3 px-4 pt-4 sm:px-5;
+
+		& > ul {
+			@apply grid gap-3;
+		}
+		& li {
+			@apply relative flex items-start gap-3 rounded-2xl border p-3 transition-opacity sm:gap-4 sm:p-4;
+		}
+		& li[aria-busy] {
+			@apply pointer-events-none opacity-50;
+		}
+		& .want-drop {
+			@apply absolute end-1 top-1 sm:end-2 sm:top-2;
+		}
+	}
+	.import-picture {
+		@apply grid w-22 shrink-0 gap-2 sm:w-28;
+
+		& > [data-cropped] {
+			@apply overflow-hidden rounded-[0.625rem] ring-1 ring-border;
+
+			& > svg {
+				@apply aspect-square w-full;
+			}
+		}
+		& > .btn {
+			@apply h-11 rounded-[0.625rem] px-2 text-[0.9375rem];
+		}
+	}
+	.import-about {
+		@apply grid min-w-0 flex-1 gap-2.5;
+
+		& > label {
+			@apply grid gap-1.5 text-[0.9375rem] font-medium;
+
+			& > span {
+				@apply pe-10;
+			}
+			& > .input[aria-invalid] {
+				@apply border-destructive;
+			}
+			& > .input:read-only {
+				@apply h-auto border-0 bg-transparent p-0 text-lg shadow-none md:text-lg;
+			}
+		}
+		& > [data-problem] {
+			@apply text-[0.9375rem] leading-snug font-medium text-destructive;
+		}
+		& > .segments {
+			@apply w-full max-w-sm max-[24rem]:flex-col;
+
+			& > label {
+				@apply px-2 max-[24rem]:border-s-0 max-[24rem]:border-t max-[24rem]:first:border-t-0;
+			}
+		}
+		/* Where the photo goes: nothing to say while it stays here. */
+		& > [data-goes] {
+			@apply text-[0.9375rem] leading-snug break-words text-muted-foreground;
+		}
+		&:not(:has([value="order"]:checked)) > [data-goes],
+		&:has([value="order"]:checked) > .import-known {
+			display: none;
+		}
+	}
+	/* The picture that this one takes the place of. */
+	.import-known {
+		@apply flex items-center gap-2.5 text-[0.9375rem] leading-snug text-muted-foreground empty:hidden;
+
+		& > div {
+			@apply size-11 shrink-0 overflow-hidden rounded-lg ring-1 ring-border;
+		}
+	}
+	/* Something is held over the page, to be dropped: it says so over everything else, and lets it through. */
+	.import-drop:popover-open {
+		@apply pointer-events-none fixed inset-4 m-0 grid h-auto w-auto place-content-center rounded-2xl border-4 border-dashed border-primary bg-tint/95 text-2xl font-bold text-tint-foreground;
 	}
 
 	/* The search, what to do with the bank, and what to look at of it: they stay while the cards go by. */
@@ -717,7 +802,7 @@ input[type="range"].input {
 		@apply overflow-hidden rounded-xl border bg-card;
 
 		& > * {
-			@apply flex min-h-12 w-full cursor-pointer items-center gap-3.5 border-t px-4 py-2 text-start font-medium outline-none first:border-t-0 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-60;
+			@apply flex min-h-12 w-full cursor-pointer items-center gap-3.5 border-t px-4 py-2 text-start font-medium outline-none first:border-t-0 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset has-focus-visible:ring-[3px] has-focus-visible:ring-ring has-focus-visible:ring-inset disabled:opacity-60;
 
 			& > svg {
 				@apply size-5 shrink-0 text-primary;
@@ -736,20 +821,15 @@ input[type="range"].input {
 		}
 	}
 
-	.input.order-label,
-	.btn.order-send {
-		@apply h-12 rounded-lg px-4 text-lg;
-	}
-
 	/* A place to put a picture, then the picture. */
 	.file-pick {
 		@apply relative;
 
 		& > label {
-			@apply flex h-56 w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed border-input bg-card p-4 text-center font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground has-focus-visible:border-ring;
+			@apply flex h-14 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg border border-dashed border-input bg-card p-4 text-center text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground has-focus-visible:border-ring;
 		}
 		& > label:has(img:not([hidden])) {
-			@apply border-transparent p-2;
+			@apply h-44 border-transparent p-2;
 
 			& > :not(img) {
 				@apply sr-only;
@@ -760,13 +840,6 @@ input[type="range"].input {
 		}
 		& > button {
 			@apply absolute end-2 top-2;
-		}
-		&[data-small] > label {
-			@apply h-14 flex-row rounded-lg border text-sm;
-
-			&:has(img:not([hidden])) {
-				@apply h-44;
-			}
 		}
 	}
 
@@ -931,9 +1004,6 @@ input[type="range"].input {
 		& > div:not([class]) {
 			@apply flex flex-wrap items-center justify-center gap-2.5;
 
-			& > p {
-				@apply me-1 text-muted-foreground max-sm:w-full;
-			}
 			& > .btn {
 				@apply h-auto min-h-11 rounded-[0.625rem] px-4 text-[0.9375rem] font-semibold whitespace-normal max-sm:w-full sm:text-base;
 			}
@@ -1036,9 +1106,6 @@ input[type="range"].input {
 
 		&[data-tone="attention"] {
 			@apply bg-attention-soft;
-		}
-		&[data-tone="good"] {
-			background: color-mix(in srgb, var(--success) 12%, white);
 		}
 	}
 	.advice-line {

@@ -36,6 +36,7 @@ Give each the name the child uses. It stays on your machine. Then say what they 
 
 - **A word**, such as "se brosser les dents", gives three pictures to choose from, each a different idea of the same thing.
 - **A scene**, such as "elle fait du toboggan au parc", gives one picture, drawn from what you said. The names of your family are understood.
+- **Your own photos and drawings** come in with **Upload pictures**, as many as you like at once: see [part 5](#5-abstract-words-and-pictures-of-your-own).
 
 The cards are listed as you go, and nothing is drawn before you have looked them over:
 
@@ -97,7 +98,10 @@ A scene that works says where each hand is and what it holds, at the start or th
 
 Pipelette is for what can be seen: actions above all, then places and objects. "Encore", "attends" or "fini" have no scene. Say them with a sign instead, such as those of the LSF, the French sign language: your hands are always there, and need no picture.
 
-**Upload a picture**, in **Add cards**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
+**Upload pictures**, in **Add cards**, takes drawings and photos of your own, several at once. On a computer you can also drop them on the bank, or paste one there; on a phone, **Take a photo** opens the camera. Give each its name, crop it if you like, and choose what becomes of it:
+
+- **Keep**: the picture becomes a card as it is, and is sent nowhere. When a card has the name already, this one takes its place, as the page says first.
+- **Redraw**: a photo of your own place or thing, such as your swimming pool, is the model of one picture in the style of the others. Nobody may be in it: what you crop away is not sent. The photo goes to the picture provider, and is deleted once you have chosen, or after a day.
 
 When you ask for an abstract word, the studio stops before it draws anything and suggests a sign. From there:
 

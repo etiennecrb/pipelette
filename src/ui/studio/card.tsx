@@ -9,6 +9,7 @@ import { type Language, locale } from "../../shared/language.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { ListedPicture, PictureView } from "../picture.tsx";
 import { Credits, kindName } from "./bank.tsx";
+import { PickPictures } from "./import.tsx";
 import { CropDialog, Field, Notice, Warning, WordChips } from "./layout.tsx";
 import { EditDialog, WishDialog } from "./review.tsx";
 
@@ -230,10 +231,10 @@ export function CardPanel({
 										</button>
 									</>
 								)}
-								<a href={`/studio/upload?${new URLSearchParams({ label: card.label })}`}>
+								<PickPictures name={card.label}>
 									<Icon name="picture" />
 									{t(language, "uploadOpen")}
-								</a>
+								</PickPictures>
 							</div>
 						</Section>
 						<CardWords card={card} language={language} />

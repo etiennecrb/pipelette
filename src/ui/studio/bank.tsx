@@ -11,6 +11,7 @@ import { about, type Language } from "../../shared/language.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { ListedPicture, StarterPicture } from "../picture.tsx";
 import { ADD_SCRIPTS } from "./add.tsx";
+import { IMPORT_SCRIPT } from "./import.tsx";
 import { type Frame, SectionHead, Studio } from "./layout.tsx";
 import { type Idea, STEP_TEXT } from "./review.tsx";
 
@@ -536,7 +537,7 @@ export function BankPage({
 	}
 	if (isEmpty(view)) {
 		return (
-			<Studio frame={frame} title={t(language, "bank")} at="/studio" scripts={ADD_SCRIPTS}>
+			<Studio frame={frame} title={t(language, "bank")} at="/studio" scripts={[...ADD_SCRIPTS, IMPORT_SCRIPT]}>
 				<Empty title={t(language, "bankEmptyTitle")} text={t(language, "bankEmpty")}>
 					<div class="flex flex-wrap justify-center gap-2">
 						<a class="btn" href="/studio/new">
@@ -555,7 +556,13 @@ export function BankPage({
 		);
 	}
 	return (
-		<Studio frame={frame} title={t(language, "bank")} at="/studio" wide scripts={["/app/bank.js", ...ADD_SCRIPTS]}>
+		<Studio
+			frame={frame}
+			title={t(language, "bank")}
+			at="/studio"
+			wide
+			scripts={["/app/bank.js", ...ADD_SCRIPTS, IMPORT_SCRIPT]}
+		>
 			<div class="bank">
 				<div class="min-w-0">
 					<div class="bank-row">

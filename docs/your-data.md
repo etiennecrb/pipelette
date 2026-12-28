@@ -5,7 +5,7 @@ Everything an installation owns is in one database, on your machine. This page l
 | What | Where it goes | When |
 | --- | --- | --- |
 | The scene, the character's reference picture, what an adult, another child or a place of the family looks like, the picture to change or to draw again and what you ask to change | The address of `IMAGES` | An adult has a picture drawn, changed or updated |
-| A photo of a real place or thing, a drawing to start a character from | The address of `IMAGES` | Only if you add one. The page names the address. It is deleted here once you have chosen, or after a day, and nothing more is then drawn from it |
+| A photo of a real place or thing, a drawing to start a character from | The address of `IMAGES` | You have a photo redrawn, or start a character from a drawing. The page names the address. Both are deleted here once you have chosen, or after a day, and nothing more is then drawn from them |
 | The concept you ask for, the picture you describe, and the names and looks of your places | The address of `WRITER` | A scene is written |
 | What you said aloud to add cards, once it is text | The address of `WRITER` | You have spoken, for a list of cards to be made of it |
 | What you write about the child, an adult, another child or a place, and what the others look like | The address of `WRITER` | You save it, or press **Complete and reword for me** |
@@ -20,7 +20,7 @@ The name you give someone of the family stays here, unless the concept you type 
 
 Nothing else leaves it: no statistics, no update check, no library loaded from elsewhere.
 
-**Never sent anywhere**: a picture you upload as a card, the list of your family.
+**Never sent anywhere**: a picture you upload and keep as it is, the list of your family.
 
 **Never kept**: the sound, which passes through the app's memory only. What was heard in front of the child stays in memory until the app restarts, so that you can turn it into a card, and is never written in the database nor in the log. What you say in the studio goes in the field in front of you, as if you had typed it.
 

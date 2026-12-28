@@ -142,7 +142,7 @@ test("an earlier picture takes the place of today's, and one click puts today's 
 	const { post, idOf, get } = await bankOf("boire");
 	const before = idOf("boire");
 	const picture = new Blob([jpeg()]);
-	await post("/studio/upload/card", { label: "boire", picture, replace: "1" });
+	await post("/studio/upload/card", { label: "boire", picture, replace: String(before) });
 	const after = idOf("boire");
 	assert.notEqual(after, before);
 	assert.match((await get("/studio")).text, /class="tag" data-tone="good">Replaced</);

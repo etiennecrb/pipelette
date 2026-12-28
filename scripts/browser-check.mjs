@@ -5,7 +5,7 @@
 // already runs, on an empty database.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch } from "./browser.mjs";
@@ -111,6 +111,11 @@ const drawn = () =>
 	page.waitForFunction(
 		() => document.querySelector("#ideas [aria-busy=true], .htmx-added, .htmx-settling, .htmx-request") === null,
 	);
+/** Answers what the page asks for as a slow line does: one goes on meanwhile. */
+const slow = async (route) => {
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	await route.continue();
+};
 /** What the studio said last, over the page. */
 const told = (text) => page.locator("#told", { hasText: text }).waitFor();
 const open = page.locator("dialog[open]");
@@ -462,10 +467,6 @@ async function bank() {
 	await page.waitForFunction(() => document.getElementById("panel").childElementCount === 0);
 
 	// On a slow line, one goes on while the card takes its new name: nothing one adds or writes meanwhile is lost.
-	const slow = async (route) => {
-		await new Promise((resolve) => setTimeout(resolve, 300));
-		await route.continue();
-	};
 	await tile.click();
 	const words = panel.getByLabel("Les mots qui l’affichent");
 	await words.waitFor();
@@ -564,6 +565,84 @@ async function family() {
 	assert.equal(await page.locator("#cards a.tile").count(), outdated - 3, "none is asked for twice");
 }
 
+/** A picture of the app's, as a file one picks under another `name`. */
+const file = (name) => ({ name, mimeType: "image/jpeg", buffer: readFileSync("starter/pictures/sleeping.jpg") });
+
+/** Pictures of one's own: one for the abstract word of this page, then several at once, each with what is done of it. */
+async function ownPictures() {
+	const importing = page.locator("#import");
+	const brought = importing.locator("li");
+	await page.locator("#ways input[data-import]").setInputFiles(file("IMG_1.jpg"));
+	await importing.getByRole("button", { name: "Importer l’image" }).click();
+	await page.waitForURL("**/studio/cards/*");
+	await told("Image importée");
+	assert.equal(await page.locator("#panel").getByLabel("Ce que tu dis à l’enfant").inputValue(), "encore");
+
+	await page.goto("/studio/upload");
+	const pick = (...names) => adding.locator("input[data-import][multiple]").setInputFiles(names.map(file));
+	await pick("Doudou lapin.jpg", "IMG_2041.jpg", "Notre jardin.jpg", "Valise.jpg");
+	await brought.nth(3).waitFor();
+	const names = importing.getByLabel("Ce que tu dis à l’enfant");
+	const written = await names.evaluateAll((all) => all.map(({ value }) => value));
+	assert.deepEqual(written, ["doudou lapin", "", "notre jardin", "valise"], "the name a phone gives says nothing");
+	await names.nth(1).fill("dormir");
+	await brought.nth(1).getByText("Remplace l’image de « dormir »").waitFor();
+	await brought.nth(2).getByText("Redessiner").click();
+	const frame = () => brought.first().locator("svg").first().getAttribute("viewBox");
+	const whole = await frame();
+	await brought.first().getByRole("button", { name: "Recadrer" }).click();
+	const cropping = page.locator("#import-crop");
+	await cropping.getByRole("button", { name: "Zoomer", exact: true }).click();
+	await cropping.getByRole("button", { name: "Garder ce cadrage" }).click();
+	assert.notEqual(await frame(), whole);
+	await shoot("25-import");
+	// Three are sent at a time: the one that waits for its turn can still be left out.
+	const leaveOut = { name: "Retirer l’image" };
+	await page.route("**/studio/upload/*", slow);
+	await importing.getByRole("button", { name: "Importer 4 images" }).click();
+	await brought.nth(3).getByRole("button", leaveOut).click();
+	await page.waitForURL("**/studio");
+	await told("2 images importées");
+	await page.locator("#waiting a", { hasText: "notre jardin" }).waitFor();
+	// The picture that another took the place of is a small one on the card, to take again.
+	await page.locator("#cards a", { has: page.getByText("dormir", { exact: true }) }).click();
+	const earlier = page.locator(".earlier button").first();
+	await earlier.locator("img").scrollIntoViewIfNeeded();
+	assert.equal((await earlier.locator("img").boundingBox()).width, 72);
+	await earlier.click();
+	await told("a retrouvé cette image");
+	await page.goBack();
+	await page.waitForURL("**/studio");
+
+	// One closes the import while a picture is refused: the next one opens it again.
+	refusing = true;
+	await pick("IMG_3.jpg");
+	await names.fill("?");
+	const refused = page.waitForResponse("**/studio/upload/card");
+	await importing.getByRole("button", { name: "Importer l’image" }).click();
+	await importing.getByRole("button", { name: "Annuler" }).click();
+	await refused;
+	await page.unroute("**/studio/upload/*", slow);
+
+	// One is dropped on the bank, and left out again: nothing is left to look over.
+	const held = await page.evaluateHandle(() => {
+		const transfer = new DataTransfer();
+		const canvas = document.createElement("canvas");
+		const bytes = atob(canvas.toDataURL("image/png").split(",")[1]);
+		const data = Uint8Array.from(bytes, (one) => one.charCodeAt(0));
+		transfer.items.add(new File([data], "manège.png", { type: "image/png" }));
+		return transfer;
+	});
+	await page.dispatchEvent("body", "dragover", { dataTransfer: held });
+	await page.getByText("Dépose les images ici").waitFor();
+	await page.dispatchEvent("body", "drop", { dataTransfer: held });
+	await brought.waitFor();
+	refusing = false;
+	assert.equal(await names.inputValue(), "manège");
+	await brought.getByRole("button", leaveOut).click();
+	assert.equal(await open.count(), 0);
+}
+
 /** Every other page. */
 async function rest() {
 	for (const [path, name] of [
@@ -596,17 +675,7 @@ async function rest() {
 	await page.getByText("C’est un mot abstrait").waitFor();
 	assert.equal(await page.locator(".idea").count(), 0);
 	await shoot("28-abstract");
-	await page.getByRole("link", { name: "Importer une image" }).click();
-	assert.equal(await page.getByLabel("Ce que tu dis à l’enfant").inputValue(), "encore");
-
-	// A picture of one's own.
-	await page.goto("/studio/upload");
-	await page.getByLabel("Ce que tu dis à l’enfant").fill("mon doudou lapin");
-	await page.locator("input[type=file]").setInputFiles("starter/pictures/sleeping.jpg");
-	await page.locator(".file-pick img:not([hidden])").waitFor();
-	await shoot("25-upload");
-	await button("Ajouter à la banque").click();
-	await page.waitForURL("**/studio/cards/*");
+	await ownPictures();
 	await page.goto("/studio/settings");
 	await page.getByLabel("Permettre l’écoute continue").check();
 	await button("Enregistrer").click();

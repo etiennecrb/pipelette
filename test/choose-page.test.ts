@@ -180,7 +180,7 @@ test("an abstract word waits in the bank to be told of: sign it, bring a picture
 	assert.equal(candidates.length, 0);
 	const { text } = await get(path);
 	assert.match(text, /This is an abstract word.*French sign language/);
-	assert.match(text, /href="\/studio\/upload\?label=Encore"/);
+	assert.match(text, /<input[^>]*type="file"[^>]*data-import="Encore"/);
 	assert.doesNotMatch(text, /Draw 3 new pictures|class="ideas"/);
 	assert.match((await get("/studio")).text, /Look.*Abstract word.*class="tile-word">Encore/s);
 	assert.equal(told(await post(`${path}/drop`)).tell?.text, "“Encore” is dropped.");
@@ -201,7 +201,7 @@ test("an abstract word waits in the bank to be told of: sign it, bring a picture
 
 test("a photo lent to draw from is deleted once a picture is kept, or before if asked", async () => {
 	const app = start();
-	const photo = new Blob([jpeg()], { type: "image/jpeg" });
+	const photo = jpeg();
 	const photos = () => app.db.all("SELECT id FROM photos").length;
 	const pool = await app.make("notre piscine", { photo });
 	assert.equal(photos(), 1);

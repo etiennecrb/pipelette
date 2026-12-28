@@ -16,6 +16,11 @@ const readCrop = (cropper) => ({
 	size: Number(cropField(cropper, "size").value),
 });
 const within = (value, least, most) => Math.min(most, Math.max(least, value));
+/** The largest square, in the middle of the picture. */
+const largest = (cropper) => {
+	const { across, down } = sidesOf(cropper);
+	return { x: (across - 1) / 2, y: (down - 1) / 2, size: 1 };
+};
 
 /** Keeps `crop` inside the picture, and shows it. */
 function setCrop(cropper, { x, y, size }) {
@@ -36,6 +41,9 @@ function zoomBy(cropper, factor, at = { x: 0.5, y: 0.5 }) {
 	const next = within(size / factor, sidesOf(cropper).least, 1);
 	setCrop(cropper, { x: x + at.x * (size - next), y: y + at.y * (size - next), size: next });
 }
+
+// One dialog frames several pictures, one after the other (`import.js`): it is told the square of the one it opens for.
+document.addEventListener("framed", ({ target, detail }) => setCrop(target, detail ?? largest(target)));
 
 /** The fingers, or the mouse, that hold a picture now. */
 const fingers = new Map();
@@ -132,7 +140,7 @@ document.addEventListener("submit", (event) => {
 		picture.setAttribute("viewBox", box.map((part) => part * side).join(" "));
 	}
 	if (whole) {
-		setCrop(cropper, { x: (across - 1) / 2, y: (down - 1) / 2, size: 1 });
+		setCrop(cropper, largest(cropper));
 	}
 	cropper.closest("dialog").close();
 });

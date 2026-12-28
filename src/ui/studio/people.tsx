@@ -280,7 +280,7 @@ export function ChildFields({
 						label={t(language, "childDrawing")}
 						hint={t(language, "childDrawingGoes", { host: imagesHost })}
 					>
-						<FilePick name="drawing" label={t(language, "childDrawingPick")} small language={language} />
+						<FilePick name="drawing" label={t(language, "childDrawingPick")} language={language} />
 					</Field>
 				)}
 			</section>

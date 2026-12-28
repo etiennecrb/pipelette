@@ -89,36 +89,14 @@ for (const name of ["htmx:beforeRequest", "htmx:beforeSwap"]) {
 	});
 }
 
-/** The longest side of a picture that leaves the page. */
-const SIDE_MAX = 1600;
-
-/** `file` drawn again as a JPEG: smaller, upright, and without what a phone writes in it, such as the place. */
-async function shrink(file) {
-	const image = await createImageBitmap(file, { imageOrientation: "from-image" });
-	const scale = Math.min(1, SIDE_MAX / Math.max(image.width, image.height));
-	const canvas = document.createElement("canvas");
-	canvas.width = Math.round(image.width * scale);
-	canvas.height = Math.round(image.height * scale);
-	const context = canvas.getContext("2d");
-	context.fillStyle = "#ffffff";
-	context.fillRect(0, 0, canvas.width, canvas.height);
-	context.drawImage(image, 0, 0, canvas.width, canvas.height);
-	image.close();
-	const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
-	return new File([blob], "picture.jpg", { type: "image/jpeg" });
-}
+/** What makes a picture smaller, and shows it: most pages never pick any. */
+const pictures = () => import("./shrink.js");
 
 /** Shows the picture `input` will send, with what takes it away again, or neither. */
 async function showPicked(input, file) {
 	const picture = input.parentElement.querySelector("img");
 	if (file !== undefined) {
-		// The page's policy allows a picture written in it, not one behind a blob's address.
-		const reader = new FileReader();
-		await new Promise((resolve) => {
-			reader.onload = resolve;
-			reader.readAsDataURL(file);
-		});
-		picture.src = reader.result;
+		picture.src = await (await pictures()).written(file);
 	}
 	picture.hidden = file === undefined;
 	input.closest(".file-pick").querySelector("[data-unpick]").hidden = input.files.length === 0;
@@ -135,16 +113,16 @@ document.addEventListener("change", ({ target }) => {
 		showPicked(target);
 		return;
 	}
-	shrinking = shrink(file).then(
-		(small) => {
+	shrinking = pictures()
+		.then(({ shrink }) => shrink(file))
+		.then((small) => {
 			const files = new DataTransfer();
 			files.items.add(small);
 			target.files = files.files;
 			return showPicked(target, small);
-		},
+		})
 		// A file the browser cannot read goes as it is: the server says it is not a picture.
-		() => showPicked(target),
-	);
+		.catch(() => showPicked(target));
 });
 document.addEventListener("htmx:confirm", (event) => {
 	if (event.target.matches("form:has(input[data-shrink])")) {
@@ -396,8 +374,9 @@ document.addEventListener("pointerdown", ({ target }) => {
 	pressed = target;
 });
 document.addEventListener("click", ({ target }) => {
-	// Outside the panel of a sheet or a dialog, its backdrop closes it: not when what one selects or drags ends there.
-	if (target.matches("dialog") && pressed === target) {
+	// Outside the panel of a sheet or a dialog, its backdrop closes it: not when what one selects or drags ends there, nor
+	// when there is more in it than one would write again.
+	if (target.matches("dialog:not([data-keeps])") && pressed === target) {
 		target.close();
 	}
 	const button = target.closest("button");

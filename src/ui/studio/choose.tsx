@@ -13,6 +13,7 @@ import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
 import { CardTile, Credits } from "./bank.tsx";
+import { IMPORT_SCRIPT, PickPictures } from "./import.tsx";
 import { Dialog, type Frame, SectionHead, Whole } from "./layout.tsx";
 import {
 	Approve,
@@ -340,9 +341,9 @@ export function Ways({ view, oob = false, language }: { view: ChooseView; oob?: 
 						)
 					) : (
 						<>
-							<a class="btn" href={`/studio/upload?${new URLSearchParams({ label: concept.label })}`}>
+							<PickPictures class="btn" name={concept.label}>
 								{t(language, "uploadOpen")}
-							</a>
+							</PickPictures>
 							{canDraw && <Ask path={`/studio/batches/${suggested.id}/continue`}>{t(language, "drawAnyway")}</Ask>}
 						</>
 					)}
@@ -384,18 +385,21 @@ export function ChoosePage({
 	view,
 	closest,
 	family,
+	importing,
 }: {
 	frame: Frame;
 	view: ChooseView;
 	closest: ReturnType<typeof closestCards>;
 	family: Family;
+	/** The dialog that takes in a picture of theirs. */
+	importing: Child;
 }) {
 	const { language } = frame;
 	const { concept, card, batches, canDraw } = view;
 	const proposals = proposalsOf(view, language);
 	const all = proposals.length + (card === undefined ? 0 : 1);
 	return (
-		<Whole frame={frame} title={concept.label} scripts={["/app/choose.js", SPEAK_SCRIPT]}>
+		<Whole frame={frame} title={concept.label} scripts={["/app/choose.js", SPEAK_SCRIPT, IMPORT_SCRIPT]}>
 			<main class="choose" data-wide hx-include="#onward">
 				<input type="hidden" id="onward" name="onward" value="1" />
 				<Top view={view} language={language} />
@@ -445,6 +449,7 @@ export function ChoosePage({
 						language={language}
 					/>
 				)}
+				{importing}
 				<Poller view={view} language={language} />
 			</main>
 		</Whole>
