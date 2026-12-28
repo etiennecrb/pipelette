@@ -4,11 +4,10 @@ import type { Card } from "../bank/bank.ts";
 import type { Settings } from "../bank/settings.ts";
 import { type Text, t } from "../i18n.ts";
 import type { Match } from "../live/match.ts";
-import { assetVersion } from "../server/assets.ts";
 import type { Language } from "../shared/language.ts";
 import { speech } from "../shared/speech/index.ts";
 import { Icon, type IconName } from "./icons.tsx";
-import { Page } from "./page.tsx";
+import { listening, Page } from "./page.tsx";
 import { PictureView } from "./picture.tsx";
 
 function LiveCard({ card, word }: { card: Card; word: boolean }) {
@@ -69,7 +68,7 @@ function Tool({ icon, label, ...attributes }: { icon: IconName; label: string; [
 	);
 }
 
-/** What the page's script says, in the family's language: it holds no words of its own. */
+/** What the page's script says. */
 const SAID = [
 	"micDenied",
 	"micMissing",
@@ -93,12 +92,6 @@ export function LivePage({
 	quick: readonly Card[];
 	hasMicrophone: boolean;
 }) {
-	const texts = Object.fromEntries(
-		SAID.map((name) => [
-			`data-${name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-			t(language, name),
-		]),
-	);
 	return (
 		<Page
 			title={settings.appName}
@@ -108,7 +101,7 @@ export function LivePage({
 			ground="#ffffff"
 			startsOn="/live"
 		>
-			<main id="live" {...texts} data-recorder={`/app/recorder.js?v=${assetVersion()}`}>
+			<main id="live" {...listening(SAID, language)}>
 				<a class="live-studio" href="/studio" aria-label={t(language, "home")}>
 					<Icon name="back" class="size-5" />
 					<span>{t(language, "bank")}</span>

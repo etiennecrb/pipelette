@@ -8,10 +8,9 @@ import { Refused } from "../../bank/refused.ts";
 import { LimitReached, type Spending } from "../../bank/spending.ts";
 import type { ChatSetting, Provider, TranscriptionSetting } from "../../config.ts";
 import type { Database } from "../../db/database.ts";
+import { hear } from "../../live/hearing.ts";
 import { type Match, Matcher } from "../../live/match.ts";
 import { Meaning } from "../../live/meaning.ts";
-import { readRecording } from "../../live/recording.ts";
-import { highestCost, transcribe } from "../../live/transcribe.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { ProviderFailed, type Send } from "../../shared/request.ts";
 import { compared, type SpokenLanguage, speech } from "../../shared/speech/index.ts";
@@ -40,35 +39,8 @@ export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 	const { db, spending, transcription, matcher, unmatched, send } = services;
 	// The fake never finds one: a made-up meaning would show a wrong card.
 	const meaning = typeof matcher === "object" ? new Meaning(matcher, send) : undefined;
-	/** The fake hears each card's word in turn. */
+	/** The made-up transcription hears each card's word in turn. */
 	let turn = 0;
-
-	async function hear(bytes: Uint8Array<ArrayBuffer>, cards: readonly Card[], language: SpokenLanguage) {
-		const recording = readRecording(bytes);
-		if (recording === undefined) {
-			throw new Refused("recordingWrong");
-		}
-		if (transcription === undefined) {
-			throw new Refused("transcriptionNone");
-		}
-		if (transcription === "fake") {
-			return cards.length === 0 ? "" : (cards[turn++ % cards.length]?.label ?? "");
-		}
-		const vocabulary = cards.flatMap(({ aliases }) => aliases);
-		try {
-			const most = highestCost(transcription, recording);
-			const { text } = await spending.pay("transcription", transcription.model, most, () =>
-				transcribe(transcription, { recording, language, vocabulary }, send),
-			);
-			return text;
-		} catch (error) {
-			if (!(error instanceof ProviderFailed)) {
-				throw error;
-			}
-			console.error("a phrase was not transcribed", error.message);
-			throw new Refused("hearFailed");
-		}
-	}
 
 	/** The cards for what was heard: those with its words, at once, or else those that mean it. */
 	async function cardsFor(
@@ -119,7 +91,11 @@ export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 		const settings = c.get("settings");
 		const language = settings.spokenLanguage;
 		const cards = activeCards(db);
-		const heard = await hear(new Uint8Array(await c.req.arrayBuffer()), cards, language);
+		const heard = await hear({ spending, transcription, send }, new Uint8Array(await c.req.arrayBuffer()), {
+			language,
+			vocabulary: cards.flatMap(({ aliases }) => aliases),
+			made: () => (cards.length === 0 ? "" : (cards[turn++ % cards.length]?.label ?? "")),
+		});
 		const match = await cardsFor(heard, cards, language);
 		if (match === undefined) {
 			unmatched.add(heard);
