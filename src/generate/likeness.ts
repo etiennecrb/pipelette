@@ -2,6 +2,7 @@
 // adult or a place changed shows another: it is offered again with the same scene, drawn anew (`Harness.restage`).
 
 import { activeCards, type Card } from "../bank/bank.ts";
+import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import { englishOf, saysTheSame } from "../recipe/english.ts";
 import { meantBy } from "../recipe/kin.ts";
@@ -28,10 +29,10 @@ import { batchOf, type Candidate, candidateOf, candidatesOf, isEdit, openBatches
 
 const line = (text: string) => onOneLine(text).toLowerCase();
 
-/** The concept that ships for `label`, if it is one of the starter's. */
-export function starterFor(label: string, language: SpokenLanguage): StarterConcept | undefined {
-	const normal = compared(label, language);
-	return starterConcepts(language).find((starter) => compared(starter.label, language) === normal);
+/** The concept that ships for the first of `words` that is the name of one of the starter's. */
+export function starterFor(words: readonly string[], language: SpokenLanguage): StarterConcept | undefined {
+	const byName = new Map(starterConcepts(language).map((starter) => [compared(starter.label, language), starter]));
+	return words.map((word) => byName.get(compared(word, language))).find((starter) => starter !== undefined);
 }
 
 /** The adult of `character` who looks like the one a starter's picture shows. */
@@ -77,14 +78,29 @@ export function starterFits(db: Database, concept: StarterConcept, language: Spo
 /** Where a card's picture comes from, when it is known: the scene it can be drawn from again. */
 export type Origin = { scene: CheckedScene; starter?: StarterConcept; candidate?: Candidate };
 
+/** `scene` as it may be drawn for `label`, or `undefined`: a card may have been given a word a child is never drawn for. */
+function drawableAs(label: string, text: string, withCharacter: boolean): CheckedScene | undefined {
+	try {
+		return sceneOf(label, text, withCharacter);
+	} catch (error) {
+		if (error instanceof Refused) {
+			return undefined;
+		}
+		throw error;
+	}
+}
+
 export function originOf(db: Database, card: Card, language: SpokenLanguage): Origin | undefined {
 	if (card.source === "starter") {
-		const starter = starterFor(card.label, language);
-		return starter === undefined ? undefined : { scene: sceneOf(starter.label, starter.scene, starter.child), starter };
+		// A card that was given another word still answers to the one it came with.
+		const starter = starterFor([card.label, ...card.aliases], language);
+		const scene = starter && drawableAs(card.label, starter.scene, starter.child);
+		return scene && { scene, starter };
 	}
 	const candidate = card.candidateId === null ? undefined : candidateOf(db, card.candidateId);
 	const row = candidate === undefined || candidate.sceneId === null ? undefined : sceneById(db, candidate.sceneId);
-	return row && { scene: sceneOf(card.label, row.text, row.withCharacter), candidate };
+	const scene = row && drawableAs(card.label, row.text, row.withCharacter);
+	return scene && { scene, candidate };
 }
 
 /**

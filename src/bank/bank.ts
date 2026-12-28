@@ -91,15 +91,23 @@ export function conceptOf(db: Database, id: number): Concept | undefined {
 	return row === undefined ? undefined : concept(row);
 }
 
-/** The concept `label` names, however it is spelt, or `undefined`. */
+/**
+ * The concept `label` leads to, however it is spelt: the one whose card answers to it, or else the one of that name. One
+ * word leads to one card, so a picture asked for with another word of a card is a picture for that card.
+ */
 export function findConcept(db: Database, label: string, language: SpokenLanguage): Concept | undefined {
 	const normal = compared(label, language);
-	const row = db.get<ConceptRow>(`${CONCEPT} WHERE normal = :normal`, { normal });
+	const row =
+		db.get<ConceptRow>(
+			`${CONCEPT} WHERE id = (SELECT concept_id FROM aliases JOIN cards ON cards.id = card_id
+				WHERE active = 1 AND aliases.normal = :normal)`,
+			{ normal },
+		) ?? db.get<ConceptRow>(`${CONCEPT} WHERE normal = :normal`, { normal });
 	return row === undefined ? undefined : concept(row);
 }
 
 /**
- * The concept `label` names, made if it is new. One that is there keeps its kind and its aliases. Without a `kind`, it
+ * The concept `label` leads to, made if there is none. One that is there keeps its kind and its aliases. Without a `kind`, it
  * is an action until someone or the writer says better.
  */
 export function keepConcept(
@@ -216,19 +224,25 @@ function cropText(crop: Crop | undefined, picture: { width: number; height: numb
 	return JSON.stringify({ x, y, size });
 }
 
-/** The active card, but `conceptId`'s own, that already answers to one of `aliases`. */
-function takenBy(db: Database, aliases: readonly string[], conceptId: number, language: SpokenLanguage) {
+/** The label of the active card, but `conceptId`'s own, that already answers to `alias`. */
+function takenBy(db: Database, alias: string, conceptId: number, language: SpokenLanguage): string | undefined {
+	return db.get<{ label: string }>(
+		`SELECT concepts.label FROM aliases JOIN cards ON cards.id = card_id JOIN concepts ON concepts.id = concept_id
+		 WHERE active = 1 AND aliases.normal = :normal AND concept_id <> :conceptId`,
+		{ normal: compared(alias, language), conceptId },
+	)?.label;
+}
+
+/** Refuses the words another card answers to, and says which: a word leads to one card. */
+function refuseTaken(db: Database, aliases: readonly string[], conceptId: number, language: SpokenLanguage): void {
 	for (const alias of aliases) {
-		const other = db.get<{ label: string }>(
-			`SELECT concepts.label FROM aliases JOIN cards ON cards.id = card_id JOIN concepts ON concepts.id = concept_id
-			 WHERE active = 1 AND aliases.normal = :normal AND concept_id <> :conceptId`,
-			{ normal: compared(alias, language), conceptId },
-		);
-		if (other !== undefined) {
-			return { alias, label: other.label };
+		const label = takenBy(db, alias, conceptId, language);
+		if (label !== undefined) {
+			throw compared(label, language) === compared(alias, language)
+				? new Refused("alreadyInBank", { label })
+				: new Refused("aliasTaken", { alias, label });
 		}
 	}
-	return undefined;
 }
 
 function writeAliases(db: Database, cardId: number, aliases: readonly string[], language: SpokenLanguage): void {
@@ -273,10 +287,7 @@ export function addCard(db: Database, added: NewCard, language: SpokenLanguage):
 			throw new Refused("alreadyInBank", { label: of.label });
 		}
 		const aliases = aliasesOf([of.label, ...of.aliases], language);
-		const taken = takenBy(db, aliases, of.id, language);
-		if (taken !== undefined) {
-			throw new Refused("aliasTaken", taken);
-		}
+		refuseTaken(db, aliases, of.id, language);
 		if (current !== undefined) {
 			archiveCard(db, current.id);
 		}
@@ -316,10 +327,7 @@ export function restoreCard(db: Database, id: number, language: SpokenLanguage):
 		if (activeCard(db, archived.conceptId) !== undefined) {
 			throw new Refused("alreadyInBank", { label: archived.label });
 		}
-		const taken = takenBy(db, archived.aliases, archived.conceptId, language);
-		if (taken !== undefined) {
-			throw new Refused("aliasTaken", taken);
-		}
+		refuseTaken(db, archived.aliases, archived.conceptId, language);
 		db.run("UPDATE cards SET archived_at = NULL WHERE id = :id", { id });
 		changeConceptAliases(db, archived.conceptId, archived.aliases, language);
 	});
@@ -333,12 +341,31 @@ export function changeAliases(db: Database, id: number, texts: readonly string[]
 			throw new Refused("gone");
 		}
 		const aliases = aliasesOf([changed.label, ...texts], language);
-		const taken = takenBy(db, aliases, changed.conceptId, language);
-		if (taken !== undefined) {
-			throw new Refused("aliasTaken", taken);
-		}
+		refuseTaken(db, aliases, changed.conceptId, language);
 		writeAliases(db, id, aliases, language);
 		changeConceptAliases(db, changed.conceptId, aliases, language);
+	});
+}
+
+/**
+ * Changes what one says for a card, and so the word under its picture. What was said before still shows it, so that a
+ * habit or a quick button goes on working. A word that another card answers to is refused.
+ */
+export function renameCard(db: Database, id: number, text: string, language: SpokenLanguage): void {
+	db.transaction(() => {
+		const renamed = cardOf(db, id);
+		if (renamed === undefined || renamed.archivedAt !== null) {
+			throw new Refused("gone");
+		}
+		const { conceptId, aliases, avoid } = renamed;
+		const label = labelOf(text, language);
+		refuseTaken(db, [label], conceptId, language);
+		const values = { conceptId, normal: compared(label, language) };
+		// A concept of that name without a card gives it up. No word has a "#", so nothing said ever leads there again.
+		db.run("UPDATE concepts SET normal = normal || '#' || id WHERE normal = :normal AND id <> :conceptId", values);
+		db.run("UPDATE concepts SET label = :label, normal = :normal WHERE id = :conceptId", { ...values, label });
+		changeAliases(db, id, aliases, language);
+		changeAvoid(db, conceptId, avoid, language);
 	});
 }
 
@@ -394,7 +421,7 @@ export function describeConcept(
 	db.run("UPDATE concepts SET kind = :kind WHERE id = :id AND kind_chosen = 0", { id, kind });
 	if (known.length <= 1) {
 		// A word that another card has would stop a picture nobody could then approve.
-		const free = aliases.filter((alias) => takenBy(db, [alias], id, language) === undefined);
+		const free = aliases.filter((alias) => takenBy(db, alias, id, language) === undefined);
 		changeConceptAliases(db, id, free, language);
 	}
 }

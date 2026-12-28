@@ -89,6 +89,8 @@ The writer says which words are abstract, and it can be wrong: draw it anyway th
 
 There is nothing to fill in. The words that lead to a card are found for you, and when no card has the words that were said, a model looks for one that means the same: "on va au jardin" shows "parc". That takes about a second, where a word of the card is instant, and it shows nothing when it hesitates.
 
+The word under a picture is **what you say to the child**. Change it on the card's page when you say it another way: what you said before still shows the card.
+
 A card's page says which words show it. **Change these words** opens two short lists:
 
 - **Also shows for**: a word or two of your family's own, such as the name you give a cuddly toy. One word leads to one card only.

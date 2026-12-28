@@ -413,6 +413,19 @@ test("a card's words are a few keywords, with those it never shows for, and no t
 	assert.equal((await post(`/studio/cards/${other}/words`, { ...words, avoid: [] })).status, 422);
 });
 
+test("a card is given another word on its page, and a ready picture that has one is not offered again", async () => {
+	const { get, post, db } = start({ adults: starterFamily("en") });
+	await post("/studio/starter", { label: ["dormir", "manger"] });
+	const id = activeCards(db).find(({ label }) => label === "dormir")?.id;
+	assert.equal((await post(`/studio/cards/${id}/name`, { label: "faire dodo" })).headers.get("hx-refresh"), "true");
+	assert.match((await get(`/studio/cards/${id}`)).text, /name="label" value="faire dodo"/);
+	assert.doesNotMatch((await get("/studio/starter")).text, /value="dormir"/);
+	assert.match((await get("/studio/new/known?label=dormir")).text, /“faire dodo” already has a card/);
+	const taken = await post(`/studio/cards/${id}/name`, { label: "manger" });
+	assert.equal(taken.status, 422);
+	assert.match(await taken.text(), /“manger” already has a picture/);
+});
+
 test("a long list fetches a picture only as one comes to it, and a cropped one stays cropped there", async () => {
 	const { get, post, db } = start({ adults: starterFamily("en") });
 	await post("/studio/starter", { label: ["dormir", "manger"] });

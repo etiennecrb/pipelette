@@ -2,12 +2,12 @@
 import "./instance.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeCard, addCard, keepConcept } from "../src/bank/bank.ts";
+import { activeCard, addCard, keepConcept, renameCard } from "../src/bank/bank.ts";
 import { keepPicture } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import type { Database } from "../src/db/database.ts";
 import { approve, batchOf, candidatesOf, reject } from "../src/generate/batches.ts";
-import { adultInsteadOf, outdatedCards, starterFits } from "../src/generate/likeness.ts";
+import { adultInsteadOf, originOf, outdatedCards, starterFits } from "../src/generate/likeness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import {
 	addRecipe,
@@ -178,6 +178,20 @@ test("a card's picture is changed on one thing, and a picture the family uploade
 	assert.throws(() => harness.changeCard(own.id, BY, "plus grand"), Refused);
 	assert.throws(() => harness.restage(own.id, BY), Refused);
 	assert.equal(draw.asked.length, 2);
+});
+
+test("what a ready picture shows is still known once its card has another word, unless no child is drawn for it", async () => {
+	const { db, harness } = bench({ images: images().provider });
+	const drink = addStarter(db, "boire");
+	const id = activeCard(db, drink)?.id ?? assert.fail();
+	renameCard(db, id, "un verre d’eau", "fr");
+	const origin = () => originOf(db, activeCard(db, drink) ?? assert.fail(), "fr");
+	assert.equal(origin()?.starter?.label, "boire");
+	await harness.settled(harness.changeCard(drink, BY, "le verre est vert"));
+	renameCard(db, id, "prendre son bain", "fr");
+	assert.equal(origin(), undefined);
+	assert.deepEqual(labels(db), [], "and the bank still opens");
+	assert.throws(() => harness.restage(drink, BY), Refused);
 });
 
 test("a picture changed, then drawn again, keeps what was changed in it", async () => {

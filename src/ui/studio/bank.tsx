@@ -1,6 +1,6 @@
 import type { Child } from "hono/jsx";
 import type { Card, Kind } from "../../bank/bank.ts";
-import { KINDS } from "../../bank/bank.ts";
+import { KINDS, LABEL_MAX } from "../../bank/bank.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { Family } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
@@ -242,6 +242,32 @@ function WordsDialog({ card, language }: { card: Card; language: Language }) {
 	);
 }
 
+/** What one says for the card, changed where it is read: it is saved as soon as one is done with it. */
+function CardName({ card, language }: { card: Card; language: Language }) {
+	return (
+		<form
+			hx-post={`/studio/cards/${card.id}/name`}
+			hx-trigger="change, submit"
+			hx-sync="this:drop"
+			hx-swap="none"
+			autocomplete="off"
+		>
+			<Field id="label" label={t(language, "concept")} hint={t(language, "cardNameHint")}>
+				<input
+					id="label"
+					class="input order-label"
+					type="text"
+					name="label"
+					value={card.label}
+					maxlength={LABEL_MAX}
+					required
+					enterkeyhint="done"
+				/>
+			</Field>
+		</form>
+	);
+}
+
 export function CardPage({
 	frame,
 	card,
@@ -323,6 +349,7 @@ export function CardPage({
 					)}
 				</div>
 				<div class="grid gap-8">
+					{active && <CardName card={card} language={language} />}
 					{active && canDraw && (
 						<section class="grid gap-3">
 							<SectionHead title={t(language, "cardChange")} text={t(language, "cardChangeText")} />

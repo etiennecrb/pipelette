@@ -23,6 +23,7 @@ import {
 	hasNoWords,
 	isKind,
 	keepConcept,
+	renameCard,
 	restoreCard,
 } from "../../bank/bank.ts";
 import { keepPicture, pictureOf, withoutMetadata } from "../../bank/pictures.ts";
@@ -177,6 +178,11 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		}
 		const earlier = earlierCards(db, card.conceptId).filter(({ id }) => id !== card.id);
 		return page(c, <CardPage frame={frameOf(c)} card={card} earlier={earlier} ways={waysOf(c, card)} />);
+	});
+
+	app.post("/studio/cards/:id/name", async (c) => {
+		renameCard(db, cardAt(c).id, field(await formOf(c), "label"), spoken(c));
+		return reload(c);
 	});
 
 	app.post("/studio/cards/:id/words", async (c) => {
@@ -468,7 +474,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		if (drawn) {
 			harness.retry(id, c.get("person"));
 		} else {
-			harness.order({ label, by: c.get("person") });
+			harness.order({ label, conceptId: id, by: c.get("person") });
 		}
 		return onItsWay(c, id);
 	});
