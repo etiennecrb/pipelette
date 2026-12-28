@@ -6,7 +6,7 @@ import { activeCard, addCard, keepConcept, renameCard } from "../src/bank/bank.t
 import { keepPicture } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import type { Database } from "../src/db/database.ts";
-import { approve, batchOf, candidatesOf, reject } from "../src/generate/batches.ts";
+import { approve, batchOf, candidatesOf } from "../src/generate/batches.ts";
 import { adultInsteadOf, originOf, outdatedCards, starterFits } from "../src/generate/likeness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import {
@@ -150,7 +150,6 @@ test("a ready picture fits the family it shows, and is drawn again for any other
 	await harness.settled(batch);
 	assert.match(draw.asked[0]?.prompt ?? "", /6-year-old boy with red curls/);
 	assert.equal(draw.asked[0]?.pictures.length, 2);
-	reject(db, candidatesOf(db, batch)[0]?.id ?? 0, BY, undefined);
 });
 
 test("a card's picture is changed on one thing, and a picture the family uploaded is never sent", async () => {

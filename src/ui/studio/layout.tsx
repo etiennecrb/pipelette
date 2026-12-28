@@ -37,7 +37,7 @@ export type At = "/studio" | "/studio/family" | "/studio/settings";
 export const STUDIO_SCRIPTS = ["/vendor/htmx.min.js", "/app/crop.js", "/app/studio.js"];
 
 /** What the day has cost, against the most it may. */
-export function Gauge({ frame, oob }: { frame: Frame; oob?: boolean }) {
+function Gauge({ frame }: { frame: Frame }) {
 	const { language, spent } = frame;
 	const [today, limit] = [dollars(spent.today, language), dollars(spent.limit, language)];
 	return (
@@ -46,7 +46,6 @@ export function Gauge({ frame, oob }: { frame: Frame; oob?: boolean }) {
 			class="gauge"
 			href="/studio/settings#spending"
 			data-full={spent.today >= 0.9 * spent.limit ? "true" : undefined}
-			hx-swap-oob={oob === true ? "true" : undefined}
 			title={t(language, "gaugeTip")}
 		>
 			{t(language, "gauge", { today, limit })}
@@ -55,9 +54,9 @@ export function Gauge({ frame, oob }: { frame: Frame; oob?: boolean }) {
 }
 
 /** How many concepts wait for a person to choose among their pictures. */
-export function Waiting({ count, language, oob }: { count: number; language: Language; oob?: boolean }) {
+function Waiting({ count, language }: { count: number; language: Language }) {
 	return (
-		<span id="to-review" class="count" hidden={count === 0} hx-swap-oob={oob === true ? "true" : undefined}>
+		<span id="to-review" class="count" hidden={count === 0}>
 			{count}
 			<span class="sr-only"> {t(language, "showWaiting")}</span>
 		</span>
@@ -120,13 +119,12 @@ export function Studio({
 	at: At;
 	/** The page has the whole width, and arranges it itself. */
 	wide?: boolean;
-	/** What the page needs besides what every page of the studio has. */
 	scripts?: readonly string[];
 	children?: Child;
 }) {
 	const { language, fakes } = frame;
 	return (
-		<Page title={title} language={language} scripts={[...STUDIO_SCRIPTS, ...scripts]} class="studio">
+		<Whole frame={frame} title={title} scripts={scripts}>
 			<Menu frame={frame} at={at} />
 			{fakes && (
 				<p class="demo">
@@ -134,8 +132,7 @@ export function Studio({
 				</p>
 			)}
 			<main data-wide={wide ? "true" : undefined}>{children}</main>
-			<Notices language={language} />
-		</Page>
+		</Whole>
 	);
 }
 
@@ -160,14 +157,36 @@ export function Tabs({
 
 /** A page that stands alone, before the studio can be used: no menu, one thing to do. */
 export function Bare({ frame, title, children }: { frame: Frame; title: string; children?: Child }) {
-	const { language, appName } = frame;
 	return (
-		<Page title={title} language={language} scripts={STUDIO_SCRIPTS} class="studio">
+		<Whole frame={frame} title={title}>
 			<header class="mx-auto flex w-full max-w-4xl items-center gap-2.5 px-4 pt-5 text-lg font-semibold md:px-8">
 				<img class="size-9" src="/icon.svg" alt="" />
-				{appName}
+				{frame.appName}
 			</header>
 			<main data-bare>{children}</main>
+		</Whole>
+	);
+}
+
+/**
+ * What every page of the studio is made of. By itself, it is a page that has the whole screen for one thing to do: no
+ * menu, and its own way out.
+ */
+export function Whole({
+	frame: { language },
+	title,
+	scripts = [],
+	children,
+}: {
+	frame: Frame;
+	title: string;
+	/** What the page needs besides what every page of the studio has. */
+	scripts?: readonly string[];
+	children?: Child;
+}) {
+	return (
+		<Page title={title} language={language} scripts={[...STUDIO_SCRIPTS, ...scripts]} class="studio">
+			{children}
 			<Notices language={language} />
 		</Page>
 	);
@@ -441,34 +460,6 @@ export function Check({
 	);
 }
 
-/** One way to go on from a picture: what it does is said before it is done. */
-export function Way({
-	icon,
-	title,
-	text,
-	main = false,
-	...button
-}: {
-	icon: IconName;
-	title: string;
-	text: string;
-	main?: boolean;
-	"data-open"?: string;
-	"hx-post"?: string;
-	"hx-target"?: string | undefined;
-	"hx-swap"?: string | undefined;
-}) {
-	return (
-		<button class="way" type="button" data-main={main ? "true" : undefined} hx-disabled-elt="this" {...button}>
-			<Icon name={icon} class="size-5" />
-			<span class="grid gap-0.5">
-				<span class="font-medium">{title}</span>
-				<span class="text-sm text-muted-foreground">{text}</span>
-			</span>
-		</button>
-	);
-}
-
 /** Something worth knowing, in a sentence, with the page to go to for it. */
 export function Notice({
 	text,
@@ -685,21 +676,5 @@ export function CropDialog({
 				</div>
 			</form>
 		</Dialog>
-	);
-}
-
-/** Opens the dialog that crops a picture, from the corner of that picture. */
-export function CropButton({ dialog, language }: { dialog: string; language: Language }) {
-	return (
-		<button
-			class="btn absolute end-3 top-3 bg-card/90"
-			data-variant="outline"
-			data-size="sm"
-			type="button"
-			data-open={dialog}
-		>
-			<Icon name="crop" />
-			{t(language, "crop")}
-		</button>
 	);
 }

@@ -18,8 +18,8 @@ The main decisions behind Pipelette, each with its reason. How each one is carri
 - **Migrations go forward only**, each tested on a database of the version before.
 - **Pages rendered on the server**, with htmx and a little script for the microphone, the keyboard, the crop and the card one opens. There is no state in the browser worth losing, no bundler, and a CSP that allows nothing inline and nothing from elsewhere.
 - **A phone installs it from the browser**, with its own icon and the whole screen. The icon opens on the half of the app it was added from, and the other half opens in the same window: a page that the manifest left out would open in a browser over the app. It has no service worker: every picture is at home, and a page kept on the phone would show a bank that is no longer the one there is.
-
 - **The bank is one page.** The pictures to choose from, the cards that show the family as before, the pictures that come with the app and the cards taken out are filters of it, not pages to know of, and a search looks in them all. A card opens beside the others and leaves them where they were. Nothing on it has to be saved: each change is kept as it is made.
+- **Choosing has the whole screen, and leads on.** One word at a time, no menu, and one click under the picture to keep. A decision or a request opens the next word that waits, since pictures take a while and a parent has a minute. No click asks whether one is sure: what it did is said, and one more click takes it back.
 
 ## Two halves
 
@@ -109,7 +109,7 @@ What a model writes is untrusted: it is read against a schema, cut to a length, 
 
 ## Abstract words
 
-The bank is for what can be seen: actions above all, even complex ones, then places and objects. "Encore" or "attends" have no scene, and an adult says them better with a sign, such as those of the LSF, the French sign language. The studio is not made to draw signs: a wrong one would teach the child something false, and nothing here can check it. So a word the writer finds abstract stops before anything is drawn, and the studio suggests a sign. It refuses nothing, since the writer can be wrong: a person may have it drawn all the same, as the child making a gesture, which is no sign of a language.
+The bank is for what can be seen: actions above all, even complex ones, then places and objects. "Encore" or "attends" have no scene, and an adult says them better with a sign, such as those of the LSF, the French sign language. The studio is not made to draw signs: a wrong one would teach the child something false, and nothing here can check it. So a word the writer finds abstract stops before anything is drawn, and waits in the bank with that suggestion, until a person drops it. It refuses nothing, since the writer can be wrong: a person may have it drawn all the same, as the child making a gesture, which is no sign of a language.
 
 The studio once took pictograms from ARASAAC for these words. They were in another style than the rest of the bank, under a licence that is not the repository's. A card made from one stays, with its credit, and is still never sent to a model.
 

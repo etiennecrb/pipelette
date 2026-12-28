@@ -38,6 +38,8 @@ export type Waiting = {
 	card: Card | undefined;
 	slots: readonly Idea[];
 	drawing: boolean;
+	/** A sign may say it better: nothing is drawn until a person says so. */
+	abstract: boolean;
 };
 
 /** What the cards can be ticked from. */
@@ -140,7 +142,7 @@ export function TickAll({
 
 /** New pictures of a concept, as small as they fit, with what to do about them: one beside the card's, if it has one. */
 function WaitingTile({ one, language }: { one: Waiting; language: Language }) {
-	const { id, label, card, slots, drawing } = one;
+	const { id, label, card, slots, drawing, abstract } = one;
 	const news = slots.flatMap(({ shot }) => (shot?.shown === undefined ? [] : [shot.shown]));
 	const shown = card === undefined ? news.slice(0, 3) : [card, ...news.slice(0, 1)];
 	const busy = drawing ? slots.find(isBusy) : undefined;
@@ -153,9 +155,9 @@ function WaitingTile({ one, language }: { one: Waiting; language: Language }) {
 					<ListedPicture shown={one} label="" class="size-full" />
 				))}
 				{!drawing && <span class="tile-act">{t(language, act)}</span>}
-				{drawing && (
-					<span class="tile-step">
-						<span>{t(language, STEP_TEXT[busy?.step ?? "drawing"])}</span>
+				{(drawing || abstract) && (
+					<span class="tile-step" data-still={abstract ? "true" : undefined}>
+						<span>{t(language, abstract ? "tileAbstract" : STEP_TEXT[busy?.step ?? "drawing"])}</span>
 					</span>
 				)}
 			</span>

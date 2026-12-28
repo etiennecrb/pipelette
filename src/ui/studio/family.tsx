@@ -22,7 +22,7 @@ import {
 	Tabs,
 } from "./layout.tsx";
 import { ChildFields, PersonFields, PlaceFields } from "./people.tsx";
-import { NoPicture, Paused, type ReviewView } from "./review.tsx";
+import { type BatchView, NoPicture, Paused } from "./review.tsx";
 
 /** An adult of the family, or another child: the segment of their addresses. */
 export const ROLE_PATH = { adult: "adults", sibling: "siblings" } as const satisfies Record<Role, string>;
@@ -472,7 +472,7 @@ export function Portraits({
 	language,
 }: {
 	draftId: number;
-	view: ReviewView["batches"][number];
+	view: BatchView;
 	version: string;
 	/** The daily limit, which a paused batch may name. */
 	limit: number;

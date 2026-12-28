@@ -1,5 +1,5 @@
 // Uses the whole app in a real browser, as a family would on its first day, on the fakes: the first steps, a picture
-// asked for, changed and approved, a family that changes, then the live display hearing its phrase. It takes a picture
+// asked for, changed and kept, a family that changes, then the live display hearing its phrase. It takes a picture
 // of each page at desktop width and at 390 px, in screenshots/, and fails on an error in the page, a refused script or
 // style, a page wider than the screen, or a button cut off. `npm run check:browser`, or with APP_URL to use an app that
 // already runs, on an empty database.
@@ -46,8 +46,10 @@ const context = await browser.newContext({ baseURL: url, locale: "fr-FR", viewpo
 const page = await context.newPage();
 page.setDefaultTimeout(10_000);
 page.on("pageerror", (error) => problems.push(`${page.url()}: ${error.message}`));
+/** The server is asked for what it refuses, which the browser logs as an error. */
+let refusing = false;
 page.on("console", (message) => {
-	if (message.type() === "error") {
+	if (message.type() === "error" && !(refusing && message.text().includes("422"))) {
 		problems.push(`${page.url()}: ${message.text()}`);
 	}
 });
@@ -71,9 +73,11 @@ async function shoot(name, widths = WIDTHS) {
 					while (getComputedStyle(around).display === "contents") {
 						around = around.parentElement;
 					}
-					const { paddingRight } = getComputedStyle(around);
+					const { paddingRight, overflowX } = getComputedStyle(around);
 					const end = around.getBoundingClientRect().right - Number.parseFloat(paddingRight);
-					const out = getComputedStyle(one).position !== "absolute" && one.getBoundingClientRect().right > end + 1;
+					// What slides sideways goes on under the edge.
+					const placed = getComputedStyle(one).position !== "absolute" && overflowX !== "auto";
+					const out = placed && one.getBoundingClientRect().right > end + 1;
 					return one.checkVisibility() && (one.scrollWidth > one.clientWidth + 1 || out);
 				})
 				.map((one) => one.textContent),
@@ -99,10 +103,10 @@ const link = (name) => page.getByRole("link", { name, exact: true });
 /** Waits for every picture that was asked for on this page to be there, and for htmx to have settled it. */
 const drawn = () =>
 	page.waitForFunction(
-		() => document.querySelector("#batches [aria-busy=true], .htmx-added, .htmx-settling, .htmx-request") === null,
+		() => document.querySelector("#ideas [aria-busy=true], .htmx-added, .htmx-settling, .htmx-request") === null,
 	);
-const count = (wanted) =>
-	page.waitForFunction((wanted) => document.querySelectorAll("#batches > section").length === wanted, wanted);
+/** What the studio said last, over the page. */
+const told = (text) => page.locator("#told", { hasText: text }).waitFor();
 const open = page.locator("dialog[open]");
 
 /** The first steps, before which there is no studio. */
@@ -161,51 +165,133 @@ async function firstSteps() {
 	await shoot("05-start-done");
 }
 
-/** One picture after another: typed, drawn, changed, described, rejected, cropped, added. */
+/** Opens the page where one chooses among the pictures of `word`, from the bank, once they are there. */
+async function choose(word) {
+	await page.waitForURL("**/studio");
+	await page.locator("#waiting a[data-waits=ready]", { hasText: word }).click();
+	await page.waitForURL("**/studio/concepts/*");
+	await drawn();
+}
+
+/** One word after another: typed, drawn, changed, described, kept, taken back, then cropped on its card. */
 async function pictures() {
+	const word = "sauter dans les flaques";
 	await page.goto("/studio/new");
 	await page.getByLabel("Ce que tu dis à l’enfant").fill("dormir");
 	await page.locator("#known a").first().waitFor();
-	await page.getByLabel("Ce que tu dis à l’enfant").fill("sauter dans les flaques");
+	await page.getByLabel("Ce que tu dis à l’enfant").fill(word);
 	await page.locator("#known a").waitFor({ state: "detached" });
 	await shoot("06-new");
 	await button("Dessiner").click();
 	await page.waitForURL("**/studio/concepts/*");
 	await drawn();
-	const waiting = page.locator(".slot[data-candidate]:not([data-decision])");
-	assert.equal(await waiting.count(), 3);
-	await shoot("07-pictures");
+	const ideas = page.locator(".idea");
+	const keep = page.getByRole("button", { name: "Garder celle-ci" });
+	assert.deepEqual([await ideas.count(), await keep.count()], [3, 3]);
+	await shoot("07-choose");
+	await onePictureAtATime();
 
-	// The button beside never changes colour under the pointer.
-	const add = waiting.first().locator("[data-key=a]");
-	const colour = () => add.evaluate((one) => getComputedStyle(one).backgroundColor);
-	const before = await colour();
-	await waiting.first().locator("[data-key=r]").hover();
-	assert.equal(await colour(), before);
-
-	await waiting.first().locator("[data-key=m]").click();
+	// What is asked for leads back to the bank, where the pictures wait once they are there.
+	await button("Modifier un détail").first().click();
 	await open.getByLabel("Avec tes mots").fill("les bottes sont vertes");
 	await shoot("08-change");
 	await open.getByRole("button", { name: "Modifier l’image" }).click();
-	await count(2);
-	await drawn();
-	await page.getByRole("button", { name: "Décrire l’image que je veux" }).click();
+	await told("se dessine");
+	await choose(word);
+	await page.getByText("Modifiée : « les bottes sont vertes »").waitFor();
+	assert.equal(await ideas.count(), 4, "those from before are still there");
+	await button("Décrire l’image que je veux").click();
 	await shoot("09-describe");
-	await open.locator("textarea").fill("Vu de dos, avec Papa et Grand frère, sous la pluie");
+	// What is refused says why in the dialog, over which nothing shows, until one changes it.
+	const problem = open.locator(".dialog-problem");
+	refusing = true;
+	await open.locator("textarea").fill("elle est toute nue");
 	await open.getByRole("button", { name: "Dessiner cette image" }).click();
-	await count(3);
-	await drawn();
-	await page.getByRole("button", { name: "Dessiner 3 nouvelles images" }).click();
-	await count(4);
-	await drawn();
+	await problem.waitFor();
+	await shoot("39-refused");
+	refusing = false;
+	await open.locator("textarea").fill("Vu de dos, avec Papa et Grand frère, sous la pluie");
+	assert.equal(await problem.count(), 0);
+	await open.getByRole("button", { name: "Dessiner cette image" }).click();
+	await choose(word);
+	await page.setViewportSize(WIDTHS.phone);
+	const widths = await ideas.evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().width)));
+	assert.equal(new Set(widths).size, 1, "each is as large as the others, however many there are");
+	await shoot("10-choose-again");
+	await button("Dessiner 3 nouvelles images").click();
+	await choose(word);
+	assert.equal(await ideas.count(), 8);
 
-	await waiting.first().focus();
-	await page.keyboard.press("r");
-	await page.locator("[data-decision=rejected]").waitFor();
-	await shoot("10-rejected");
+	// One click keeps one, and another takes that back.
+	await keep.nth(1).click();
+	await page.waitForURL("**/studio");
+	await told("est dans la banque");
+	await button("Annuler").click();
+	await page.waitForURL("**/studio/concepts/*");
+	await keep.nth(1).click();
+	await page.waitForURL("**/studio");
+	await page.locator("#cards a", { hasText: word }).click();
+	await crop();
 
-	const chosen = waiting.first();
-	await chosen.getByRole("button", { name: "Recadrer" }).click();
+	// Its card, beside the bank: each word is kept as it is added.
+	for (const [label, word] of [
+		["Les mots qui l’affichent", "saute dans les flaques"],
+		["Ne s’affiche jamais pour", "flaque d’huile"],
+	]) {
+		await page.getByLabel(label).fill(word);
+		const kept = page.waitForResponse("**/words");
+		await page.keyboard.press("Enter");
+		assert.ok((await kept).ok());
+	}
+	await page.reload();
+	assert.match((await page.locator(".word-chip").allTextContents()).join(), /saute dans les flaques.*flaque d’huile/s);
+	await shoot("13-card");
+
+	// Another picture of a word the child knows is compared with it, and changes nothing until a person says so.
+	await button("Dessiner 3 nouvelles images").click();
+	await choose(word);
+	await page.getByText("Ton enfant connaît l’image actuelle.").waitFor();
+	await shoot("12-compare");
+	// The card stays as it is in one click, once nothing more is on its way.
+	const stay = page.getByRole("button", { name: /^(Garder|Conserver)/ }).filter({ visible: true });
+	const asks = (isAsking) => page.locator("#poll").evaluate((poll, on) => poll.toggleAttribute("hx-get", on), isAsking);
+	for (const viewport of Object.values(WIDTHS)) {
+		await page.setViewportSize(viewport);
+		assert.equal(await stay.count(), 1);
+		await asks(true);
+		assert.equal(await stay.count(), 0);
+		await asks(false);
+	}
+	await page.setViewportSize(WIDTHS.desktop);
+	await page.goto("/studio?show=waiting");
+	await shoot("14-to-choose");
+	await dialogStays();
+}
+
+/** On a phone, one picture is in sight at a time, and the button at the bottom is the one that keeps it. */
+async function onePictureAtATime() {
+	await page.setViewportSize(WIDTHS.phone);
+	const keep = page.getByRole("button", { name: "Garder celle-ci" });
+	/** Waits for the picture at `place` to be the one in sight, against the side of the screen. */
+	const seen = (place) =>
+		page.waitForFunction((place) => {
+			const idea = document.querySelectorAll(".idea")[place];
+			const thumb = document.querySelector("[data-see][aria-current=true]");
+			const there = Math.abs(idea.getBoundingClientRect().left - 16) < 2;
+			return there && idea.hasAttribute("data-seen") && thumb.dataset.see === idea.id;
+		}, place);
+	await seen(0);
+	assert.equal(await keep.filter({ visible: true }).count(), 1);
+	await page.locator("[data-see]").nth(1).click();
+	await seen(1);
+	assert.equal(await keep.filter({ visible: true }).count(), 1);
+	await page.screenshot({ path: join(OUT, "11-choose-second-phone.png") });
+	await page.setViewportSize(WIDTHS.desktop);
+}
+
+/** The square a card keeps of its picture: with the mouse, two fingers and the keyboard. */
+async function crop() {
+	await button("Recadrer").click();
 	const stage = open.locator(".cropper-stage");
 	const frame = () => stage.getAttribute("viewBox");
 	const seen = [await frame()];
@@ -239,30 +325,11 @@ async function pictures() {
 	});
 	await stage.focus();
 	await changes("so does a key", () => page.keyboard.press("+"));
-	await shoot("11-crop");
+	await shoot("24-crop");
+	const kept = page.waitForResponse("**/crop");
 	await open.getByRole("button", { name: "Garder ce cadrage" }).click();
-	await chosen.getByRole("button", { name: "Ajouter à la banque" }).click();
-	await page.waitForURL("**?added=1");
-	await shoot("12-added");
-
-	// Its card, beside the bank: each word is kept as it is added.
-	await page.locator("main a[href^='/studio/cards/']").first().click();
-	await page.waitForURL("**/studio/cards/*");
-	for (const [label, word] of [
-		["Les mots qui l’affichent", "saute dans les flaques"],
-		["Ne s’affiche jamais pour", "flaque d’huile"],
-	]) {
-		await page.getByLabel(label).fill(word);
-		const kept = page.waitForResponse("**/words");
-		await page.keyboard.press("Enter");
-		assert.ok((await kept).ok());
-	}
-	await page.reload();
-	assert.match((await page.locator(".word-chip").allTextContents()).join(), /saute dans les flaques.*flaque d’huile/s);
-	await shoot("13-card");
-	await page.goto("/studio?show=waiting");
-	await shoot("14-to-choose");
-	await dialogStays();
+	assert.ok((await kept).ok());
+	await open.waitFor({ state: "detached" });
 }
 
 /** A page that goes on asking for itself, as it does while a picture is drawn, leaves an open dialog where it is. */
@@ -275,11 +342,11 @@ async function dialogStays() {
 	const path = new URL(page.url()).pathname;
 	await page.route(`**${path}`, async (route) => {
 		const response = await route.fetch();
-		const asks = `<div hx-get="${path}/changes?seen=&last=0" hx-trigger="every 200ms" hx-swap="none"></div></main>`;
+		const asks = `<div hx-get="${path}/changes?seen=" hx-trigger="every 200ms" hx-swap="none"></div></main>`;
 		await route.fulfill({ response, body: (await response.text()).replace("</main>", asks) });
 	});
 	await page.reload();
-	await page.locator("[data-key=m]").first().click();
+	await button("Modifier un détail").first().click();
 	const title = page.locator("dialog[open] h2");
 	await title.waitFor();
 	await page.waitForTimeout(500);
@@ -442,7 +509,7 @@ async function rest() {
 	await button("Dessiner").click();
 	await page.waitForURL("**/studio/concepts/*");
 	await page.getByText("C’est un mot abstrait").waitFor();
-	assert.equal(await page.locator(".slot").count(), 0);
+	assert.equal(await page.locator(".idea").count(), 0);
 	await shoot("28-abstract");
 	await page.getByRole("link", { name: "Importer une image" }).click();
 	assert.equal(await page.getByLabel("Ce que tu dis à l’enfant").inputValue(), "encore");

@@ -1,7 +1,7 @@
 // The rows of the generation: batches, their scenes and their candidates. The harness (`harness.ts`) moves them on, the
 // studio shows them, and what a person decides is written here.
 
-import type { Card, Crop } from "../bank/bank.ts";
+import type { Card } from "../bank/bank.ts";
 import { addCard, takeBackCard } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
@@ -222,8 +222,8 @@ const FAILURE_MS = 7 * 24 * 60 * 60 * 1000;
 export type ToReview = { id: number; label: string; drawing: boolean };
 
 /**
- * The concepts that wait for a person, the latest first: pictures to decide on, or a try that stopped or gave none. A
- * word a person was told to sign does not wait: they may well leave it there.
+ * The concepts that wait for a person, the latest first: pictures to decide on, a word that a sign would say better, or
+ * a try that stopped or gave none.
  */
 export function toReview(db: Database, at: number = Date.now()): ToReview[] {
 	return db
@@ -237,9 +237,9 @@ export function toReview(db: Database, at: number = Date.now()): ToReview[] {
 						WHERE seen.batch_id = batches.id AND seen.picture_id IS NOT NULL)) AS failed
 			 FROM batches JOIN concepts ON concepts.id = batches.concept_id
 				LEFT JOIN candidates ON candidates.batch_id = batches.id
-			 WHERE NOT ${CLOSED} AND batches.problem IS NOT :suggestion
+			 WHERE NOT ${CLOSED}
 			 GROUP BY concepts.id HAVING undecided OR unfinished OR failed ORDER BY max(batches.id) DESC`,
-			{ since: new Date(at - FAILURE_MS).toISOString(), suggestion: SUGGESTION },
+			{ since: new Date(at - FAILURE_MS).toISOString() },
 		)
 		.map(({ id, label, drawing }) => ({ id, label, drawing: drawing === 1 }));
 }
@@ -251,7 +251,7 @@ export const toChoose = (db: Database): ToReview[] => toReview(db).filter(({ dra
 export function approve(
 	db: Database,
 	id: number,
-	{ by, crop, replace }: { by: string; crop?: Crop; replace: boolean },
+	{ by, replace }: { by: string; replace: boolean },
 	language: SpokenLanguage,
 ): number {
 	return db.transaction(() => {
@@ -270,7 +270,6 @@ export function approve(
 				by,
 				replace,
 				recipeVersion: batch.recipeVersion ?? undefined,
-				crop,
 			},
 			language,
 		);
@@ -360,27 +359,6 @@ export function chooseCharacter(db: Database, draftId: number, candidateId: numb
 		}
 		return version;
 	});
-}
-
-/** A person rejects a candidate, for a reason they picked. Its picture stays, to compare. */
-export function reject(db: Database, id: number, by: string, reason: Defect | undefined): void {
-	const changed = db.run(
-		`UPDATE candidates SET decision = 'rejected', reason = :reason, decided_by = :by, decided_at = :now
-		 WHERE id = :id AND state = 'ready' AND decision IS NOT 'approved'`,
-		{ id, by, reason: reason ?? null, now: now() },
-	);
-	if (changed === 0) {
-		throw new Refused("gone");
-	}
-}
-
-/** Takes a rejection back: the picture waits again. */
-export function reconsider(db: Database, id: number): void {
-	db.run(
-		`UPDATE candidates SET decision = NULL, reason = NULL, decided_by = NULL, decided_at = NULL
-		 WHERE id = :id AND decision = 'rejected'`,
-		{ id },
-	);
 }
 
 /** How long what a person lent to draw from, a photo or a drawing, waits for them to decide. */

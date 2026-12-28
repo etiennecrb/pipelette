@@ -1,11 +1,10 @@
 // What the studio's routes share: what every page is drawn with, and what a page shows of the pictures being made.
 
 import { createHash } from "node:crypto";
-import { activeCard, activeCards, type Concept, type Crop, cardsTakenOut } from "../../bank/bank.ts";
+import { activeCards, type Crop, cardsTakenOut } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
 import {
 	type Batch,
-	batchesOf,
 	type Candidate,
 	candidateOf,
 	candidatesOf,
@@ -22,7 +21,7 @@ import { compared } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
 import type { Frame } from "../../ui/studio/layout.tsx";
 import type { StarterView } from "../../ui/studio/others.tsx";
-import type { BatchView, Idea, ReviewView } from "../../ui/studio/review.tsx";
+import type { BatchView, Idea } from "../../ui/studio/review.tsx";
 import { type Context, field, idOf } from "../http.ts";
 import type { Services } from "../services.ts";
 
@@ -108,28 +107,6 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		return recipe;
 	}
 
-	function reviewOf(concept: Concept, language: Language): ReviewView {
-		const batches = batchesOf(db, concept.id).map((batch) => batchView(batch, language));
-		const versions = new Map<string, string>();
-		for (const view of batches) {
-			versions.set(`head-${view.batch.id}`, short([view.batch.state, view.batch.problem]));
-			for (const slot of slotsOf(view)) {
-				versions.set(slot.id, versionOf(slot));
-			}
-		}
-		return {
-			concept,
-			card: activeCard(db, concept.id),
-			batches,
-			more: harness.moreFor(concept.id),
-			hasPhoto: batches.some(({ batch }) => batch.photoId !== null),
-			canDraw: harness.images !== undefined && isStarted(),
-			waiting: toReview(db).some(({ id }) => id === concept.id),
-			limit: spending.limit,
-			versions,
-		};
-	}
-
 	/** The concepts that come with the app and that nobody had yet: neither in the bank or out of it, nor being drawn. */
 	function starterView(c: Context): StarterView {
 		const language = spoken(c);
@@ -162,7 +139,6 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		openSlots,
 		isStarted,
 		recipeNow,
-		reviewOf,
 		starterView,
 		companyIn,
 	};

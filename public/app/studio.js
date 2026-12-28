@@ -19,10 +19,34 @@ function show(notice, ms) {
 		notice.hidden = true;
 	}, ms);
 }
+/** Says what went wrong: over the page, or in the dialog that hides it, just above what one can do there. */
 function warn(text) {
-	problem.textContent = text;
-	show(problem, 9000);
+	const dialog = document.querySelector("dialog[open]");
+	if (dialog === null) {
+		problem.textContent = text;
+		show(problem, 9000);
+		return;
+	}
+	forget(dialog);
+	const note = document.createElement("p");
+	note.className = "dialog-problem";
+	note.role = "alert";
+	note.textContent = text;
+	const acts = dialog.querySelector("footer");
+	if (acts === null) {
+		dialog.firstElementChild.append(note);
+	} else {
+		acts.before(note);
+	}
+	note.scrollIntoView({ block: "nearest" });
 }
+/** What went wrong in `dialog` is no longer worth saying: one tries again, or gives up. */
+function forget(dialog) {
+	dialog?.querySelector(".dialog-problem")?.remove();
+}
+document.addEventListener("input", ({ target }) => forget(target.closest("dialog")));
+document.addEventListener("htmx:beforeRequest", ({ target }) => forget(target.closest("dialog")));
+document.addEventListener("close", ({ target }) => forget(target), true);
 
 // htmx swaps no refused answer: what the server says is shown here, as text.
 document.addEventListener("htmx:responseError", ({ detail }) => warn(detail.xhr.responseText));
@@ -307,10 +331,22 @@ function removed(person, out) {
 	guard(person);
 }
 
+/** With a mouse there is a keyboard. A phone has its own, which hides half of what one opens. */
+const hasKeyboard = matchMedia("(hover: hover) and (pointer: fine)").matches;
+/** Opens a dialog, with the focus in its field, or on its title where that would bring a keyboard over it. */
+function openDialog(dialog) {
+	dialog.showModal();
+	const title = dialog.querySelector("h2");
+	if (!hasKeyboard && title !== null) {
+		title.tabIndex = -1;
+		title.focus();
+	}
+}
+
 let added = 0;
 /** What a button of the page does, by the attribute it has. */
 const ACTIONS = {
-	open: (button) => document.getElementById(button.dataset.open).showModal(),
+	open: (button) => openDialog(document.getElementById(button.dataset.open)),
 	close: (button) => button.closest("dialog").close(),
 	add(button) {
 		const piece = document.getElementById(button.dataset.add).content.cloneNode(true);
@@ -369,38 +405,13 @@ document.addEventListener("click", ({ target }) => {
 		}
 	}
 });
-// A dialog that asked for a picture closes once it is on its way.
-document.addEventListener("htmx:afterRequest", ({ detail }) => {
-	if (detail.successful && detail.elt.matches("form[data-closes]")) {
-		detail.elt.closest("dialog").close();
-		detail.elt.reset();
-	}
-});
 
-/** Moves to the picture before or after, or to the first. */
-function move(by) {
-	const all = [...document.querySelectorAll("[data-candidate]")];
-	const at = all.indexOf(document.activeElement.closest("[data-candidate]"));
-	const next = all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + by))];
-	next?.focus();
-	next?.scrollIntoView({ block: "nearest" });
+// A phone's keyboard comes over the page: what is at the bottom of the screen stands on it.
+const sight = window.visualViewport;
+function standOnKeyboard() {
+	// Seen from nearer, what is out of sight is not under a keyboard.
+	const hidden = sight.scale > 1.01 ? 0 : window.innerHeight - sight.height - sight.offsetTop;
+	document.documentElement.style.setProperty("--keyboard", `${Math.max(0, Math.round(hidden))}px`);
 }
-
-document.addEventListener("keydown", (event) => {
-	const { target, key } = event;
-	const typing = target.matches("input:not([type=checkbox]), textarea, select") || target.closest("dialog") !== null;
-	if (typing || event.ctrlKey || event.metaKey || event.altKey) {
-		return;
-	}
-	if (key === "ArrowRight" || key === "ArrowLeft") {
-		move(key === "ArrowRight" ? 1 : -1);
-		return;
-	}
-	const button = /^[amr]$/i.test(key)
-		? target.closest("[data-candidate]")?.querySelector(`[data-key=${key.toLowerCase()}]`)
-		: undefined;
-	if (button) {
-		event.preventDefault();
-		button.click();
-	}
-});
+sight?.addEventListener("resize", standOnKeyboard);
+sight?.addEventListener("scroll", standOnKeyboard);

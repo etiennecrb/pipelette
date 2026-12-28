@@ -1,0 +1,232 @@
+// Where a person decides on the new pictures of a word: what the page shows, and what each click on it does. A decision
+// and a request both lead on, to the next word that waits or to the bank, and a decision can be taken back from there.
+
+import type { Hono } from "hono";
+import { activeCard, type Concept, closestCards, conceptOf } from "../../bank/bank.ts";
+import { Refused } from "../../bank/refused.ts";
+import {
+	approve,
+	batchesOf,
+	batchOf,
+	candidateOf,
+	dropPhotos,
+	leaveAside,
+	openBatches,
+	toChoose,
+} from "../../generate/batches.ts";
+import { isDefect } from "../../generate/checks.ts";
+import { t } from "../../i18n.ts";
+import {
+	ChoosePage,
+	type ChooseView,
+	IdeaView,
+	Poller,
+	proposalsOf,
+	Thumbs,
+	Top,
+	versionsOf,
+	Ways,
+} from "../../ui/studio/choose.tsx";
+import { type Context, type Env, type Events, field, goTo, idOf, page, pathId, reload } from "../http.ts";
+import type { Services } from "../services.ts";
+import { formOf, listOf, pagesOf } from "./pages.ts";
+
+export function chooseRoutes(app: Hono<Env>, services: Services): void {
+	const { db, harness, spending } = services;
+	const { spoken, frameOf, batchView, recipeNow, companyIn } = pagesOf(services);
+
+	function conceptAt(c: Context): Concept {
+		const concept = conceptOf(db, pathId(c));
+		if (concept === undefined) {
+			throw new Refused("gone");
+		}
+		return concept;
+	}
+
+	function viewOf(c: Context, concept: Concept): ChooseView {
+		return {
+			concept,
+			card: activeCard(db, concept.id),
+			batches: openBatches(db, concept.id).map((batch) => batchView(batch, c.get("language"))),
+			left: toChoose(db).length,
+			more: harness.moreFor(concept.id),
+			canDraw: harness.images !== undefined,
+			limit: spending.limit,
+		};
+	}
+
+	app.get("/studio/concepts/:id", (c) => {
+		const concept = conceptOf(db, idOf(c.req.param("id")) ?? 0);
+		if (concept === undefined) {
+			return c.notFound();
+		}
+		const view = viewOf(c, concept);
+		if (view.batches.length === 0) {
+			// All is decided: what is left of it is its card.
+			return c.redirect(view.card === undefined ? "/studio" : `/studio/cards/${view.card.id}`);
+		}
+		return page(
+			c,
+			<ChoosePage
+				frame={frameOf(c)}
+				view={view}
+				closest={closestCards(db, concept, spoken(c))}
+				family={recipeNow().character}
+			/>,
+		);
+	});
+
+	/** What changed on the page since its parts were as it says: each part by itself, or the page when they are others. */
+	app.get("/studio/concepts/:id/changes", (c) => {
+		const language = c.get("language");
+		const view = viewOf(c, conceptAt(c));
+		c.header("Cache-Control", "no-store");
+		const parts = (c.req.query("seen") ?? "").split(",").map((one) => one.split(".") as [string, string]);
+		const seen = new Map(parts);
+		const versions = versionsOf(view, language);
+		if (versions.size !== seen.size || [...versions.keys()].some((id) => !seen.has(id))) {
+			return reload(c);
+		}
+		const changed = new Set([...versions].filter(([id, version]) => seen.get(id) !== version).map(([id]) => id));
+		if (changed.size === 0) {
+			return c.body(null, 204);
+		}
+		return c.html(
+			<>
+				{proposalsOf(view, language)
+					.filter(({ slot }) => changed.has(slot.id))
+					.map((proposal) => (
+						<IdeaView proposal={proposal} view={view} language={language} oob />
+					))}
+				<Thumbs view={view} language={language} oob />
+				<Top view={view} language={language} oob />
+				<Ways view={view} language={language} oob />
+				<Poller view={view} language={language} oob />
+			</>,
+		);
+	});
+
+	/** The word to choose for after this one, in the order the bank has them: the next, or the first. */
+	function nextAfter(conceptId: number): number | undefined {
+		const waiting = toChoose(db).map(({ id }) => id);
+		const at = waiting.indexOf(conceptId);
+		return [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(at, 0))][0];
+	}
+
+	/** Does `act`, then leads to the next word that waits, or to the bank: `act` changes what waits. */
+	function onward(c: Context, conceptId: number, act: () => Events): Response {
+		const next = nextAfter(conceptId);
+		const events = act();
+		return goTo(c, next === undefined ? "/studio" : `/studio/concepts/${next}`, events);
+	}
+
+	/**
+	 * Asks for pictures of a concept, which take a while. Someone who is choosing goes on with the next word, and anyone
+	 * else is in the bank, where the pictures will show.
+	 */
+	function ask(c: Context, form: Record<string, unknown>, concept: Concept, order: () => void): Response {
+		const act = () => {
+			order();
+			const text = activeCard(db, concept.id) === undefined ? "toldDrawing" : "toldRedrawing";
+			return { tell: { text: t(c.get("language"), text, { label: concept.label }) } };
+		};
+		return field(form, "onward") === "1" ? onward(c, concept.id, act) : goTo(c, "/studio", act());
+	}
+
+	app.post("/studio/concepts/:id/retry", async (c) => {
+		const concept = conceptAt(c);
+		const { id, label } = concept;
+		return ask(c, await formOf(c), concept, () => {
+			if (batchesOf(db, id).length > 0) {
+				harness.retry(id, c.get("person"));
+			} else {
+				harness.order({ label, conceptId: id, by: c.get("person") });
+			}
+		});
+	});
+
+	app.post("/studio/concepts/:id/imagine", async (c) => {
+		const [concept, form] = [conceptAt(c), await formOf(c)];
+		return ask(c, form, concept, () => {
+			harness.imagine(concept.id, c.get("person"), field(form, "wish"), companyIn(form));
+		});
+	});
+
+	app.post("/studio/concepts/:id/restage", async (c) => {
+		const concept = conceptAt(c);
+		return ask(c, await formOf(c), concept, () => {
+			harness.restage(concept.id, c.get("person"));
+		});
+	});
+
+	app.post("/studio/concepts/:id/change", async (c) => {
+		const [concept, form] = [conceptAt(c), await formOf(c)];
+		return ask(c, form, concept, () => {
+			harness.changeCard(concept.id, c.get("person"), field(form, "asked"));
+		});
+	});
+
+	/** The concept a batch or a candidate is for. A new character's portraits are for none. */
+	function conceptOfBatch(batchId: number | undefined): Concept | undefined {
+		const conceptId = batchOf(db, batchId ?? 0)?.conceptId ?? null;
+		return conceptId === null ? undefined : conceptOf(db, conceptId);
+	}
+	function conceptOfCandidate(id: number): Concept {
+		const concept = conceptOfBatch(candidateOf(db, id)?.batchId);
+		if (concept === undefined) {
+			throw new Refused("gone");
+		}
+		return concept;
+	}
+
+	app.post("/studio/candidates/:id/fix", async (c) => {
+		const [id, form] = [pathId(c), await formOf(c)];
+		const concept = conceptOfCandidate(id);
+		return ask(c, form, concept, () => {
+			harness.fix(id, c.get("person"), listOf(form, "defect").filter(isDefect), field(form, "asked"));
+		});
+	});
+
+	app.post("/studio/batches/:id/continue", async (c) => {
+		const id = pathId(c);
+		const concept = conceptOfBatch(id);
+		if (concept === undefined) {
+			harness.goOn(id);
+			return reload(c);
+		}
+		return ask(c, await formOf(c), concept, () => harness.goOn(id));
+	});
+
+	app.post("/studio/candidates/:id/approve", async (c) => {
+		const [id, form] = [pathId(c), await formOf(c)];
+		const concept = conceptOfCandidate(id);
+		const before = activeCard(db, concept.id);
+		const text = before === undefined ? "toldAdded" : "toldReplaced";
+		const add = () => approve(db, id, { by: c.get("person"), replace: field(form, "replace") === "1" }, spoken(c));
+		const said = (cardId: number) => ({
+			tell: {
+				text: t(c.get("language"), text, { label: concept.label }),
+				undo: { added: [cardId], ...(before === undefined ? {} : { removed: [before.id] }) },
+			},
+		});
+		if (field(form, "onward") === "1") {
+			return onward(c, concept.id, () => said(add()));
+		}
+		const cardId = add();
+		return goTo(c, `/studio/cards/${cardId}`, said(cardId));
+	});
+
+	app.post("/studio/concepts/:id/drop", (c) => {
+		const { id, label } = conceptAt(c);
+		const text = activeCard(db, id) === undefined ? "toldDropped" : "toldStays";
+		return onward(c, id, () => {
+			leaveAside(db, id);
+			return { tell: { text: t(c.get("language"), text, { label }), undo: { dropped: [id] } } };
+		});
+	});
+
+	app.post("/studio/concepts/:id/forget-photo", (c) => {
+		dropPhotos(db, conceptAt(c).id);
+		return reload(c);
+	});
+}
