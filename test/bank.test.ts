@@ -130,9 +130,13 @@ test("a crop is numbers inside the picture, and the picture's bytes stay", async
 test("the closest cards are those that share words with a concept", async () => {
 	const db = new Database(":memory:");
 	await card(db, "se laver les mains");
-	await card(db, "dormir");
-	const teeth = keepConcept(db, { label: "se laver les dents", kind: "action", aliases: [] }, "fr");
-	assert.equal(closestCards(db, teeth, "fr")[0]?.label, "se laver les mains");
+	await card(db, "dormir", ["repose-toi"]);
+	await card(db, "jouer dans la neige");
+	const closest = (label: string) =>
+		closestCards(db, keepConcept(db, { label, kind: "action", aliases: [] }, "fr"), "fr").map((one) => one.label);
+	assert.deepEqual(closest("se laver les dents"), ["se laver les mains"]);
+	assert.deepEqual(closest("sauter dans les flaques"), [], "a word that says nothing is not one of them");
+	assert.deepEqual(closest("mouche-toi"), []);
 });
 
 test("a picture is what its bytes say, and anything else is refused", async () => {
