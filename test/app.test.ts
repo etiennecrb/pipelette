@@ -35,7 +35,7 @@ test("a write without the app's own header is refused, as another site's would b
 test("a page that is not there says so in the reader's language, and a script gets a plain answer", async () => {
 	const page = await app.request("/nowhere", { headers: { ...HTML, "accept-language": "fr" } });
 	assert.equal(page.status, 404);
-	assert.match(await page.text(), /Il n’y a rien ici/);
+	assert.match(await page.text(), /Page introuvable/);
 	assert.equal(await (await app.request("/nowhere")).text(), "Not found");
 });
 

@@ -269,7 +269,7 @@ test("through the app, the proxy's header signs a person in, a stranger is told 
 	assert.match(stranger.headers.get("content-type") ?? "", /text\/html/);
 	assert.equal(stranger.headers.get("cache-control"), "no-store");
 	const page = await stranger.text();
-	assert.match(page, /Tu ne fais pas partie de cette famille/);
+	assert.match(page, /Accès refusé/);
 	assert.match(page, /stranger@example\.org/);
 	assert.doesNotMatch(page, /href="\/"/, "no way home, which is refused too");
 	const asStranger = (path: string, headers: Record<string, string> = {}) =>

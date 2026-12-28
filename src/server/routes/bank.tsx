@@ -37,6 +37,7 @@ import {
 	page,
 	pathId,
 	reload,
+	saved,
 	sendPicture,
 	tell,
 	type Undo,
@@ -142,7 +143,6 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 				>),
 				out: out.length,
 			},
-			ideas: ready.length === 0,
 			// The words of a card find the tile that shows it with its new pictures.
 			waiting: !select && (show === "all" || show === "waiting") ? waiting.filter((one) => found(one.card ?? one)) : [],
 			cards: [...first, ...shown.filter((card) => !first.includes(card))],
@@ -235,8 +235,6 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		return bankPage(c, { card });
 	});
 
-	const saved = (c: Context) => ({ tell: { text: t(c.get("language"), "toldKept") } });
-
 	app.post("/studio/cards/:id/name", async (c) => {
 		const { id } = cardAt(c);
 		renameCard(db, id, field(await formOf(c), "label"), spoken(c));
@@ -325,7 +323,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 				return true;
 			} catch (error) {
 				// Nobody of the family is in that one, or nobody knows what it shows: it stays as it is.
-				if (error instanceof Refused) {
+				if (error instanceof Refused && (error.text === "nobodyToChange" || error.text === "noScene")) {
 					return false;
 				}
 				throw error;
@@ -337,11 +335,12 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		}
 		const language = c.get("language");
 		const count = drawn.length;
-		const text = [t(language, count === 1 ? "toldRedrawing" : "toldRedrawingMany", { count, label: first.label })];
-		if (count < cards.length) {
-			text.push(t(language, "toldRedrawingSome"));
+		const same = cards.length - count;
+		const said = [t(language, count === 1 ? "toldRedrawing" : "toldRedrawingMany", { count, label: first.label })];
+		if (same > 0) {
+			said.push(t(language, same === 1 ? "toldSameOne" : "toldSameMany", { count: same }));
 		}
-		return goTo(c, "/studio", { tell: { text: text.join(" ") } });
+		return goTo(c, "/studio", { tell: { text: said.join(" · ") } });
 	});
 
 	// Taking back.

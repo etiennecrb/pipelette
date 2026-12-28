@@ -44,15 +44,15 @@ test("the studio opens after its first steps: the child, then the family, then t
 	}
 	const picture = new Blob([jpeg()]);
 	assert.equal((await post("/studio/upload/order", { label: "manger", picture })).status, 422, "nor by a request");
-	assert.match(await step(), /Who is the child in the pictures\?/);
+	assert.match(await step(), /Choose a character/);
 	assert.equal((await post("/studio/start/child")).headers.get("hx-redirect"), "/studio/start?step=family");
-	assert.match(await step(), /Who is around the child\?/);
+	assert.match(await step(), /<h1[^>]*>Family<\/h1>/);
 	assert.equal((await get("/studio")).response.headers.get("location"), "/studio/start", "half done is not done");
 	assert.equal((await post("/studio/start/family", { checked: "1" })).status, 422, "one adult at least");
 	assert.equal((await post("/studio/start/family", family)).headers.get("hx-redirect"), "/studio/start?step=pictures");
 	assert.deepEqual(currentRecipe(db)?.character.adults, ADULTS);
 	assert.equal((await get("/studio")).status, 200, "the pictures may wait");
-	assert.match((await get("/studio/start?step=done")).text, /It is ready/);
+	assert.match((await get("/studio/start?step=done")).text, /Setup complete/);
 	assert.equal((await get("/studio/start")).response.headers.get("location"), "/studio", "and it is over");
 });
 
@@ -70,12 +70,9 @@ test("the daily limit reached among the first portraits is raised, and they go o
 
 test("the ready pictures are cards at once for the family they show, and are drawn again for any other", async () => {
 	const { get, post, db, harness } = start({ adults: starterFamily("en") });
-	assert.match(
-		(await get("/studio?show=ready")).text,
-		/Add these \d+ pictures.*se laver les mains.*lire une histoire/s,
-	);
+	assert.match((await get("/studio?show=ready")).text, /Add \d+ cards.*se laver les mains.*lire une histoire/s);
 	const added = told(await post("/studio/starter", { label: ["dormir", "lire une histoire"] }));
-	assert.equal(added.tell?.text, "2 cards are in the bank.");
+	assert.equal(added.tell?.text, "2 cards added");
 	assert.deepEqual(
 		activeCards(db).map(({ label, source, approvedBy }) => [label, source, approvedBy]),
 		[
@@ -87,9 +84,9 @@ test("the ready pictures are cards at once for the family they show, and are dra
 
 	const other = start();
 	const page = (await other.get("/studio?show=ready")).text;
-	assert.match(page, /added at once.*dormir.*Not drawn for you yet.*lire une histoire/s);
+	assert.match(page, /dormir.*lire une histoire/s);
 	const answer = told(await other.post("/studio/starter", { label: ["dormir", "lire une histoire", "maison"] }));
-	assert.equal(answer.tell?.text, "“dormir” is in the bank. 2 cards are being drawn. You can go on.");
+	assert.equal(answer.tell?.text, "Card “dormir” added · Creating 2 cards…");
 	await other.harness.idle();
 	assert.deepEqual(
 		activeCards(other.db).map(({ label }) => label),
@@ -119,7 +116,7 @@ test("a child is never ordered in the bath, whoever describes the picture", asyn
 		["jouer", "l’enfant est tout nu dans son bain"],
 	] as const) {
 		const list = { text: wish, read: wish, said: wish, label, scene: wish };
-		assert.match(await (await post("/studio/new/read", list)).text(), /never drawn in the bath/);
+		assert.match(await (await post("/studio/new/read", list)).text(), /cannot be drawn in the bath/);
 		assert.equal((await post("/studio/new", list)).status, 422);
 	}
 	assert.equal(db.all("SELECT id FROM candidates").length, 0);
@@ -127,7 +124,7 @@ test("a child is never ordered in the bath, whoever describes the picture", asyn
 
 test("every picture drawn stays to be looked at, with what became of it and why", async () => {
 	const { get, post, make, db, harness } = start();
-	assert.match((await get("/studio/history")).text, /Every picture you have drawn shows here/);
+	assert.match((await get("/studio/history")).text, /No pictures/);
 	const { conceptId, candidates } = await make("sauter");
 	const [kept, rejected] = candidates.filter(({ replaced }) => !replaced);
 	assert.ok(kept && rejected);
@@ -151,9 +148,9 @@ test("every picture drawn stays to be looked at, with what became of it and why"
 	const own = await get(`/studio/history/${rejected.id}`);
 	assert.match(own.text, /Rejected: hands or arms/);
 	assert.match(own.text, /The child stands, seen from the front/, "the scene it was drawn from");
-	assert.match(own.text, /Drawn by .*The whole request.*Style: /s);
+	assert.match(own.text, /Created with .*Full prompt.*Style: /s);
 	assert.equal((await get("/studio/history/9999")).status, 404);
-	assert.match((await get("/studio/history?outcome=kept&defect=hands")).text, /No picture matches/);
+	assert.match((await get("/studio/history?outcome=kept&defect=hands")).text, /No pictures/);
 
 	// A new try has its own to choose from, and what was settled stays so.
 	await post(`/studio/concepts/${conceptId}/retry`);
@@ -191,7 +188,11 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 		swimsuit: "orange",
 	};
 	const asks = await send("/studio/upload/child", { ...fields, checked: "1" });
-	assert.match(await asks.text(), /Faut-il redessiner le portrait/, "the portrait shows the clothes of before");
+	assert.match(
+		await asks.text(),
+		/Le portrait ne correspond peut-être plus à la description/,
+		"the portrait shows the clothes of before",
+	);
 	assert.deepEqual(currentRecipe(db)?.character, before);
 	assert.ok((await send("/studio/upload/child", { ...fields, checked: "1", portrait: "same" })).status < 400);
 	const after = currentRecipe(db)?.character;
@@ -216,7 +217,7 @@ test("a card's words are a few keywords, with those it never shows for, and no t
 	await post("/studio/upload/card", { label: "voiture", picture });
 	const id = activeCards(db)[0]?.id ?? assert.fail();
 	const words = { alias: ["voiture", "auto"], avoid: ["voiture de police"] };
-	assert.equal(told(await post(`/studio/cards/${id}/words`, words)).tell?.text, "Saved.");
+	assert.equal(told(await post(`/studio/cards/${id}/words`, words)).tell?.text, "Saved");
 	const page = (await get(`/studio/cards/${id}`)).text;
 	assert.match(page, /name="alias" value="auto"/);
 	assert.match(page, /name="avoid" value="voiture de police"/);
@@ -252,7 +253,7 @@ test("a card is given another word on its page, and a ready picture that has one
 	assert.match((await get("/studio/upload/known?label=dormir")).text, /Replaces the picture of “faire dodo”/);
 	const taken = await post(`/studio/cards/${id}/name`, { label: "manger" });
 	assert.equal(taken.status, 422);
-	assert.match(await taken.text(), /“manger” already has a picture/);
+	assert.match(await taken.text(), /“manger” already exists/);
 });
 
 test("a long list fetches a picture only as one comes to it, and a cropped one stays cropped there", async () => {
@@ -276,7 +277,7 @@ test("a pictogram from when the studio took them stays a card, with its credit w
 	for (const path of ["/studio", `/studio/print/sheet?card=${id}&word=1`]) {
 		assert.match((await get(path)).text, /Sergio Palao, ARASAAC/);
 	}
-	assert.match((await get(`/studio/cards/${id}`)).text, /A pictogram from ARASAAC/);
+	assert.match((await get(`/studio/cards/${id}`)).text, /ARASAAC pictogram/);
 });
 
 test("each picture has the adult a person chose, or the one their words name", async () => {
@@ -318,7 +319,10 @@ test("a description is looked at once before it is used, and the person has the 
 	const { post, db } = start();
 	const vague = { name: "Nounou", description: "une femme" };
 	const said = await post("/studio/family/adults/new", vague);
-	assert.match(await said.text(), /Describe the hair.*name="checked" value="1"/s);
+	assert.match(
+		await said.text(),
+		/name="checked" value="1".*length and shape of the hair.*type="submit">Ignore and continue</s,
+	);
 	assert.equal(currentRecipe(db)?.character.adults.length, 2, "nothing is saved yet");
 	await post("/studio/family/adults/new", { ...vague, checked: "1" });
 	assert.equal(currentRecipe(db)?.character.adults.length, 3);
@@ -375,26 +379,31 @@ test("the cards that show someone who changed are offered to be drawn again, and
 	const { conceptId, candidates } = await make("faire un câlin", { wish: "The child hugs Mamie." });
 	await post(`/studio/candidates/${candidates.find(({ replaced }) => !replaced)?.id}/approve`);
 	const [card] = activeCards(db);
-	assert.doesNotMatch((await get("/studio/family")).text, /as they were before/);
+	assert.doesNotMatch((await get("/studio/family")).text, /card to update/);
 	const looks = "a woman with long grey hair, blue dress, black tights, black shoes";
 	await post("/studio/family/adults/1", { name: "Mamie", description: looks, checked: "1" });
-	assert.match((await get("/studio/family")).text, /One card shows your family or a place as they were before/);
+	assert.match((await get("/studio/family")).text, /1 card to update/);
 	assert.match((await get("/studio")).text, /To update <span>1<\/span>/);
-	assert.match((await get(`/studio/cards/${card?.id}`)).text, /Someone or a place has changed since this picture/);
+	assert.match((await get(`/studio/cards/${card?.id}`)).text, /The family or a place has changed/);
 	const answer = await post("/studio/cards/redraw", { card: [String(card?.id)] });
-	assert.match(told(answer).tell?.text ?? "", /“faire un câlin” is being redrawn/);
+	assert.match(told(answer).tell?.text ?? "", /^Updating “faire un câlin”…$/);
 	await harness.idle();
 	const [again] = batchesOf(db, conceptId);
 	assert.match(candidatesOf(db, again?.id ?? 0)[0]?.prompt ?? "", /long grey hair/);
 	assert.equal(activeCards(db)[0]?.id, card?.id);
-	assert.doesNotMatch((await get("/studio/family")).text, /as they were before/, "it is not asked for twice");
+	assert.doesNotMatch((await get("/studio/family")).text, /card to update/, "it is not asked for twice");
 	assert.equal((await post("/studio/cards/redraw", {})).status, 422);
 });
 
 test("a place is described once for every picture there", async () => {
 	const { post, get, db } = start();
 	assert.equal((await post("/studio/places/new", { name: "Jardin", description: "" })).status, 422);
-	await post("/studio/places/new", { name: "Jardin", description: "un jardin avec un pommier", checked: "1" });
+	const kept = await post("/studio/places/new", {
+		name: "Jardin",
+		description: "un jardin avec un pommier",
+		checked: "1",
+	});
+	assert.deepEqual([kept.headers.get("hx-redirect"), told(kept).tell?.text], ["/studio/places", "Saved"]);
 	assert.match((await get("/studio/places")).text, /un jardin avec un pommier/);
 	const id = places(db)[0]?.id;
 	await post(`/studio/places/${id}`, { name: "Jardin", description: "un jardin avec un cerisier", checked: "1" });
@@ -413,7 +422,7 @@ test("a child of one's own is chosen among portraits, keeps the family, and the 
 	const path = answer.headers.get("hx-redirect") ?? "";
 	assert.match(path, /^\/studio\/drafts\/\d+$/);
 	await harness.idle();
-	assert.match((await get(path)).text, /Choose the portrait/);
+	assert.match((await get(path)).text, /Choose a portrait/);
 	assert.equal(currentRecipe(db)?.character.pronoun, "she", "nothing changes before one is chosen");
 	const chosen = db.get<{ id: number; pictureId: number }>(
 		"SELECT id, picture_id AS pictureId FROM candidates ORDER BY id LIMIT 1",
@@ -450,7 +459,8 @@ test("someone of the family who is not the owner makes pictures, and changes nei
 test("the owner changes the settings, and a value that is not possible changes nothing", async () => {
 	const { post, get, db } = start();
 	const settings = { appName: "Images", spokenLanguage: "fr", quickButtons: ["stop", "encore"], dailyLimit: "1,5" };
-	await post("/studio/settings", { ...settings, continuous: "1", interfaceLanguage: "fr" });
+	const saved = await post("/studio/settings", { ...settings, continuous: "1", interfaceLanguage: "fr" });
+	assert.equal(told(saved).tell?.text, "Enregistré", "in the language one just chose");
 	const kept = readSettings(db);
 	assert.deepEqual([kept.appName, kept.quickButtons, kept.dailyLimit], ["Images", ["stop", "encore"], 1.5]);
 	assert.deepEqual([kept.listening, kept.showWord, kept.interfaceLanguage], ["continuous", false, "fr"]);

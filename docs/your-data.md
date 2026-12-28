@@ -8,7 +8,7 @@ Everything an installation owns is in one database, on your machine. This page l
 | A photo of a real place or thing, a drawing to start a character from | The address of `IMAGES` | You have a photo redrawn, or start a character from a drawing. The page names the address. Both are deleted here once you have chosen, or after a day, and nothing more is then drawn from them |
 | The concept you ask for, the picture you describe, and the names and looks of your places | The address of `WRITER` | A scene is written |
 | What you said aloud to add cards, once it is text | The address of `WRITER` | You have spoken, for a list of cards to be made of it |
-| What you write about the child, an adult, another child or a place, and what the others look like | The address of `WRITER` | You save it, or press **Complete and reword for me** |
+| What you write about the child, an adult, another child or a place, and what the others look like | The address of `WRITER` | You save it, or press **Improve the description** or **Fill in the form** |
 | What you typed about them, or asked to change, to be put in English | The address of `WRITER` | The first picture that needs it |
 | The concept of a picture you upload, never the picture | The address of `WRITER` | You add it as a card, to find the words that lead to it |
 | Each generated picture, with its concept, its scene and the reference | The address of `REVIEWER` | A picture arrives |

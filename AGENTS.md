@@ -61,7 +61,8 @@ bash -c 'set -m; dir=$(mktemp -d /tmp/pipelette-agent.XXXXXX); DATA_DIR=$dir POR
 - `/live` calls no provider but `TRANSCRIPTION` and `MATCHER`, which may only choose among approved cards, and imports nothing of `src/generate/`: a test holds it to that.
 - Only `src/config.ts` reads the environment. No error, log or page ever holds a key, a transcript or a request's text.
 - A text a person sees goes in `src/i18n.ts`, in French and in English. A refusal is a `Refused`, with its text's name.
-- **Nothing on a page is folded, or behind a question mark.** What a person needs is in sight, on the page it belongs to; what they do not need is left out. A button says what a click does, such as "Draw 3 new pictures", never a name to guess, such as "Other ideas".
+- **Nothing on a page is folded, or behind a question mark.** What a person needs is in sight, on the page it belongs to; what they do not need is left out.
+- **The app is worded as any app is.** A title or a label is a name, such as "Card name", never a question, with no explanation under it: only what leaves the machine, what costs money and what cannot be undone are spelled out. A button starts with a verb and says what a click does, such as "Create 3 new pictures", never a name to guess, such as "Other ideas". A notification is a few words, such as "Saved" or "Creating 3 cards…". An error says what is wrong, then what to do.
 - A migration that has been released is never edited. A change is a new step, with a test on a database of the version before.
 - No inline script or style, nothing from another address: the CSP refuses both. A class name that Basecoat has, such as `card` or `sheet`, is not ours to reuse.
 - What a model writes, an upload and a header are untrusted: check them where they come in.

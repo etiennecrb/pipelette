@@ -60,7 +60,7 @@ export type BatchView = {
 export function Flags({ candidate, language }: { candidate: Candidate; language: Language }) {
 	const { checks, problem } = candidate;
 	if (checks === undefined) {
-		return <p class="text-sm text-muted-foreground">{t(language, problem ?? "notChecked")}</p>;
+		return <p class="text-sm text-muted-foreground">{t(language, problem ?? "problemUnchecked")}</p>;
 	}
 	const flags = failed(checks);
 	return flags.length === 0 ? null : (
@@ -92,7 +92,7 @@ export function EditDialog({
 	language: Language;
 }) {
 	return (
-		<Dialog id={id} title={t(language, "editTitle")} text={t(language, "editHint")} class="sm:max-w-xl">
+		<Dialog id={id} title={t(language, "edit")} class="sm:max-w-xl">
 			<form class="grid gap-4" hx-post={path} hx-disabled-elt="find button[type=submit]">
 				<div class="grid gap-4 sm:grid-cols-[10rem_1fr]">
 					<PictureView
@@ -101,9 +101,16 @@ export function EditDialog({
 						from="/studio"
 						class="aspect-square w-full rounded-lg max-sm:mx-auto max-sm:w-40"
 					/>
-					<Field id={`${id}-asked`} label={t(language, "editAsked")} example={t(language, "editExample")}>
+					<Field id={`${id}-asked`} label={t(language, "editAsked")}>
 						<SaidField speaks={speaks} language={language}>
-							<textarea id={`${id}-asked`} name="asked" rows={2} maxlength={ASKED_MAX} autofocus />
+							<textarea
+								id={`${id}-asked`}
+								name="asked"
+								rows={2}
+								maxlength={ASKED_MAX}
+								placeholder={t(language, "editExample")}
+								autofocus
+							/>
 						</SaidField>
 					</Field>
 				</div>
@@ -146,8 +153,7 @@ function WhoChips({ who: role, family, language }: { who: Role; family: Family; 
 	return people.length === 0 ? null : (
 		<Choice
 			name={role}
-			label={t(language, `${role}With`)}
-			hint={t(language, `${role}Auto`)}
+			label={t(language, role)}
 			options={[
 				{ value: "", label: t(language, "whoAuto") },
 				...people.map(({ id, name }) => ({ value: String(id), label: name })),
@@ -160,26 +166,24 @@ function WhoChips({ who: role, family, language }: { who: Role; family: Family; 
 /** Draws the picture a person has in mind of a concept, from their own words. */
 export function WishDialog({
 	conceptId,
-	label,
 	family,
 	speaks,
 	language,
 }: {
 	conceptId: number;
-	label: string;
 	family: Family;
 	/** Something can write down what one says. */
 	speaks: boolean;
 	language: Language;
 }) {
 	return (
-		<Dialog id="wish" title={t(language, "wishTitle", { label })} text={t(language, "wishHint")} class="sm:max-w-xl">
+		<Dialog id="wish" title={t(language, "wishOpen")} class="sm:max-w-xl">
 			<form
 				class="grid gap-5"
 				hx-post={`/studio/concepts/${conceptId}/imagine`}
 				hx-disabled-elt="find button[type=submit]"
 			>
-				<Field id="wish-text" label={t(language, "wish")}>
+				<Field id="wish-text" label={t(language, "description")}>
 					<SaidField speaks={speaks} language={language}>
 						<textarea
 							id="wish-text"

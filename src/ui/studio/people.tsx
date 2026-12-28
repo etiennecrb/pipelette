@@ -1,7 +1,6 @@
 // The fields that describe the child, someone of the family or a place, and the assistant that helps to fill them in:
 // the same ones in the first steps (`start.tsx`) and in the family's pages (`family.tsx`).
 
-import type { Child as Node } from "hono/jsx";
 import { type Advice, NOTE_MAX } from "../../generate/assistant.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { Remark, Subject } from "../../recipe/advice.ts";
@@ -17,7 +16,7 @@ import {
 } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
-import { Choice, Field, FilePick, SectionHead, Words } from "./layout.tsx";
+import { Choice, Field, FilePick, Words } from "./layout.tsx";
 
 const PRONOUN_TEXT = { she: "genderGirl", he: "genderBoy", they: "genderNone" } as const satisfies Record<
 	Pronoun,
@@ -63,7 +62,7 @@ export function Assist({ subject, who, language }: { subject: Subject; who?: num
 				hx-disabled-elt="this"
 			>
 				<Icon name="assistant" />
-				{t(language, "assist")}
+				{t(language, subject === "child" ? "assistForm" : "assist")}
 			</button>
 			<div data-advice aria-live="polite" />
 		</div>
@@ -75,7 +74,7 @@ function fieldName(subject: Subject, field: string, language: Language): string 
 	if (subject === "child") {
 		return t(language, CHILD_FIELD[field as keyof Child]);
 	}
-	return t(language, subject === "place" ? "placeLooks" : "looks");
+	return t(language, subject === "place" ? "description" : "looks");
 }
 
 const valueName = (field: string, value: string, language: Language): string => {
@@ -133,9 +132,9 @@ export function Assisted({
 							data-size="sm"
 							type="button"
 							data-swap
-							data-again={t(language, "assistTake")}
+							data-again={t(language, "apply")}
 						>
-							{t(language, "assistUndo")}
+							{t(language, "undo")}
 						</button>
 					</li>
 				))}
@@ -168,21 +167,16 @@ function said({ remarks, advice }: Found, language: Language): [field: string, t
 	return [...texts].sort(([one], [other]) => order.indexOf(one) - order.indexOf(other));
 }
 
-/** What to look at before a description is used, with what the assistant would write. The person has the last word. */
-export function Checked({
-	found,
-	language,
-	children,
-}: {
-	found: readonly Found[];
-	language: Language;
-	/** What sends the form all the same. */
-	children: Node;
-}) {
+/**
+ * What to look at before a description is used, with what the assistant would write. The person has the last word: the
+ * form is used as it is when it is sent again.
+ */
+export function Checked({ found, language }: { found: readonly Found[]; language: Language }) {
 	const lines = found.flatMap((one) => said(one, language).map(([field, text]) => ({ field, text, ...one })));
 	return (
 		<div class="advice" data-tone="attention" data-checked>
-			<p class="font-medium">{t(language, "checkTitle")}</p>
+			<input type="hidden" name="checked" value="1" />
+			<p class="font-medium">{t(language, "toCheck")}</p>
 			<ul class="grid gap-3">
 				{lines.map(({ field, text, advice, subject, of }) => (
 					<li class="advice-line" data-field={field} data-value={advice.fields[field]} data-of={of?.at}>
@@ -204,15 +198,17 @@ export function Checked({
 								data-size="sm"
 								type="button"
 								data-swap
-								data-again={t(language, "assistUndo")}
+								data-again={t(language, "undo")}
 							>
-								{t(language, "assistTake")}
+								{t(language, "apply")}
 							</button>
 						)}
 					</li>
 				))}
 			</ul>
-			<div class="flex flex-wrap gap-2">{children}</div>
+			<button class="btn w-fit" data-variant="outline" type="submit">
+				{t(language, "checkSkip")}
+			</button>
 		</div>
 	);
 }
@@ -243,7 +239,7 @@ export function ChildFields({
 		<div class="grid gap-8" data-draft>
 			{assistant && (
 				<section class="sheet-paper grid gap-4">
-					<Field id="note" label={t(language, "note")} hint={t(language, "noteHint")}>
+					<Field id="note" label={t(language, "note")}>
 						<Words
 							id="note"
 							name="note"
@@ -258,14 +254,14 @@ export function ChildFields({
 				</section>
 			)}
 			<section class="grid gap-5">
-				<h2 class="text-lg font-semibold">{t(language, "childWho")}</h2>
+				<h2 class="text-lg font-semibold">{t(language, "looks")}</h2>
 				<Choice
 					name="pronoun"
 					label={t(language, "gender")}
 					chosen={child.pronoun ?? "they"}
 					options={PRONOUNS.map((value) => ({ value, label: t(language, PRONOUN_TEXT[value]) }))}
 				/>
-				<Field id="description" label={t(language, "childLooks")} hint={t(language, "childLooksHint")}>
+				<Field id="description" label={t(language, "childLooks")}>
 					<Words
 						id="description"
 						name="description"
@@ -275,17 +271,14 @@ export function ChildFields({
 					/>
 				</Field>
 				{imagesHost !== undefined && (
-					<Field
-						id="drawing"
-						label={t(language, "childDrawing")}
-						hint={t(language, "childDrawingGoes", { host: imagesHost })}
-					>
+					<Field id="drawing" label={t(language, "childDrawing")}>
 						<FilePick name="drawing" label={t(language, "childDrawingPick")} language={language} />
+						<p class="text-sm text-muted-foreground">{t(language, "childDrawingGoes", { host: imagesHost })}</p>
 					</Field>
 				)}
 			</section>
 			<section class="grid gap-5">
-				<SectionHead title={t(language, "childClothes")} text={t(language, "childClothesHint")} />
+				<h2 class="text-lg font-semibold">{t(language, "childClothes")}</h2>
 				<div class={PAIR}>
 					{piece("top", "clothesTopExample")}
 					{piece("bottom", "clothesBottomExample")}
@@ -293,7 +286,7 @@ export function ChildFields({
 				</div>
 			</section>
 			<section class="grid gap-5">
-				<SectionHead title={t(language, "childMoments")} text={t(language, "childMomentsHint")} />
+				<h2 class="text-lg font-semibold">{t(language, "childMoments")}</h2>
 				{piece("pyjamas")}
 				{piece("coat")}
 				<div class={PAIR}>
@@ -303,7 +296,6 @@ export function ChildFields({
 				<Choice
 					name="swimsuit"
 					label={t(language, "clothesSwimsuit")}
-					hint={t(language, "clothesSwimsuitHint")}
 					chosen={child.swimsuit ?? "orange"}
 					options={SUIT_COLOURS.map((value) => ({ value, label: t(language, COLOUR_TEXT[value]) }))}
 				/>
@@ -330,7 +322,7 @@ export function PersonFields({
 	const id = `${role}${person.id ?? ""}`;
 	return (
 		<div class="grid gap-5" data-draft>
-			<Field id={`${id}-name`} label={t(language, "personName")} hint={t(language, "personNameHint")}>
+			<Field id={`${id}-name`} label={t(language, "name")}>
 				<input
 					id={`${id}-name`}
 					class="input"
@@ -344,7 +336,7 @@ export function PersonFields({
 					autocomplete="off"
 				/>
 			</Field>
-			<Field id={`${id}-looks`} label={t(language, "looks")} hint={t(language, `${role}LooksHint`)}>
+			<Field id={`${id}-looks`} label={t(language, "looks")}>
 				<Words
 					id={`${id}-looks`}
 					name={many ? `${role}Looks` : "description"}
@@ -371,7 +363,7 @@ export function PlaceFields({
 }) {
 	return (
 		<div class="grid gap-5" data-draft>
-			<Field id="name" label={t(language, "placeName")}>
+			<Field id="name" label={t(language, "name")}>
 				<input
 					id="name"
 					class="input"
@@ -384,7 +376,7 @@ export function PlaceFields({
 					autocomplete="off"
 				/>
 			</Field>
-			<Field id="description" label={t(language, "placeLooks")} hint={t(language, "placeLooksHint")}>
+			<Field id="description" label={t(language, "description")}>
 				<Words
 					id="description"
 					name="description"

@@ -67,7 +67,7 @@ test("a picture takes the place of a card's once the person was told so, and one
 	assert.match(text, new RegExp(`name="replace" value="${before}".*Replaces the picture of “dormir”`, "s"));
 	const refused = await send("card", { label: "dormir" });
 	assert.equal(refused.status, 422, "nobody has told them yet");
-	assert.match(refused.text, /“dormir” already has a picture/);
+	assert.match(refused.text, /“dormir” already exists/);
 	const [other = 0] = (await came("card", { label: "piscine" })).added ?? [];
 	assert.equal((await send("card", { label: "dormir", replace: String(other) })).status, 422, "nor of this one");
 	await post(`/studio/cards/${other}/archive`);
@@ -121,11 +121,14 @@ test("a photo to draw from is no card: a picture is drawn, which waits for a per
 
 test("one is told where a photo to draw from goes, and is offered none when nothing draws", async () => {
 	const drawn = await importing().get("/studio");
-	assert.match(drawn.text, /value="order".*Nobody may be in the photo\. It is sent to localhost, then deleted\./s);
+	assert.match(
+		drawn.text,
+		/value="order".*must not show anyone\. It is sent to localhost, then deleted from the app\./s,
+	);
 	const { app } = importing({ providers: { images: undefined } });
 	const page = await (await app.request("/studio", { headers: HTML })).text();
 	assert.match(page, /data-import/);
-	assert.doesNotMatch(page, /value="order"|Nobody may be in the photo/);
+	assert.doesNotMatch(page, /value="order"|must not show anyone/);
 });
 
 test("the page that took one picture leads to the dialog that takes several", async () => {

@@ -89,7 +89,6 @@ function Said({ card, language }: { card: Card; language: Language }) {
 							required
 							enterkeyhint="done"
 						/>
-						<p class="text-sm text-muted-foreground">{t(language, "cardNameHint")}</p>
 					</Field>
 				</form>
 			</div>
@@ -115,11 +114,10 @@ function Said({ card, language }: { card: Card; language: Language }) {
 	);
 }
 
-function Section({ title, text, children }: { title: string; text?: string; children: Child }) {
+function Section({ title, children }: { title: string; children: Child }) {
 	return (
 		<section>
 			<h2>{title}</h2>
-			{text !== undefined && <p class="-mt-1 text-sm text-muted-foreground">{text}</p>}
 			{children}
 		</section>
 	);
@@ -136,7 +134,7 @@ function CardWords({ card, language }: { card: Card; language: Language }) {
 			hx-swap="none"
 			data-saves
 		>
-			<Section title={t(language, "cardWords")} text={t(language, "aliasesHint")}>
+			<Section title={t(language, "cardWords")}>
 				<WordChips
 					id="alias"
 					label={t(language, "cardWords")}
@@ -144,7 +142,7 @@ function CardWords({ card, language }: { card: Card; language: Language }) {
 					language={language}
 				/>
 			</Section>
-			<Section title={t(language, "avoid")} text={t(language, "avoidHint")}>
+			<Section title={t(language, "avoid")}>
 				<WordChips id="avoid" label={t(language, "avoid")} words={card.avoid} language={language} />
 			</Section>
 		</form>
@@ -179,7 +177,7 @@ export function CardPanel({
 							</div>
 							<div class="grid content-start gap-2">
 								<h1 class="text-xl font-semibold">{card.label}</h1>
-								<p class="text-muted-foreground">{t(language, "cardArchived")}</p>
+								<p class="text-muted-foreground">{t(language, "noteOut")}</p>
 							</div>
 						</div>
 						<button class="btn w-fit" type="button" hx-post={`${base}/restore`} hx-swap="none" hx-disabled-elt="this">
@@ -217,7 +215,7 @@ export function CardPanel({
 								</button>
 							)}
 						</div>
-						<Section title={t(language, "cardChange")} text={t(language, "cardChangeText")}>
+						<Section title={t(language, "next")}>
 							<div class="actions">
 								{canDraw && (
 									<>
@@ -244,7 +242,7 @@ export function CardPanel({
 									{earlier.map((old) => (
 										<button type="button" hx-post={`/studio/cards/${old.id}/restore`} hx-swap="none">
 											<ListedPicture shown={old} label="" class="size-18 shrink-0" />
-											{t(language, "restoreThis")}
+											{t(language, "restoreShort")}
 										</button>
 									))}
 								</div>
@@ -265,23 +263,23 @@ export function CardPanel({
 						{canDraw && known && (
 							<EditDialog id="edit" path={`${concept}/change`} shown={card} speaks={speaks} language={language} />
 						)}
-						{canDraw && (
-							<WishDialog
-								conceptId={card.conceptId}
-								label={card.label}
-								family={family}
-								speaks={speaks}
-								language={language}
-							/>
-						)}
+						{canDraw && <WishDialog conceptId={card.conceptId} family={family} speaks={speaks} language={language} />}
 					</>
 				)}
 				<p class="text-sm text-muted-foreground">
-					{t(language, SOURCE_TEXT[card.source])} {t(language, "approvedBy", { name: card.approvedBy, day })}{" "}
+					{t(language, SOURCE_TEXT[card.source])}
+					{" · "}
+					{t(language, "approvedBy", { name: card.approvedBy, day })}
 					{card.candidateId !== null && (
-						<a class="underline underline-offset-4 hover:text-foreground" href={`/studio/history/${card.candidateId}`}>
-							{t(language, "howMade")}
-						</a>
+						<>
+							{" · "}
+							<a
+								class="underline underline-offset-4 hover:text-foreground"
+								href={`/studio/history/${card.candidateId}`}
+							>
+								{t(language, "howMade")}
+							</a>
+						</>
 					)}
 				</p>
 				<Credits cards={[card]} />

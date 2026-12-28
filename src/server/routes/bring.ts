@@ -71,7 +71,7 @@ export function bringOf(services: Services) {
 			const one = t(language, "toldDrawing", { label });
 			texts.push(drawing.length === 1 ? one : t(language, "toldDrawingMany", { count: drawing.length }));
 		}
-		return { text: texts.join(" "), undo: drawing.length > 0 ? {} : { added, restored } };
+		return { text: texts.join(" · "), undo: drawing.length > 0 ? {} : { added, restored } };
 	}
 
 	return { addReady, bringStarter, said };

@@ -97,7 +97,7 @@ export function ImportDialog({
 				aria-labelledby="import-title"
 				data-keeps
 				data-anywhere={many ? "true" : undefined}
-				data-unreadable={t(language, "importUnreadable")}
+				data-unreadable={t(language, "notAPicture")}
 			>
 				<div>
 					<header>

@@ -80,7 +80,7 @@ export function PastPage({
 					<Flags candidate={past} language={language} />
 					{scene !== undefined && (
 						<section class="grid gap-1.5">
-							<h2 class="font-semibold">{t(language, "wasAsked")}</h2>
+							<h2 class="font-semibold">{t(language, "description")}</h2>
 							<p>{scene}</p>
 						</section>
 					)}
@@ -150,7 +150,6 @@ export function HistoryPage({
 		<Studio frame={frame} title={t(language, "history")} at="/studio/settings">
 			<Heading
 				title={concept === undefined ? t(language, "history") : t(language, "historyOf", { label: concept.label })}
-				text={t(language, "historyText")}
 				back={{ href: "/studio/settings", label: t(language, "settings") }}
 			/>
 			{total > 0 && (
@@ -177,7 +176,7 @@ export function HistoryPage({
 				</form>
 			)}
 			{total === 0 ? (
-				<Empty title={t(language, "bankEmptyTitle")} text={t(language, "historyEmpty")}>
+				<Empty title={t(language, "historyNothing")}>
 					<a class="btn" href="/studio/new">
 						{t(language, "addCard")}
 					</a>

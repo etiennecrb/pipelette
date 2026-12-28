@@ -6,10 +6,8 @@ import { activeCards } from "../../bank/bank.ts";
 import { pictureOf, readPicture } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
 import { chooseCharacter, draftBatches, draftOf, toReview } from "../../generate/batches.ts";
-import { PROPOSALS } from "../../generate/harness.ts";
 import { outdatedCards } from "../../generate/likeness.ts";
 import { slotsOf } from "../../generate/slots.ts";
-import { t } from "../../i18n.ts";
 import { isSubject, type Subject } from "../../recipe/advice.ts";
 import { englishOf } from "../../recipe/english.ts";
 import { changePlace, places, removePlace } from "../../recipe/places.ts";
@@ -61,7 +59,7 @@ import {
 	StartPortrait,
 	type Step,
 } from "../../ui/studio/start.tsx";
-import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, tell } from "../http.ts";
+import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, saved, tell } from "../http.ts";
 import type { Services } from "../services.ts";
 import { bringOf } from "./bring.ts";
 import { formOf, listOf, pagesOf, versionOf } from "./pages.ts";
@@ -134,17 +132,9 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	}
 
 	/** What to look at first, once: the same form sent again is used as it is. `undefined` when there is nothing to say. */
-	function toCheck(c: Context, found: readonly Found[], action: string) {
-		const language = c.get("language");
+	function toCheck(c: Context, found: readonly Found[]) {
 		const said = found.filter(hasRemarks);
-		return said.length === 0
-			? undefined
-			: c.html(
-					<Checked found={said} language={language}>
-						<input type="hidden" name="checked" value="1" />
-						<p class="text-sm">{t(language, "checkAgain", { action })}</p>
-					</Checked>,
-				);
+		return said.length === 0 ? undefined : c.html(<Checked found={said} language={c.get("language")} />);
 	}
 
 	/** What to look at first in a form about one subject, unless it was looked at already. */
@@ -153,10 +143,9 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		form: Record<string, unknown>,
 		subject: Subject,
 		fields: Record<string, string>,
-		action: string,
 		who?: number,
 	) {
-		return field(form, "checked") === "1" ? undefined : toCheck(c, [await lookAt(c, subject, fields, who)], action);
+		return field(form, "checked") === "1" ? undefined : toCheck(c, [await lookAt(c, subject, fields, who)]);
 	}
 
 	app.post("/studio/advice/:subject", async (c) => {
@@ -304,7 +293,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 					of: { name, at },
 				})),
 			);
-			const answer = toCheck(c, found, t(c.get("language"), "continue"));
+			const answer = toCheck(c, found);
 			if (answer !== undefined) {
 				return answer;
 			}
@@ -374,8 +363,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			swimsuit: field(form, "swimsuit"),
 		});
 		const drawing = await fileOf(form, "drawing");
-		const action = isNew ? t(language, "childDraw", { count: PROPOSALS }) : t(language, "save");
-		const answer = await checkedOnce(c, form, "child", fieldsOf(form, "child"), action);
+		const answer = await checkedOnce(c, form, "child", fieldsOf(form, "child"));
 		if (answer !== undefined) {
 			return answer;
 		}
@@ -393,7 +381,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			return goTo(c, `/studio/drafts/${draftId}`);
 		}
 		addRecipe(db, { character, by: c.get("person") });
-		return goTo(c, "/studio/family");
+		return goTo(c, "/studio/family", saved(c));
 	});
 
 	app.post("/studio/family/child/versions/:version", (c) => {
@@ -406,7 +394,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		// The family is not the child's: it stays as it is.
 		const character = { ...then.character, adults, siblings };
 		addRecipe(db, { character, referenceId: then.referenceId, by: c.get("person") });
-		return goTo(c, "/studio/family");
+		return goTo(c, "/studio/family", saved(c));
 	});
 
 	/** The role and the person an address names. `undefined` for neither. */
@@ -440,7 +428,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	const changePeople = (c: Context, role: Role, people: readonly Relative[]) => {
 		const character = { ...recipeNow().character, [`${role}s`]: relativesOf(role, people) };
 		addRecipe(db, { character, by: c.get("person") });
-		return goTo(c, "/studio/family");
+		return goTo(c, "/studio/family", saved(c));
 	};
 
 	app.post("/studio/family/:people{adults|siblings}/:who", async (c) => {
@@ -460,8 +448,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		// Refused before anyone is asked about it.
 		relativesOf(role, [changed]);
 		const same = person !== undefined && shown(c, person.description) === typed;
-		const save = t(c.get("language"), "save");
-		const answer = same ? undefined : await checkedOnce(c, form, role, { description: typed }, save, person?.id);
+		const answer = same ? undefined : await checkedOnce(c, form, role, { description: typed }, person?.id);
 		if (answer !== undefined) {
 			return answer;
 		}
@@ -518,14 +505,13 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		const form = await formOf(c);
 		const typed = field(form, "description");
 		const same = place !== undefined && shown(c, place.description) === typed;
-		const save = t(c.get("language"), "save");
 		const known = same || typed === "";
-		const answer = known ? undefined : await checkedOnce(c, form, "place", { description: typed }, save);
+		const answer = known ? undefined : await checkedOnce(c, form, "place", { description: typed });
 		if (answer !== undefined) {
 			return answer;
 		}
 		changePlace(db, place?.id, { name: field(form, "name"), description: kept(c, typed) });
-		return goTo(c, "/studio/places");
+		return goTo(c, "/studio/places", saved(c));
 	});
 
 	app.post("/studio/places/:who/remove", (c) => {
@@ -535,7 +521,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			throw new Refused("gone");
 		}
 		removePlace(db, place.id);
-		return goTo(c, "/studio/places");
+		return goTo(c, "/studio/places", saved(c));
 	});
 
 	// The portraits of a new child.
@@ -591,7 +577,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		const candidateId = idOf(field(await formOf(c), "candidate")) ?? 0;
 		const wasStarted = isStarted();
 		chooseCharacter(db, idOf(c.req.param("id")) ?? 0, candidateId, c.get("person"));
-		return goTo(c, wasStarted ? "/studio/family" : "/studio/start?step=family");
+		return wasStarted ? goTo(c, "/studio/family", saved(c)) : goTo(c, "/studio/start?step=family");
 	});
 
 	app.post("/studio/drafts/:id/again", (c) => {

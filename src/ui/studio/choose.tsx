@@ -7,14 +7,14 @@ import type { Card, Concept, closestCards } from "../../bank/bank.ts";
 import { isEdit, SUGGESTION, suggestionOf } from "../../generate/batches.ts";
 import { defectsOf } from "../../generate/checks.ts";
 import { isBusy, slotsOf } from "../../generate/slots.ts";
-import { type Text, t } from "../../i18n.ts";
+import { t } from "../../i18n.ts";
 import type { Family } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
 import { CardTile, Credits } from "./bank.tsx";
 import { IMPORT_SCRIPT, PickPictures } from "./import.tsx";
-import { Dialog, type Frame, SectionHead, Whole } from "./layout.tsx";
+import { Dialog, type Frame, Whole } from "./layout.tsx";
 import {
 	Approve,
 	type BatchView,
@@ -135,7 +135,7 @@ function FirstTry({ shot, view, language }: { shot: Shot; view: ChooseView; lang
 				<PictureView shown={shown} label="" from="/studio" class="size-11 rounded-md bg-card" />
 				{withFaults("firstTry", defectsOf(shot.checks), language)}
 			</button>
-			<Dialog id={id} title={t(language, "firstTryTitle")} text={t(language, "firstTryText")} class="sm:max-w-md">
+			<Dialog id={id} title={t(language, "firstTryTitle")} class="sm:max-w-md">
 				<div class="grid gap-3">
 					<PictureView
 						shown={shown}
@@ -286,33 +286,16 @@ export function Thumbs({ view, oob = false, language }: { view: ChooseView; oob?
 	);
 }
 
-function leadOf(view: ChooseView, language: Language): Text | undefined {
-	if (suggestionOf(view.batches.map(({ batch }) => batch)) !== undefined) {
-		return undefined;
-	}
-	if (isDrawing(view)) {
-		return "chooseDrawing";
-	}
-	if (view.card !== undefined) {
-		return "chooseCard";
-	}
-	return proposalsOf(view, language).length > 1 ? "chooseSeveral" : "chooseOne";
-}
-
 /** The word, how many others wait, and the way out. */
 export function Top({ view, oob = false, language }: { view: ChooseView; oob?: boolean; language: Language }) {
-	const lead = leadOf(view, language);
 	return (
-		<div id="top" class="choose-top" hx-swap-oob={swapped(oob)}>
-			<header>
-				<h1>{view.concept.label}</h1>
-				{view.left > 1 && <p>{t(language, "chooseLeft", { count: view.left })}</p>}
-				<a class="btn" data-variant="outline" href="/studio">
-					{t(language, "later")}
-				</a>
-			</header>
-			{lead !== undefined && <p>{t(language, lead)}</p>}
-		</div>
+		<header id="top" class="choose-top" hx-swap-oob={swapped(oob)}>
+			<h1>{view.concept.label}</h1>
+			{view.left > 1 && <p>{t(language, "chooseLeft", { count: view.left })}</p>}
+			<a class="btn" data-variant="outline" href="/studio">
+				{t(language, "later")}
+			</a>
+		</header>
 	);
 }
 
@@ -332,12 +315,9 @@ export function Ways({ view, oob = false, language }: { view: ChooseView; oob?: 
 				<div>
 					{suggested === undefined ? (
 						canDraw && (
-							<>
-								<p>{t(language, "noneWill")}</p>
-								<Ask path={`/studio/concepts/${concept.id}/retry`}>
-									{t(language, more === 1 ? "drawAgain" : "drawMore", { count: more })}
-								</Ask>
-							</>
+							<Ask path={`/studio/concepts/${concept.id}/retry`}>
+								{t(language, more === 1 ? "drawAgain" : "drawMore", { count: more })}
+							</Ask>
 						)
 					) : (
 						<>
@@ -431,7 +411,7 @@ export function ChoosePage({
 				)}
 				{closest.length > 0 && (
 					<section class="mx-auto grid w-full max-w-3xl gap-3">
-						<SectionHead title={t(language, "closest")} text={t(language, "closestWhy")} small />
+						<h2 class="font-semibold">{t(language, "closest")}</h2>
 						<div class="grid grid-cols-3 gap-3 sm:grid-cols-[repeat(auto-fill,8rem)]">
 							{closest.map((one) => (
 								<CardTile card={one} />
@@ -440,15 +420,7 @@ export function ChoosePage({
 					</section>
 				)}
 				<Credits cards={[...(card === undefined ? [] : [card]), ...closest]} />
-				{canDraw && (
-					<WishDialog
-						conceptId={concept.id}
-						label={concept.label}
-						family={family}
-						speaks={view.speaks}
-						language={language}
-					/>
-				)}
+				{canDraw && <WishDialog conceptId={concept.id} family={family} speaks={view.speaks} language={language} />}
 				{importing}
 				<Poller view={view} language={language} />
 			</main>

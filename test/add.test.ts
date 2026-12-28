@@ -74,7 +74,7 @@ test("what one types is a list of cards, each with what there is of it already",
 			["caresser un poney", "drawn", "elle caresse un poney au zoo"],
 		],
 	);
-	assert.match(text, /6 cards.*Already in the bank.*Ready picture, free.*Pictures to choose from/);
+	assert.match(text, /6 cards.*Already in the bank.*Ready picture, free.*Pictures to review/);
 	assert.match(text, /3 pictures to choose from.*1 picture: elle caresse un poney au zoo/);
 	assert.match(text, /Add 4 cards$/, "one button for them all, last");
 	assert.deepEqual(
@@ -92,8 +92,8 @@ test("a word that waits without a picture says why: it is abstract, or its drawi
 	db.run("UPDATE candidates SET state = 'failed', problem = 'problemBlocked', picture_id = NULL");
 	const notes = (await type("encore, le zoo")).rows.map(({ label, fate, row }) => [label, fate, plain(row)]);
 	assert.deepEqual(notes, [
-		["encore", "waiting", "encore To check See"],
-		["zoo", "waiting", "zoo Picture not created See"],
+		["encore", "waiting", "encore Abstract word View"],
+		["zoo", "waiting", "zoo Picture not created View"],
 	]);
 });
 
@@ -172,7 +172,7 @@ test("what is refused says why on its card, and the others are drawn all the sam
 		list.rows.map(({ fate }) => fate),
 		["refused", "drawn"],
 	);
-	assert.match(plain(list.rows[0]?.row ?? ""), /never drawn in the bath/);
+	assert.match(plain(list.rows[0]?.row ?? ""), /cannot be drawn in the bath/);
 	assert.match(list.text, /Create the card$/);
 	assert.ok((await send(list)).headers.has("hx-redirect"));
 	assert.deepEqual(
@@ -278,7 +278,7 @@ test("a list says what it will cost, and what is left of the day once that is le
 	harness.usualCost = (wanted) => wanted * 0.04;
 	assert.match((await type("le zoo")).text, /Estimated cost: \$0\.12 Create the card$/);
 	spending.today = () => spending.limit;
-	assert.match((await type("le zoo")).text, /Estimated cost: \$0\.12\. Today’s budget: \$0\.00 left\. Create/);
+	assert.match((await type("le zoo")).text, /Estimated cost: \$0\.12\. Budget left today: \$0\.00\. Create/);
 });
 
 test("a recording is written down for the one who speaks, paid for, and kept nowhere", async (t) => {

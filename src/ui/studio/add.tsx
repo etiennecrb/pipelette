@@ -78,7 +78,7 @@ function noteOf({ fate, scene, pictures = 0, card, shown, abstract, why }: Wante
 			if (shown !== undefined) {
 				return t(language, "noteWaiting");
 			}
-			return t(language, abstract ? "noteAsks" : "noteNoPicture");
+			return t(language, abstract ? "tileAbstract" : "noteNoPicture");
 		case "refused":
 			return why === undefined ? "" : t(language, why.text, why.values);
 	}
@@ -128,12 +128,12 @@ function Row({ row, at, language }: { row: Wanted; at: number; language: Languag
 			</div>
 			{fate === "there" && card !== undefined && (
 				<a class="btn" data-variant="outline" href={`/studio/cards/${card.id}`}>
-					{t(language, "wantSee")}
+					{t(language, "see")}
 				</a>
 			)}
 			{fate === "waiting" && conceptId !== undefined && (
 				<a class="btn" data-variant="outline" href={`/studio/concepts/${conceptId}`}>
-					{t(language, shown === undefined ? "wantSee" : "tileChoose")}
+					{t(language, shown === undefined ? "see" : "tileChoose")}
 				</a>
 			)}
 			<button
@@ -161,7 +161,7 @@ function Send({ view, language }: { view: WantedView; language: Language }) {
 	}
 	const drawn = todo.every(({ fate }) => fate === "drawn" || fate === "redrawn");
 	const free = todo.every(({ fate }) => fate === "added" || fate === "restored");
-	const alone = { added: "wantAddOne", restored: "wantRestore" } as const;
+	const alone = { added: "wantAddOne", restored: "restore" } as const;
 	const one = free ? alone[first.fate as keyof typeof alone] : "drawOne";
 	// The made-up providers cost nothing, and have no price to say.
 	const price = { cost: about(cost, language), left: dollars(left, language) };

@@ -160,7 +160,7 @@ export function LivePage({
 /** The cards a search finds, each to tap. */
 export function SearchResults({ cards, language }: { cards: readonly Card[]; language: Language }) {
 	if (cards.length === 0) {
-		return <p class="p-2 text-muted-foreground">{t(language, "bankNothing")}</p>;
+		return <p class="p-2 text-muted-foreground">{t(language, "searchNothing")}</p>;
 	}
 	return (
 		<>
