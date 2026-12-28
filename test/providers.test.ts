@@ -3,7 +3,7 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatSetting, ImagesSetting } from "../src/config.ts";
-import { ChatAssistant } from "../src/generate/assistant.ts";
+import { ChatAssistant, LINES_MAX } from "../src/generate/assistant.ts";
 import { QUESTIONS } from "../src/generate/checks.ts";
 import { FRAMINGS } from "../src/generate/framings.ts";
 import { imageProvider } from "../src/generate/images/provider.ts";
@@ -307,6 +307,22 @@ test("the assistant keeps to the fields it was asked for, and a translation too 
 	const words = sender(says(JSON.stringify({ kind: "place", aliases: ["parc", 3, "au parc"] })));
 	const found = await new ChatAssistant(CHAT, words.send).words("parc", "fr");
 	assert.deepEqual(found.value, { kind: "place", aliases: ["parc", "au parc"] });
+
+	const cards = [
+		{ words: " boulangerie ", picture: "" },
+		{ words: "faire du toboggan", picture: "elle fait du  toboggan" },
+		...[{ words: "", picture: "rien" }, { words: 3 }, null],
+	];
+	const ear = sender(says(JSON.stringify({ cards })));
+	const listed = await new ChatAssistant(CHAT, ear.send).lines('Euh, "la boulangerie"', "fr");
+	const scene = "elle fait du toboggan";
+	assert.deepEqual(listed.value, [
+		{ said: "boulangerie", label: "boulangerie" },
+		{ said: scene, label: "faire du toboggan", scene },
+	]);
+	assert.match(bodyOf<{ messages: { content: string }[] }>(ear.sent).messages[1]?.content ?? "", /in French: "Euh, /);
+	const many = sender(says(JSON.stringify({ cards: Array.from({ length: 50 }, () => cards[0]) })));
+	assert.equal((await new ChatAssistant(CHAT, many.send).lines("tout", "fr")).value.length, LINES_MAX);
 
 	const both = { translations: ["a man", "a park"] };
 	const read = new ChatAssistant(CHAT, sender(says(JSON.stringify(both))).send);

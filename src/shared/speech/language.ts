@@ -1,5 +1,5 @@
-// What the matcher needs of a language (`live/match.ts`). Everything that depends on one sits in its module, such as
-// `french.ts`: a second language is a second module, named in `index.ts`.
+// What the matcher needs of a language (`live/match.ts`), and what reads a list of cards in it. Everything that depends on
+// one sits in its module, such as `french.ts`: a second language is a second module, named in `index.ts`.
 
 /** One word of a phrase, in the form two ways of saying the same thing share. */
 export type Word = {
@@ -29,6 +29,19 @@ export type Clause = {
  */
 export type Order = { at: number; kind: "next" | "first" | "before" | "after" };
 
+/** One card of what a parent asks for, typed or said in one go. */
+export type Line = {
+	/** The words it was read from. */
+	said: string;
+	/** What one says to the child for it. */
+	label: string;
+	/** The picture they have in mind, in their own words, when they described one. */
+	scene?: string;
+};
+/** Whether two lines ask for the same card. */
+export const isSameLine = (one: Line, other: Line): boolean =>
+	one.label.toLowerCase() === other.label.toLowerCase() && one.scene === other.scene;
+
 export type SpeechRules = {
 	/** Each word of `text`, in order. */
 	words(text: string): Word[];
@@ -50,4 +63,8 @@ export type SpeechRules = {
 	links: ReadonlySet<string>;
 	/** What the live display writes over the two frames of an ordered phrase. */
 	frames: { first: string; second: string };
+	/** The cards that `text` asks for, after those of `before`, each once. */
+	lines(text: string, before?: readonly Line[]): Line[];
+	/** Some cards as one asks for them aloud, for a child who is a girl, a boy, or neither of these. */
+	asked(who: "she" | "he" | "they"): string;
 };

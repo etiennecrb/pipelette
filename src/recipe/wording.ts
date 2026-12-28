@@ -201,3 +201,27 @@ export function askedOf(db: Database, typed: string, drawn?: Character): string 
 		onOneLine(typed).replaceAll(/[{}]/g, ""),
 	);
 }
+
+/**
+ * What someone said, with a word of the app's own for each name of the family, and the way back: a model that only sorts
+ * their words does it without the names.
+ */
+export function withoutNames(db: Database, said: string): { text: string; named: (told: string) => string } {
+	const character = currentRecipe(db)?.character;
+	const people = ROLES.flatMap((role) =>
+		(character?.[`${role}s`] ?? []).map(({ id, name }) => ({ word: `${role}_${id}`, name })),
+	);
+	return {
+		text: people.reduce(
+			(text, { word, name }) => withoutName(text, name, `{${word}}`, `{${word}}`),
+			onOneLine(said).replaceAll(/[{}]/g, ""),
+		),
+		named: (told) =>
+			told
+				.replaceAll(
+					/\{(\w+)\}/g,
+					(_, word: string) => people.find((one) => one.word === word.toLowerCase())?.name ?? word,
+				)
+				.replaceAll(/[{}]/g, ""),
+	};
+}
