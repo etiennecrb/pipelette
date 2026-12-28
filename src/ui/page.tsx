@@ -1,5 +1,7 @@
 import type { Child } from "hono/jsx";
+import { type Text, t } from "../i18n.ts";
 import { assetVersion } from "../server/assets.ts";
+import type { Language } from "../shared/language.ts";
 
 /** The studio's own ground, `--desk` in `styles/theme.css`: what a phone paints round the page. */
 export const DESK = "#f1f4f6";
@@ -20,7 +22,23 @@ const HTMX = JSON.stringify({
 	selfRequestsOnly: true,
 });
 
-const asset = (path: string) => `${path}?v=${assetVersion()}`;
+/** The address of one of the app's own files, which changes when the file does. */
+export const asset = (path: string): string => `${path}?v=${assetVersion()}`;
+
+/**
+ * What a script that listens finds on its part of the page: where the recorder is, and the texts of `names` in the
+ * family's language, as it holds no words of its own. "micDenied" is `data-mic-denied`.
+ */
+export const listening = (names: readonly Text[], language: Language): Record<string, string> => ({
+	"data-recorder": asset("/app/recorder.js"),
+	"data-ear": "rest",
+	...Object.fromEntries(
+		names.map((name) => [
+			`data-${name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+			t(language, name),
+		]),
+	),
+});
 
 /** What every page is drawn in: the head, with the app's own styles and `scripts`, and nothing from another site. */
 export function Page({

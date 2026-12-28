@@ -19,7 +19,7 @@ export type Context = HonoContext<Env>;
 export const MAX_BODY = 64 * 1024;
 /** The largest upload: a photo of a phone, as the page sends it, stays well under. */
 export const MAX_UPLOAD = 12 * 1024 * 1024;
-/** The largest recording: five minutes of what the live display sends. */
+/** The largest recording: five minutes of what a page sends. */
 export const MAX_RECORDING = 10 * 1024 * 1024;
 
 /** A form field as text, trimmed: empty when absent, a file, or a list. */

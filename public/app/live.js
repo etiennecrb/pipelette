@@ -1,16 +1,12 @@
 // The live display: it listens while the parent holds the button, or keeps listening when the family allows it, sends
 // what was said to this app, and shows the picture it answers. When in doubt, the screen stays as it is.
 
-const RATE = 16_000;
-/** Chunks a second (`recorder.js`), and how many are kept from before a voice is heard. */
-const PER_SECOND = 10;
-const BEFORE = 5;
+import { BEFORE, ear, open, PER_SECOND, send as sendPhrase, VOICED_MIN, whyNot } from "./microphone.js";
+
 /** A phrase ends after this many quiet chunks, and is sent at once past the longest. */
 const QUIET_CHUNKS = 7;
 const PHRASE_MAX = 15 * PER_SECOND;
 const HOLD_MAX = 50 * PER_SECOND;
-/** The chunks with a voice a phrase needs: a door or a cup has fewer. */
-const VOICED_MIN = 3;
 /** Continuous listening stops by itself after ten minutes with no voice. */
 const QUIET_MAX = 10 * 60 * PER_SECOND;
 
@@ -58,46 +54,11 @@ async function showCard(id) {
 
 // The sound.
 
-/** A phrase's chunks as a WAV file, 16 bits. */
-function wav(chunks) {
-	const samples = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-	const bytes = new DataView(new ArrayBuffer(44 + samples * 2));
-	const tag = (at, text) => {
-		for (let index = 0; index < text.length; index++) {
-			bytes.setUint8(at + index, text.charCodeAt(index));
-		}
-	};
-	tag(0, "RIFF");
-	bytes.setUint32(4, 36 + samples * 2, true);
-	tag(8, "WAVEfmt ");
-	bytes.setUint32(16, 16, true);
-	bytes.setUint16(20, 1, true);
-	bytes.setUint16(22, 1, true);
-	bytes.setUint32(24, RATE, true);
-	bytes.setUint32(28, RATE * 2, true);
-	bytes.setUint16(32, 2, true);
-	bytes.setUint16(34, 16, true);
-	tag(36, "data");
-	bytes.setUint32(40, samples * 2, true);
-	let at = 44;
-	for (const chunk of chunks) {
-		for (const sample of chunk) {
-			bytes.setInt16(at, Math.max(-1, Math.min(1, sample)) * 32_767, true);
-			at += 2;
-		}
-	}
-	return bytes.buffer;
-}
-
 async function send(chunks) {
 	const turn = ++asked;
 	say(texts.thinking);
 	try {
-		const response = await fetch("/live/hear", {
-			method: "POST",
-			headers: { "hx-request": "true", "content-type": "audio/wav" },
-			body: wav(chunks),
-		});
+		const response = await sendPhrase("/live/hear", chunks);
 		if (!response.ok) {
 			say(await response.text());
 			return;
@@ -117,54 +78,6 @@ async function send(chunks) {
 /** What the status says when nothing happens: that the microphone is on, when it stays on. */
 const resting = () => (continuous === undefined ? "" : texts.continuousOn);
 
-/** Opens the microphone, whose chunks go to `heed`. Rejects, with nothing left open, when it cannot be used. */
-async function open(heed) {
-	const stream = await navigator.mediaDevices.getUserMedia({
-		audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-	});
-	let context;
-	let recorder;
-	const close = async () => {
-		if (recorder !== undefined) {
-			recorder.port.onmessage = null;
-		}
-		for (const track of stream.getTracks()) {
-			track.stop();
-		}
-		await context?.close();
-	};
-	try {
-		context = new AudioContext();
-		await context.audioWorklet.addModule(texts.recorder);
-		const source = context.createMediaStreamSource(stream);
-		recorder = new AudioWorkletNode(context, "recorder", { numberOfOutputs: 0 });
-		recorder.port.onmessage = ({ data }) => heed(data);
-		source.connect(recorder);
-		await context.resume();
-	} catch (error) {
-		await close();
-		throw error;
-	}
-	return { close };
-}
-
-function whyNot(error) {
-	if (!window.isSecureContext) {
-		return texts.micInsecure;
-	}
-	return error?.name === "NotFoundError" ? texts.micMissing : texts.micDenied;
-}
-
-/** How loud a chunk is, and whether that is a voice: well above the quietest of late, which is the room. */
-let room = 0.01;
-/** A room is never silent: after a muted stretch, any noise would pass for a voice, and for long. */
-const ROOM_MIN = 0.004;
-function isVoice(chunk) {
-	const level = Math.sqrt(chunk.reduce((sum, sample) => sum + sample * sample, 0) / chunk.length);
-	room = Math.max(ROOM_MIN, level < room ? room * 0.7 + level * 0.3 : room * 1.005);
-	return level > Math.max(0.012, room * 3);
-}
-
 // Hold to talk: the microphone is open only while the button is down.
 
 let holding;
@@ -173,29 +86,24 @@ async function startHolding() {
 	if (holding !== undefined || continuous !== undefined) {
 		return;
 	}
-	const mine = { chunks: [], ended: false };
+	const mine = { chunks: [] };
+	const heed = (chunk) => {
+		mine.chunks.push(chunk);
+		if (mine.chunks.length >= HOLD_MAX) {
+			stopHolding();
+		}
+	};
 	holding = mine;
 	talk.dataset.on = "true";
 	say(texts.hearing);
 	try {
-		const opened = await open((chunk) => {
-			mine.chunks.push(chunk);
-			if (mine.chunks.length >= HOLD_MAX) {
-				stopHolding();
-			}
-		});
-		// Let go before the microphone was open, as the first time, when the browser asks.
-		if (mine.ended) {
-			await opened.close();
-		} else {
-			mine.microphone = opened;
-		}
+		mine.microphone = await open(texts.recorder, heed, () => holding === mine);
 	} catch (error) {
 		if (holding === mine) {
 			holding = undefined;
 		}
 		delete talk.dataset.on;
-		say(whyNot(error));
+		say(texts[whyNot(error)]);
 	}
 }
 
@@ -205,7 +113,6 @@ function stopHolding() {
 		return;
 	}
 	holding = undefined;
-	mine.ended = true;
 	delete talk.dataset.on;
 	mine.microphone?.close();
 	if (mine.chunks.length > 2) {
@@ -256,6 +163,7 @@ if (talk !== null) {
 let continuous;
 
 function heedPhrases() {
+	const hears = ear();
 	let phrase = [];
 	let voiced = 0;
 	let quiet = 0;
@@ -268,7 +176,7 @@ function heedPhrases() {
 		voiced = 0;
 	};
 	return (chunk) => {
-		const voice = isVoice(chunk);
+		const { voice } = hears(chunk);
 		silent = voice ? 0 : silent + 1;
 		if (silent >= QUIET_MAX) {
 			stopListening(texts.continuousEnded);
@@ -300,14 +208,9 @@ async function startListening() {
 	talk.disabled = true;
 	say(texts.continuousOn);
 	try {
-		const opened = await open(heedPhrases());
-		if (continuous === mine) {
-			mine.microphone = opened;
-		} else {
-			await opened.close();
-		}
+		mine.microphone = await open(texts.recorder, heedPhrases(), () => continuous === mine);
 	} catch (error) {
-		stopListening(whyNot(error));
+		stopListening(texts[whyNot(error)]);
 	}
 }
 

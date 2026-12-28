@@ -5,12 +5,11 @@
 
 import { t } from "../i18n.ts";
 import type { Language } from "../shared/language.ts";
-import { DESK, type StartsOn } from "../ui/page.tsx";
-import { assetVersion } from "./assets.ts";
+import { asset, DESK, type StartsOn } from "../ui/page.tsx";
 
 export function manifestOf(appName: string, language: Language, start: StartsOn): Record<string, unknown> {
 	const icon = (name: string, size: number, purpose: "any" | "maskable") => ({
-		src: `/icons/${name}-${size}.png?v=${assetVersion()}`,
+		src: asset(`/icons/${name}-${size}.png`),
 		sizes: `${size}x${size}`,
 		type: "image/png",
 		purpose,
