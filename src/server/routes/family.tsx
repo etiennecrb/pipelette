@@ -2,10 +2,10 @@
 // adults, the other children and the places, and the pictures that come with the app. Only the owner changes them.
 
 import type { Hono } from "hono";
-import { activeCards, addCard, keepConcept } from "../../bank/bank.ts";
-import { keepPicture, pictureOf, readPicture } from "../../bank/pictures.ts";
+import { activeCards } from "../../bank/bank.ts";
+import { pictureOf, readPicture } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
-import { chooseCharacter, draftBatches, draftOf, keepScene } from "../../generate/batches.ts";
+import { chooseCharacter, draftBatches, draftOf, toReview } from "../../generate/batches.ts";
 import { PROPOSALS } from "../../generate/harness.ts";
 import { outdatedCards } from "../../generate/likeness.ts";
 import { slotsOf } from "../../generate/slots.ts";
@@ -13,7 +13,6 @@ import { t } from "../../i18n.ts";
 import { isSubject, type Subject } from "../../recipe/advice.ts";
 import { englishOf } from "../../recipe/english.ts";
 import { changePlace, places, removePlace } from "../../recipe/places.ts";
-import { sceneOf } from "../../recipe/prompt.ts";
 import {
 	addRecipe,
 	CHILD_TEXTS,
@@ -26,7 +25,6 @@ import {
 	currentRecipe,
 	hasStarterPortrait,
 	PORTRAYED,
-	type Recipe,
 	type Relative,
 	ROLES,
 	type Role,
@@ -44,7 +42,6 @@ import { MessagePage } from "../../ui/message.tsx";
 import {
 	ChildPage,
 	FamilyPage,
-	OutdatedPage,
 	PersonPage,
 	PlacePage,
 	PlacesPage,
@@ -53,7 +50,6 @@ import {
 	Portraits,
 	ROLE_PATH,
 } from "../../ui/studio/family.tsx";
-import { StarterPage } from "../../ui/studio/others.tsx";
 import { Assisted, Checked, type Found, hasRemarks } from "../../ui/studio/people.tsx";
 import {
 	STEPS,
@@ -65,8 +61,9 @@ import {
 	StartPortrait,
 	type Step,
 } from "../../ui/studio/start.tsx";
-import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page } from "../http.ts";
+import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, tell } from "../http.ts";
 import type { Services } from "../services.ts";
+import { bringOf } from "./bring.ts";
 import { formOf, listOf, pagesOf, versionOf } from "./pages.ts";
 
 /** What can be reached before the first steps are done: they need it, to go on at the daily limit too. */
@@ -76,7 +73,9 @@ const PEOPLE = Object.fromEntries(ROLES.map((role) => [ROLE_PATH[role], role])) 
 
 export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: string): void {
 	const { db, harness, spending } = services;
-	const { spoken, shown, kept, frameOf, shownPicture, batchView, isStarted, starterView } = pagesOf(services);
+	const { spoken, shown, kept, frameOf, shownPicture, batchView, isStarted, recipeNow, starterView } =
+		pagesOf(services);
+	const { bringStarter, said } = bringOf(services);
 	const canDraw = harness.images !== undefined;
 	const assistant = harness.assistant !== undefined;
 
@@ -98,14 +97,6 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	const childShown = (c: Context, child: Child) => childWith(child, (text) => shown(c, text));
 	const relativesShown = (c: Context, people: readonly Relative[]) => relativesWith(people, (text) => shown(c, text));
 	const characterShown = (c: Context, character: Character) => characterWith(character, (text) => shown(c, text));
-
-	function recipeNow(): Recipe {
-		const recipe = currentRecipe(db);
-		if (recipe === undefined) {
-			throw new Refused("noRecipe");
-		}
-		return recipe;
-	}
 
 	// The assistant, and what is looked at once before a description is used.
 
@@ -210,7 +201,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			return c.redirect("/studio");
 		}
 		if (isStarted() && asked === "done") {
-			return page(c, <StartDone frame={frame} cards={activeCards(db).length} />);
+			return page(c, <StartDone frame={frame} cards={activeCards(db).length} drawing={toReview(db).length} />);
 		}
 		if (isStarted() && asked === "pictures") {
 			return page(c, <StartPictures frame={frame} done={done} view={starterView(c)} />);
@@ -494,23 +485,6 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		);
 	});
 
-	// The cards that show the family, or a place, as it was.
-
-	app.get("/studio/family/pictures", (c) =>
-		page(c, <OutdatedPage frame={frameOf(c)} cards={outdatedCards(db, spoken(c))} canDraw={canDraw} />),
-	);
-
-	app.post("/studio/family/pictures", async (c) => {
-		const concepts = listOf(await formOf(c), "concept").flatMap((one) => idOf(one) ?? []);
-		if (concepts.length === 0) {
-			throw new Refused("starterNone");
-		}
-		for (const conceptId of concepts) {
-			harness.restage(conceptId, c.get("person"));
-		}
-		return goTo(c, "/studio/review");
-	});
-
 	// The places.
 
 	app.get("/studio/places", (c) => {
@@ -634,8 +608,6 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 
 	// The pictures that come with the app.
 
-	app.get("/studio/starter", (c) => page(c, <StarterPage frame={frameOf(c)} view={starterView(c)} />));
-
 	app.get("/studio/starter-pictures/:name", (c) => {
 		const name = c.req.param("name");
 		const file =
@@ -655,38 +627,9 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	// Each one as it can be: a card at once, the same picture with this family, or a new one.
 	app.post("/studio/starter", async (c) => {
 		const form = await formOf(c);
-		const labels = new Set(listOf(form, "label"));
-		const { ready, redraw, draw } = starterView(c);
-		const chosen = (concepts: typeof ready) => concepts.filter(({ label }) => labels.has(label));
-		if (chosen([...ready, ...redraw, ...draw]).length === 0) {
-			throw new Refused("starterNone");
-		}
-		const [language, by, recipe] = [spoken(c), c.get("person"), recipeNow()];
-		db.transaction(() => {
-			for (const { label, kind, aliases, scene, child, picture, crop } of chosen(ready)) {
-				if (picture === undefined) {
-					continue;
-				}
-				const concept = keepConcept(db, { label, kind, aliases }, language);
-				keepScene(db, concept.id, sceneOf(label, scene, child), "starter");
-				const pictureId = keepPicture(db, "starter", starterPicture(picture));
-				const recipeVersion = recipe.version;
-				addCard(
-					db,
-					{ conceptId: concept.id, pictureId, source: "starter", recipeVersion, by, replace: false, crop },
-					language,
-				);
-			}
-		});
-		for (const { label, kind, aliases } of chosen(redraw)) {
-			harness.restage(keepConcept(db, { label, kind, aliases }, language).id, by);
-		}
-		for (const { label } of chosen(draw)) {
-			harness.order({ label, by });
-		}
-		if (field(form, "first") === "1") {
-			return goTo(c, "/studio/start?step=done");
-		}
-		return goTo(c, chosen([...redraw, ...draw]).length > 0 ? "/studio/review" : "/studio");
+		const brought = bringStarter(c, starterView(c), new Set(listOf(form, "label")));
+		return field(form, "first") === "1"
+			? goTo(c, "/studio/start?step=done")
+			: tell(c, { tell: said(c, brought), bank: true });
 	});
 }

@@ -94,7 +94,7 @@ docker logs --tail 20 pipelette-app
 
 ## 5. Open it
 
-Open its address and sign in. The studio asks for a character first: [Making your bank](making-your-bank.md) goes on from there. The live display is at `/live`, the page to open on the child's tablet.
+Open its address and sign in. The studio asks for a character first: [Making your bank](making-your-bank.md) goes on from there. The page to open on the child's tablet is `/live`, **Show the child** in the menu.
 
 - **"You are not in this family"** shows the address you signed in with. Write that one in `OWNER_EMAIL`, or in `FAMILY`, then run `docker compose up -d`.
 - With Tailscale, find `pipelette` on the [Machines page](https://login.tailscale.com/admin/machines) and choose **Disable key expiry**. Otherwise it is signed out one day.

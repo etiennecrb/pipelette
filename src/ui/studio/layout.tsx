@@ -20,120 +20,88 @@ export type Frame = {
 	fakes: boolean;
 };
 
-type Section = { href: string; name: Text; icon: IconName };
-/** What is done often, then who and what the pictures show, and what is set once. */
+/**
+ * Where one goes from anywhere: along the top of a large screen, and at the bottom of a small one, in reach of the thumb,
+ * with what the app is for in the middle. The short name is the small one's, which has a button for a new card too.
+ */
 const SECTIONS = [
-	[
-		{ href: "/studio", name: "bank", icon: "bank" },
-		{ href: "/studio/new", name: "newPicture", icon: "add" },
-		{ href: "/studio/review", name: "review", icon: "review" },
-		{ href: "/studio/print", name: "print", icon: "print" },
-	],
-	[
-		{ href: "/studio/family", name: "family", icon: "family" },
-		{ href: "/studio/places", name: "places", icon: "place" },
-		{ href: "/studio/history", name: "history", icon: "history" },
-		{ href: "/studio/settings", name: "settings", icon: "settings" },
-	],
-] as const satisfies readonly (readonly Section[])[];
-export type At = (typeof SECTIONS)[number][number]["href"];
+	{ href: "/studio", name: "bank", short: "bank", icon: "bank" },
+	{ href: "/studio/new", name: "addCard", short: "add", icon: "addRound", only: "small" },
+	{ href: "/live", name: "live", short: "liveShort", icon: "show" },
+	{ href: "/studio/family", name: "familyAndPlaces", short: "family", icon: "family" },
+	{ href: "/studio/settings", name: "settings", short: "settings", icon: "settings" },
+] as const satisfies readonly { href: string; name: Text; short: Text; icon: IconName; only?: "small" }[];
+/** The section a page is in. */
+export type At = "/studio" | "/studio/family" | "/studio/settings";
 
-export const STUDIO_SCRIPTS = [
-	"/vendor/htmx.min.js",
-	"/vendor/basecoat.min.js",
-	"/vendor/basecoat-sidebar.min.js",
-	"/app/crop.js",
-	"/app/studio.js",
-];
+export const STUDIO_SCRIPTS = ["/vendor/htmx.min.js", "/app/crop.js", "/app/studio.js"];
 
-/** What the day has cost, against the most it may: the one place of the studio that speaks of money. */
+/** What the day has cost, against the most it may. */
 export function Gauge({ frame, oob }: { frame: Frame; oob?: boolean }) {
 	const { language, spent } = frame;
-	const part = spent.limit > 0 ? Math.min(1, spent.today / spent.limit) : 1;
 	const [today, limit] = [dollars(spent.today, language), dollars(spent.limit, language)];
 	return (
 		<a
 			id="gauge"
 			class="gauge"
 			href="/studio/settings#spending"
-			data-full={part >= 0.9 ? "true" : undefined}
+			data-full={spent.today >= 0.9 * spent.limit ? "true" : undefined}
 			hx-swap-oob={oob === true ? "true" : undefined}
 			title={t(language, "gaugeTip")}
 		>
-			<span class="flex justify-between gap-2">
-				<span>{t(language, "gauge")}</span>
-				<span class="tabular-nums">{t(language, "gaugeOf", { today, limit })}</span>
-			</span>
-			<svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
-				<rect width={Math.round(part * 1000) / 10} height="1" />
-			</svg>
+			{t(language, "gauge", { today, limit })}
 		</a>
 	);
 }
 
-/** How many concepts wait for a person. */
-export function Waiting({ count, oob }: { count: number; oob?: boolean }) {
+/** How many concepts wait for a person to choose among their pictures. */
+export function Waiting({ count, language, oob }: { count: number; language: Language; oob?: boolean }) {
 	return (
-		<span id="to-review" class="badge ms-auto" hidden={count === 0} hx-swap-oob={oob === true ? "true" : undefined}>
+		<span id="to-review" class="count" hidden={count === 0} hx-swap-oob={oob === true ? "true" : undefined}>
 			{count}
+			<span class="sr-only"> {t(language, "showWaiting")}</span>
 		</span>
 	);
 }
 
-function Sidebar({ frame, at }: { frame: Frame; at: At }) {
-	const { language, appName, toReview, fakes } = frame;
+function Menu({ frame, at }: { frame: Frame; at: At }) {
+	const { language, appName, toReview } = frame;
 	return (
-		<aside id="sidebar" class="sidebar print:hidden" data-side="left" data-initial-mobile-open="false">
-			<nav aria-label={t(language, "studio")}>
-				<header>
-					<a class="flex items-center gap-2.5 rounded-md p-2 text-base font-semibold" href="/studio">
-						<img class="size-8" src="/icon.svg" alt="" />
-						{appName}
+		<header class="menu">
+			<a class="menu-home" href="/studio">
+				<img class="size-8" src="/icon.svg" alt="" />
+				{appName}
+			</a>
+			<nav aria-label={t(language, "menu")}>
+				{SECTIONS.map(({ href, name, short, icon, ...more }) => (
+					<a
+						href={href}
+						aria-current={href === at ? "page" : undefined}
+						data-main={href === "/live" ? "true" : undefined}
+						data-only={"only" in more ? more.only : undefined}
+					>
+						<Icon name={icon} />
+						<span class="menu-long">{t(language, name)}</span>
+						<span class="menu-short">{t(language, short)}</span>
+						{href === "/studio" && <Waiting count={toReview} language={language} />}
 					</a>
-				</header>
-				<section>
-					{SECTIONS.map((group) => (
-						// biome-ignore lint/a11y/useSemanticElements: Basecoat's sidebar styles its groups by this role.
-						<div role="group">
-							<ul>
-								{group.map(({ href, name, icon }) => (
-									<li>
-										<a href={href} aria-current={href === at ? "page" : undefined}>
-											<Icon name={icon} />
-											<span>{t(language, name)}</span>
-											{name === "review" && <Waiting count={toReview} />}
-										</a>
-									</li>
-								))}
-							</ul>
-						</div>
-					))}
-				</section>
-				<footer>
-					{fakes && (
-						<div class="grid justify-items-start gap-1.5 px-2 pb-1 text-xs text-muted-foreground">
-							<span class="badge bg-attention-soft text-attention">{t(language, "fakes")}</span>
-							<p>{t(language, "fakesNotice")}</p>
-						</div>
-					)}
-					<Gauge frame={frame} />
-					<a class="btn" data-variant="outline" href="/live">
-						<Icon name="live" />
-						{t(language, "live")}
-					</a>
-				</footer>
+				))}
 			</nav>
-		</aside>
+			<Gauge frame={frame} />
+		</header>
 	);
 }
 
-/** What the page's script shows over it: a refusal, or that something is saved. */
+/** What the page's script says over it: a refusal, or what was done, with a way to take it back. */
 function Notices({ language }: { language: Language }) {
 	return (
 		<>
 			<div id="problem" class="notice" role="alert" data-offline={t(language, "offline")} hidden />
-			<div id="saved" class="notice" data-tone="good" role="status" hidden>
-				{t(language, "saved")}
+			<div id="told" class="notice" data-tone="good" role="status" hidden>
+				<span />
+				<button type="button" data-take-back>
+					{t(language, "undo")}
+				</button>
 			</div>
 		</>
 	);
@@ -143,41 +111,50 @@ export function Studio({
 	frame,
 	title,
 	at,
+	wide = false,
+	scripts = [],
 	children,
 }: {
 	frame: Frame;
 	title: string;
-	/** The section the page is in, by its address. */
 	at: At;
+	/** The page has the whole width, and arranges it itself. */
+	wide?: boolean;
+	/** What the page needs besides what every page of the studio has. */
+	scripts?: readonly string[];
 	children?: Child;
 }) {
-	const { language, appName, toReview } = frame;
+	const { language, fakes } = frame;
 	return (
-		<Page title={title} language={language} scripts={STUDIO_SCRIPTS} class="studio">
-			<Sidebar frame={frame} at={at} />
-			<div>
-				<header class="flex items-center gap-1 px-2 pt-2 md:hidden print:hidden">
-					<button
-						class="btn relative"
-						data-variant="ghost"
-						data-size="icon-lg"
-						type="button"
-						aria-controls="sidebar"
-						aria-label={t(language, "menu")}
-						data-menu
-					>
-						<Icon name="menu" class="size-5" />
-						{toReview > 0 && <span class="absolute end-1.5 top-1.5 size-2 rounded-full bg-primary" />}
-					</button>
-					<a class="flex items-center gap-2 font-semibold" href="/studio">
-						<img class="size-6" src="/icon.svg" alt="" />
-						{appName}
-					</a>
-				</header>
-				<main class="mx-auto w-full max-w-6xl px-4 pt-3 pb-16 md:px-8 md:pt-8">{children}</main>
-			</div>
+		<Page title={title} language={language} scripts={[...STUDIO_SCRIPTS, ...scripts]} class="studio">
+			<Menu frame={frame} at={at} />
+			{fakes && (
+				<p class="demo">
+					<strong>{t(language, "fakes")}</strong> {t(language, "fakesNotice")}
+				</p>
+			)}
+			<main data-wide={wide ? "true" : undefined}>{children}</main>
 			<Notices language={language} />
 		</Page>
+	);
+}
+
+/** The pages of one section, side by side. */
+export function Tabs({
+	label,
+	tabs,
+}: {
+	label: string;
+	tabs: readonly { href: string; text: string; here: boolean }[];
+}) {
+	return (
+		<nav class="segments" aria-label={label}>
+			{tabs.map(({ href, text, here }) => (
+				<a href={href} aria-current={here ? "page" : undefined}>
+					{text}
+				</a>
+			))}
+		</nav>
 	);
 }
 
@@ -186,13 +163,11 @@ export function Bare({ frame, title, children }: { frame: Frame; title: string; 
 	const { language, appName } = frame;
 	return (
 		<Page title={title} language={language} scripts={STUDIO_SCRIPTS} class="studio">
-			<div>
-				<header class="mx-auto flex w-full max-w-4xl items-center gap-2.5 px-4 pt-5 text-lg font-semibold md:px-8">
-					<img class="size-9" src="/icon.svg" alt="" />
-					{appName}
-				</header>
-				<main class="mx-auto w-full max-w-4xl px-4 pt-6 pb-16 md:px-8">{children}</main>
-			</div>
+			<header class="mx-auto flex w-full max-w-4xl items-center gap-2.5 px-4 pt-5 text-lg font-semibold md:px-8">
+				<img class="size-9" src="/icon.svg" alt="" />
+				{appName}
+			</header>
+			<main data-bare>{children}</main>
 			<Notices language={language} />
 		</Page>
 	);
@@ -203,12 +178,15 @@ export function Heading({
 	title,
 	text,
 	back,
+	tabs,
 	children,
 }: {
 	title: string;
 	/** What the page is for, in a sentence, when its name does not say it. */
 	text?: string | undefined;
 	back?: { href: string; label: string };
+	/** The pages of its section, which say the title themselves (`Tabs`). */
+	tabs?: Child;
 	children?: Child;
 }) {
 	return (
@@ -223,10 +201,11 @@ export function Heading({
 				</a>
 			)}
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<h1 class="text-2xl font-semibold tracking-tight">{title}</h1>
+				<h1 class={tabs === undefined ? "text-2xl font-semibold tracking-tight" : "sr-only"}>{title}</h1>
+				{tabs}
 				{children}
 			</div>
-			{text !== undefined && <p class="mt-1.5 max-w-prose text-muted-foreground">{text}</p>}
+			{text !== undefined && <p class="mt-2.5 max-w-prose text-muted-foreground">{text}</p>}
 		</div>
 	);
 }
@@ -337,15 +316,21 @@ export function Words({
 	);
 }
 
-/** Short words to add one by one and to take away. What is still being typed counts too. */
+/**
+ * Short words to add one by one and to take away: the form sends those under the field's name, and the ones taken away
+ * under the same with "Gone". What is still being typed counts too, and stays when the page around it is drawn again.
+ */
 export function WordChips({
 	id,
+	label,
 	words,
 	language,
 	disabled = false,
 }: {
 	/** The field's id and its name. */
 	id: string;
+	/** What the words are, when no label names the field. */
+	label?: string;
 	words: readonly string[];
 	language: Language;
 	disabled?: boolean;
@@ -370,8 +355,10 @@ export function WordChips({
 				type="text"
 				name={id}
 				placeholder={t(language, "wordAdd")}
+				aria-label={label}
 				autocomplete="off"
 				disabled={disabled}
+				hx-preserve
 			/>
 		</div>
 	);

@@ -7,11 +7,9 @@ import { STYLE_MAX, type StarterConcept } from "../../recipe/recipes.ts";
 import { dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Page } from "../page.tsx";
-import { PictureView } from "../picture.tsx";
-import { CardPick, GRID } from "./bank.tsx";
-import { SendTicked, TickAll } from "./family.tsx";
+import { PictureView, StarterPicture } from "../picture.tsx";
+import { bankAddress, PickTile, TickAll } from "./bank.tsx";
 import { Check, type Frame, Heading, SectionHead, STUDIO_SCRIPTS, Studio, WordChips, Words } from "./layout.tsx";
-import { AddPage } from "./new.tsx";
 
 /** The concepts that come with the app and have no card yet, by what there is to do for each. */
 export type StarterView = {
@@ -24,20 +22,21 @@ export type StarterView = {
 	canDraw: boolean;
 };
 
-/** The three groups in one form, with one button. `first`: one of the first steps, which goes on from there. */
-export function Ready({ view, first = false, language }: { view: StarterView; first?: boolean; language: Language }) {
+/** The three groups in one form, with one button: the last of the first steps, which goes on from there. */
+export function Ready({ view, language }: { view: StarterView; language: Language }) {
 	const { ready, redraw, draw, canDraw } = view;
 	const drawn = canDraw && redraw.length + draw.length > 0;
 	const take = drawn ? "starterTakeOrDraw" : "starterTake";
+	const send = ready.length > 0 ? take : "starterDrawTicked";
 	const group = (concepts: readonly StarterConcept[], title: Text, text: Text, ticked: boolean, disabled = false) =>
 		concepts.length === 0 ? null : (
 			<fieldset class="grid gap-4" data-ticks>
 				<legend class="sr-only">{t(language, title)}</legend>
 				<div class="flex flex-wrap items-end justify-between gap-2">
 					<SectionHead title={t(language, title)} text={t(language, text)} />
-					{!disabled && <TickAll language={language} />}
+					{!disabled && <TickAll class="btn w-fit" data-variant="ghost" data-size="sm" language={language} />}
 				</div>
-				<div class={concepts === draw ? "flex flex-wrap gap-2" : GRID}>
+				<div class={concepts === draw ? "flex flex-wrap gap-2" : "card-grid"}>
 					{concepts.map(({ label, picture }) =>
 						concepts === draw ? (
 							<label class="chip">
@@ -45,17 +44,9 @@ export function Ready({ view, first = false, language }: { view: StarterView; fi
 								{label}
 							</label>
 						) : (
-							<label class="tile tile-pick">
-								<input class="input" type="checkbox" name="label" value={label} checked={ticked} disabled={disabled} />
-								<img
-									class="aspect-square w-full"
-									src={`/studio/starter-pictures/${picture}`}
-									alt=""
-									loading="lazy"
-									data-before={concepts === redraw ? "true" : undefined}
-								/>
-								<span class="tile-word">{label}</span>
-							</label>
+							<PickTile name="label" value={label} label={label} checked={ticked} disabled={disabled}>
+								{picture !== undefined && <StarterPicture name={picture} label="" />}
+							</PickTile>
 						),
 					)}
 				</div>
@@ -63,58 +54,20 @@ export function Ready({ view, first = false, language }: { view: StarterView; fi
 		);
 	return (
 		<form class="grid gap-12" hx-post="/studio/starter" hx-disabled-elt="find .send-ticked button" data-ticks>
-			{first && <input type="hidden" name="first" value="1" />}
+			<input type="hidden" name="first" value="1" />
 			{group(ready, "starterReady", "starterReadyText", true)}
 			{group(redraw, "starterRedraw", canDraw ? "starterRedrawText" : "starterCannot", false, !canDraw)}
 			{group(draw, "starterDraw", canDraw ? "starterDrawText" : "starterCannot", false, !canDraw)}
-			<SendTicked text={ready.length > 0 ? take : "starterDrawTicked"} language={language}>
-				{first && (
-					<a class="btn" data-variant="outline" href="/studio/start?step=done">
-						{t(language, "startSkip")}
-					</a>
-				)}
-			</SendTicked>
+			{/* The button says how many are ticked, and waits for one at least. */}
+			<div class="send-ticked">
+				<button class="btn" type="submit" data-count={t(language, send)}>
+					{t(language, send, { count: "" }).replace(/\s*\(\)/, "")}
+				</button>
+				<a class="btn" data-variant="outline" href="/studio/start?step=done">
+					{t(language, "startSkip")}
+				</a>
+			</div>
 		</form>
-	);
-}
-
-export function StarterPage({ frame, view }: { frame: Frame; view: StarterView }) {
-	const { language } = frame;
-	const none = view.ready.length + view.redraw.length + view.draw.length === 0;
-	return (
-		<AddPage frame={frame} at="/studio/starter">
-			{none ? <p>{t(language, "starterAll")}</p> : <Ready view={view} language={language} />}
-		</AddPage>
-	);
-}
-
-export function PrintPage({ frame, cards }: { frame: Frame; cards: readonly Card[] }) {
-	const { language } = frame;
-	return (
-		<Studio frame={frame} title={t(language, "print")} at="/studio/print">
-			{cards.length === 0 ? (
-				<>
-					<Heading title={t(language, "print")} />
-					<p>{t(language, "printNothing")}</p>
-				</>
-			) : (
-				<form class="grid gap-5" method="get" action="/studio/print/sheet" data-ticks>
-					<Heading title={t(language, "print")} text={t(language, "printText")} />
-					<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-						<TickAll language={language} />
-						<Check name="word" checked>
-							{t(language, "printWord")}
-						</Check>
-					</div>
-					<div class={GRID}>
-						{cards.map((card) => (
-							<CardPick card={card} name="card" value={card.id} />
-						))}
-					</div>
-					<SendTicked text="printOpen" language={language} />
-				</form>
-			)}
-		</Studio>
 	);
 }
 
@@ -124,13 +77,20 @@ export function PrintSheet({ frame, cards, word }: { frame: Frame; cards: readon
 	const pages = Array.from({ length: Math.ceil(cards.length / 6) }, (_, index) =>
 		cards.slice(index * 6, index * 6 + 6),
 	);
+	const sheet = (withWord: boolean) => {
+		const ids = cards.map(({ id }) => ["card", String(id)]);
+		return `/studio/print/sheet?${new URLSearchParams([...ids, ...(withWord ? [["word", "1"]] : [])])}`;
+	};
 	return (
 		<Page title={t(language, "print")} language={language} scripts={STUDIO_SCRIPTS}>
-			<div class="flex items-center gap-3 p-4 print:hidden">
+			<div class="flex flex-wrap items-center gap-3 p-4 print:hidden">
 				<button class="btn" type="button" data-print>
 					{t(language, "printNow")}
 				</button>
-				<a class="btn" data-variant="outline" href="/studio/print">
+				<a class="btn" data-variant="outline" href={sheet(!word)}>
+					{t(language, word ? "printWordless" : "printWord")}
+				</a>
+				<a class="btn" data-variant="outline" href={bankAddress({ select: true })}>
 					{t(language, "printOther")}
 				</a>
 			</div>
@@ -300,6 +260,12 @@ export function SettingsPage({
 						</button>
 					)}
 				</form>
+				<section class={section}>
+					<SectionHead title={t(language, "history")} text={t(language, "historyText")} />
+					<a class="btn w-fit" data-variant="outline" href="/studio/history">
+						{t(language, "historyOpen")}
+					</a>
+				</section>
 				<section class={section}>
 					<SectionHead title={t(language, "providers")} text={t(language, "providersText")} />
 					<dl class="grid gap-x-8 gap-y-3 sm:grid-cols-[1fr_16rem]">

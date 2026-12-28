@@ -57,7 +57,7 @@ page.on("dialog", (dialog) => dialog.accept());
 async function shoot(name, widths = WIDTHS) {
 	for (const [width, viewport] of Object.entries(widths)) {
 		await page.setViewportSize(viewport);
-		// The sidebar slides in or out when the width changes.
+		// What slides or fades has arrived.
 		await page.waitForFunction(() => !document.getAnimations().some((moving) => moving instanceof CSSTransition));
 		const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		if (over > 0) {
@@ -81,9 +81,15 @@ async function shoot(name, widths = WIDTHS) {
 		if (cut.length > 0) {
 			problems.push(`${name} cuts “${cut[0]}” at ${width}`);
 		}
-		// The window as tall as the page, for the sidebar to be too.
+		// The window as tall as the page: what stays at the bottom of the screen hides nothing of it.
 		const height = await page.evaluate(() => document.documentElement.scrollHeight);
 		await page.setViewportSize({ ...viewport, height: Math.max(height, viewport.height) });
+		// A picture is fetched only as one comes to it.
+		await page.waitForFunction(async () => {
+			const seen = [...document.images].filter((one) => one.checkVisibility());
+			await Promise.all(seen.map((one) => one.decode().catch(() => {})));
+			return seen.every((one) => one.naturalWidth > 0);
+		});
 		await page.screenshot({ path: join(OUT, `${name}-${width}.png`) });
 	}
 	await page.setViewportSize(WIDTHS.desktop);
@@ -239,24 +245,132 @@ async function pictures() {
 	await page.waitForURL("**?added=1");
 	await shoot("12-added");
 
-	// The words of its card, as keywords.
+	// Its card, beside the bank: each word is kept as it is added.
 	await page.locator("main a[href^='/studio/cards/']").first().click();
 	await page.waitForURL("**/studio/cards/*");
-	await shoot("13-card");
-	await button("Modifier ces mots").click();
-	const words = page.locator(".word-chips input[type=text]");
-	await words.first().fill("saute dans les flaques");
-	await page.keyboard.press("Enter");
-	await words.nth(1).fill("flaque d’huile");
-	await page.keyboard.press("Enter");
-	await shoot("34-card-words");
-	await Promise.all([page.waitForEvent("load"), button("Enregistrer").click()]);
-	const said = await page.locator("main").innerText();
-	assert.match(said, /S’affiche quand tu dis.*saute dans les flaques/);
-	assert.match(said, /Ne s’affiche jamais pour.*flaque d’huile/);
+	for (const [label, word] of [
+		["Les mots qui l’affichent", "saute dans les flaques"],
+		["Ne s’affiche jamais pour", "flaque d’huile"],
+	]) {
+		await page.getByLabel(label).fill(word);
+		const kept = page.waitForResponse("**/words");
+		await page.keyboard.press("Enter");
+		assert.ok((await kept).ok());
+	}
+	await page.reload();
 	assert.match((await page.locator(".word-chip").allTextContents()).join(), /saute dans les flaques.*flaque d’huile/s);
-	await page.goto("/studio/review");
-	await shoot("14-to-review");
+	await shoot("13-card");
+	await page.goto("/studio?show=waiting");
+	await shoot("14-to-choose");
+	await dialogStays();
+}
+
+/** A page that goes on asking for itself, as it does while a picture is drawn, leaves an open dialog where it is. */
+async function dialogStays() {
+	await page.goto("/studio/new");
+	await page.getByLabel("Ce que tu dis à l’enfant").fill("faire une cabane");
+	await button("Dessiner").click();
+	await page.waitForURL("**/studio/concepts/*");
+	await drawn();
+	const path = new URL(page.url()).pathname;
+	await page.route(`**${path}`, async (route) => {
+		const response = await route.fetch();
+		const asks = `<div hx-get="${path}/changes?seen=&last=0" hx-trigger="every 200ms" hx-swap="none"></div></main>`;
+		await route.fulfill({ response, body: (await response.text()).replace("</main>", asks) });
+	});
+	await page.reload();
+	await page.locator("[data-key=m]").first().click();
+	const title = page.locator("dialog[open] h2");
+	await title.waitFor();
+	await page.waitForTimeout(500);
+	assert.ok(await title.isVisible(), "a page that changes closes no dialog");
+	const answer = page.waitForResponse("**/changes?*");
+	await page.keyboard.press("Escape");
+	await answer;
+	await page.unrouteAll({ behavior: "ignoreErrors" });
+}
+
+/** The bank: a card opens beside the others and leaves them in place, and one click takes back what was done. */
+async function bank() {
+	await page.goto("/studio");
+	await shoot("20-bank");
+	const panel = page.locator("#panel");
+	const tile = page.locator("#cards a[href^='/studio/cards/']").nth(12);
+	await tile.scrollIntoViewIfNeeded();
+	const word = await tile.locator(".tile-word").innerText();
+	const top = async () => (await tile.boundingBox()).y;
+	const before = await top();
+	await tile.click();
+	await panel.getByLabel("Ce que tu dis à l’enfant").waitFor();
+	assert.equal(await panel.getByLabel("Ce que tu dis à l’enfant").inputValue(), word);
+	assert.ok(Math.abs((await top()) - before) < 60, "the card one opens stays under the hand");
+	await panel.getByRole("link", { name: "La carte d’après" }).click();
+	await page.waitForFunction((word) => document.querySelector("#panel #label")?.value !== word, word);
+	await page.keyboard.press("ArrowLeft");
+	await page.waitForFunction((word) => document.querySelector("#panel #label")?.value === word, word);
+	await page.goBack();
+	await page.waitForURL("**/studio");
+	await page.waitForFunction(() => document.getElementById("panel").childElementCount === 0);
+
+	// On a slow line, one goes on while the card takes its new name: nothing one adds or writes meanwhile is lost.
+	const slow = async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		await route.continue();
+	};
+	await tile.click();
+	const words = panel.getByLabel("Les mots qui l’affichent");
+	await words.waitFor();
+	await page.route("**/studio/cards/**", slow);
+	await panel.getByLabel("Ce que tu dis à l’enfant").fill("un autre nom");
+	await words.fill("un mot de plus");
+	await words.press("Enter");
+	await words.pressSequentially("puis encore un", { delay: 60 });
+	const chips = panel.locator(".word-chip");
+	await chips.filter({ hasText: word }).waitFor();
+	assert.equal(await words.inputValue(), "puis encore un");
+	assert.ok(await words.evaluate((field) => field === document.activeElement), "one goes on typing");
+	await words.press("Enter");
+	await page.waitForResponse("**/words");
+	await page.unroute("**/studio/cards/**", slow);
+	await page.reload();
+	for (const added of [word, "un mot de plus", "puis encore un"]) {
+		await chips.filter({ hasText: added }).waitFor();
+	}
+	await panel.getByRole("link", { name: "Fermer" }).click();
+
+	const all = page.locator("#filters a").first();
+	const cards = await all.textContent();
+	await tile.click();
+	await button("Retirer de la banque").click();
+	await page.waitForFunction((cards) => document.querySelector("#filters a").textContent !== cards, cards);
+	await shoot("34-taken-out");
+	await button("Annuler").click();
+	await page.waitForFunction((cards) => document.querySelector("#filters a").textContent === cards, cards);
+
+	// A search looks in everything, and leads to a new card when nothing has the word.
+	const search = page.getByLabel("Chercher une carte");
+	await search.fill("flaque");
+	await page.waitForFunction(() => document.querySelectorAll("#cards a").length === 1);
+	assert.match(page.url(), /\?q=flaque$/);
+	await search.fill("trottinette");
+	await link("Ajouter la carte « trottinette »").waitFor();
+	await shoot("35-nothing-found");
+	await button("Effacer la recherche").click();
+	await page.waitForFunction(() => document.querySelectorAll("#cards a").length > 1);
+
+	// Several cards at once, then a sheet of them to print.
+	await link("Sélectionner").click();
+	const boxes = page.locator("[name=card]");
+	assert.ok(await button("Imprimer").isDisabled());
+	await boxes.first().check();
+	await boxes.last().check();
+	await page.getByText("2 cartes cochées").waitFor();
+	await shoot("26-select");
+	await button("Imprimer").click();
+	await page.locator(".paper-card figcaption").first().waitFor();
+	assert.ok(await page.locator(".paper").evaluate((paper) => paper.checkVisibility({ opacityProperty: true })));
+	await page.screenshot({ path: join(OUT, "27-sheet.png"), fullPage: true });
+	assert.equal(Math.round((await page.locator(".paper-picture").first().boundingBox())?.width ?? 0), 302);
 }
 
 /** Someone changes: the cards that show them are drawn again, and stay until a person has chosen. */
@@ -285,55 +399,27 @@ async function family() {
 	await shoot("18-child");
 	await portrait.click();
 	await page.waitForURL("**/studio/family");
-	await page.goto("/studio/family/pictures");
+	await page.goto("/studio?show=outdated");
 	await shoot("19-outdated");
-	const boxes = page.locator("main input[type=checkbox]");
-	const outdated = await boxes.count();
-	// The fakes find a fault in one picture out of three: among six, one can be decided on from the list.
-	const ticked = [0, 1, 2, 3, 4, outdated - 1];
-	for (const at of ticked) {
+	const outdated = await page.locator("#cards a.tile").count();
+	await page.goto("/studio?select=1&show=outdated");
+	const boxes = page.locator("[name=card]");
+	for (const at of [0, 1, outdated - 1]) {
 		await boxes.nth(at).check();
 	}
-	await page.locator(".send-ticked button").click();
-	await page.waitForURL("**/studio/review");
-	await page.locator("#waiting article").first().waitFor();
-	await shoot("35-waiting");
-	await dialogStays();
-	await page.goto("/studio/family/pictures");
-	assert.equal(await boxes.count(), outdated - ticked.length, "none is asked for twice");
-}
-
-/** A list that goes on asking for itself, as it does while a picture is drawn, leaves an open dialog where it is. */
-async function dialogStays() {
-	await page.route(/\/studio\/review(\/list\?.*)?$/, async (route) => {
-		const response = await route.fetch();
-		const body = (await response.text()).replace(
-			'id="waiting"',
-			'id="waiting" hx-get="/studio/review/list?seen=none" hx-trigger="every 200ms"',
-		);
-		await route.fulfill({ response, body });
-	});
-	await page.reload();
-	await button("Remplacer l’image").first().click();
-	const title = page.locator("dialog[open] h2");
-	await title.waitFor();
-	await page.waitForTimeout(500);
-	assert.ok(await title.isVisible(), "a list that changes closes no dialog");
-	const answer = page.waitForResponse("**/studio/review/list?*");
-	await page.keyboard.press("Escape");
-	await answer;
-	await page.unrouteAll({ behavior: "ignoreErrors" });
+	await button("Redessiner avec ma famille d’aujourd’hui").click();
+	await page.waitForURL("**/studio");
+	await page.locator("#told", { hasText: "3 cartes se redessinent" }).waitFor();
+	await page.locator("#waiting a").nth(2).waitFor();
+	await page.goto("/studio?show=outdated");
+	assert.equal(await page.locator("#cards a.tile").count(), outdated - 3, "none is asked for twice");
 }
 
 /** Every other page. */
 async function rest() {
-	await page.goto("/studio");
-	await shoot("20-bank");
-	await page.getByLabel("Chercher", { exact: true }).fill("flaque");
-	await page.waitForFunction(() => document.querySelectorAll("#cards a").length === 1);
 	for (const [path, name] of [
 		["/studio/history", "21-history"],
-		["/studio/starter", "22-starter"],
+		["/studio?show=ready", "22-ready"],
 		["/studio/settings", "23-settings"],
 	]) {
 		await page.goto(path);
@@ -344,13 +430,10 @@ async function rest() {
 	await page.locator("#history a.tile").first().click();
 	await page.waitForURL("**/studio/history/*");
 	await shoot("29-past");
-	// On a phone, the menu opens over the page, and a link of it closes it.
+	// On a phone, the menu is at the bottom, with a button of its own for a new card.
 	await page.setViewportSize(WIDTHS.phone);
-	await button("Menu").click();
-	await shoot("24-menu", { phone: WIDTHS.phone });
-	await page.setViewportSize(WIDTHS.phone);
-	await page.getByRole("link", { name: "Imprimer" }).click();
-	await page.waitForURL("**/studio/print");
+	await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Ajouter" }).click();
+	await page.waitForURL("**/studio/new");
 	await page.setViewportSize(WIDTHS.desktop);
 
 	// An abstract word is not drawn: a sign is suggested, or a picture of one's own.
@@ -364,7 +447,7 @@ async function rest() {
 	await page.getByRole("link", { name: "Importer une image" }).click();
 	assert.equal(await page.getByLabel("Ce que tu dis à l’enfant").inputValue(), "encore");
 
-	// A picture of one's own, then a sheet to print.
+	// A picture of one's own.
 	await page.goto("/studio/upload");
 	await page.getByLabel("Ce que tu dis à l’enfant").fill("mon doudou lapin");
 	await page.locator("input[type=file]").setInputFiles("starter/pictures/sleeping.jpg");
@@ -372,16 +455,6 @@ async function rest() {
 	await shoot("25-upload");
 	await button("Ajouter à la banque").click();
 	await page.waitForURL("**/studio/cards/*");
-	await page.goto("/studio/print");
-	const boxes = page.locator("[name=card]");
-	await boxes.first().check();
-	await boxes.last().check();
-	await shoot("26-print");
-	await page.getByRole("button", { name: "Préparer la feuille (2)" }).click();
-	await page.locator(".paper-card figcaption").first().waitFor();
-	assert.ok(await page.locator(".paper").evaluate((paper) => paper.checkVisibility({ opacityProperty: true })));
-	await page.screenshot({ path: join(OUT, "27-sheet.png"), fullPage: true });
-	assert.equal(Math.round((await page.locator(".paper-picture").first().boundingBox())?.width ?? 0), 302);
 	await page.goto("/studio/settings");
 	await page.getByLabel("Permettre l’écoute continue").check();
 	await button("Enregistrer").click();
@@ -478,6 +551,7 @@ try {
 	await firstSteps();
 	await pictures();
 	await family();
+	await bank();
 	await rest();
 	await display();
 	assert.deepEqual(problems, []);

@@ -1,19 +1,29 @@
 // What the studio's routes share: what every page is drawn with, and what a page shows of the pictures being made.
 
 import { createHash } from "node:crypto";
-import { activeCard, activeCards, type Concept } from "../../bank/bank.ts";
-import { type Batch, batchesOf, type Candidate, candidateOf, candidatesOf, toReview } from "../../generate/batches.ts";
+import { activeCard, activeCards, type Concept, type Crop, cardsTakenOut } from "../../bank/bank.ts";
+import { Refused } from "../../bank/refused.ts";
+import {
+	type Batch,
+	batchesOf,
+	type Candidate,
+	candidateOf,
+	candidatesOf,
+	openBatches,
+	toChoose,
+	toReview,
+} from "../../generate/batches.ts";
 import { starterFits } from "../../generate/likeness.ts";
 import { type Slot, slotsOf } from "../../generate/slots.ts";
-import { currentRecipe, starterConcepts } from "../../recipe/recipes.ts";
+import { currentRecipe, type Recipe, starterConcepts } from "../../recipe/recipes.ts";
 import { keptFrom, sceneRead, shownIn } from "../../recipe/wording.ts";
 import type { Language } from "../../shared/language.ts";
 import { compared } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
 import type { Frame } from "../../ui/studio/layout.tsx";
 import type { StarterView } from "../../ui/studio/others.tsx";
-import type { BatchView, ReviewView } from "../../ui/studio/review.tsx";
-import { type Context, idOf } from "../http.ts";
+import type { BatchView, Idea, ReviewView } from "../../ui/studio/review.tsx";
+import { type Context, field, idOf } from "../http.ts";
 import type { Services } from "../services.ts";
 
 /** The form of a request, with every value of a name that comes several times. */
@@ -23,6 +33,17 @@ export const formOf = (c: Context): Promise<Record<string, unknown>> => c.req.pa
 export function listOf(form: Record<string, unknown>, name: string): string[] {
 	const value = form[name];
 	return (Array.isArray(value) ? value : [value]).filter((one) => typeof one === "string" && one !== "");
+}
+
+/** The ids a form gives `name`. */
+export const idsOf = (form: Record<string, unknown>, name: string): number[] =>
+	listOf(form, name).flatMap((id) => idOf(id) ?? []);
+
+/** The square a form keeps of a picture, or `undefined` when it chose none. */
+export function cropFrom(form: Record<string, unknown>): Crop | undefined {
+	const [x, y, size] = [field(form, "x"), field(form, "y"), field(form, "size")];
+	const chosen = field(form, "whole") !== "1" && size !== "";
+	return chosen ? { x: Number(x), y: Number(y), size: Number(size) } : undefined;
 }
 
 /** A few characters that change whenever `value` does. */
@@ -43,7 +64,7 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		language: c.get("language"),
 		appName: c.get("settings").appName,
 		owner: c.get("owner"),
-		toReview: toReview(db).length,
+		toReview: toChoose(db).length,
 		spent: { today: spending.today(), limit: spending.limit },
 		fakes: Object.values(providers).includes("fake"),
 	});
@@ -68,8 +89,24 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		};
 	}
 
+	/** The ideas for a concept that nobody decided on, whatever they are at, since a person was last done with it. */
+	function openSlots(c: Context, conceptId: number): Idea[] {
+		return openBatches(db, conceptId)
+			.flatMap((batch) => slotsOf(batchView(batch, c.get("language"))))
+			.filter(({ shot }) => shot?.decision == null);
+	}
+
 	/** Whether the family has said who the child and the adults are: nothing is drawn before. */
 	const isStarted = (): boolean => (currentRecipe(db)?.character.adults.length ?? 0) > 0;
+
+	/** Who the pictures show today. Nothing but the first steps opens before there is someone (`family.tsx`). */
+	function recipeNow(): Recipe {
+		const recipe = currentRecipe(db);
+		if (recipe === undefined) {
+			throw new Refused("noRecipe");
+		}
+		return recipe;
+	}
 
 	function reviewOf(concept: Concept, language: Language): ReviewView {
 		const batches = batchesOf(db, concept.id).map((batch) => batchView(batch, language));
@@ -93,10 +130,11 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		};
 	}
 
-	/** The concepts that come with the app and wait for nothing: neither in the bank, nor being drawn. */
+	/** The concepts that come with the app and that nobody had yet: neither in the bank or out of it, nor being drawn. */
 	function starterView(c: Context): StarterView {
 		const language = spoken(c);
-		const words = [...activeCards(db).flatMap(({ aliases }) => aliases), ...toReview(db).map(({ label }) => label)];
+		const cards = [...activeCards(db), ...cardsTakenOut(db)];
+		const words = [...cards.flatMap(({ aliases }) => aliases), ...toReview(db).map(({ label }) => label)];
 		const had = new Set(words.map((word) => compared(word, language)));
 		const left = starterConcepts(language).filter(({ label }) => !had.has(compared(label, language)));
 		const fits = new Set(left.filter((concept) => starterFits(db, concept, language)));
@@ -104,7 +142,7 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 			ready: left.filter((concept) => fits.has(concept)),
 			redraw: left.filter((concept) => concept.picture !== undefined && !fits.has(concept)),
 			draw: left.filter(({ picture }) => picture === undefined),
-			canDraw: harness.images !== undefined && isStarted(),
+			canDraw: harness.images !== undefined,
 		};
 	}
 
@@ -114,5 +152,18 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		sibling: idOf(listOf(form, "sibling")[0]),
 	});
 
-	return { spoken, shown, kept, frameOf, shownPicture, batchView, isStarted, reviewOf, starterView, companyIn };
+	return {
+		spoken,
+		shown,
+		kept,
+		frameOf,
+		shownPicture,
+		batchView,
+		openSlots,
+		isStarted,
+		recipeNow,
+		reviewOf,
+		starterView,
+		companyIn,
+	};
 }

@@ -16,12 +16,14 @@ The main decisions behind Pipelette, each with its reason. How each one is carri
 - **The rollback journal, not a WAL.** Once the app is stopped, one file is all there is to copy.
 - **The database keeps the promises that matter**: two active cards never share an alias, a concept has one active card, and a picture, a scene and a recipe version never change. A bug in the code cannot break them.
 - **Migrations go forward only**, each tested on a database of the version before.
-- **Pages rendered on the server**, with htmx, Basecoat's menus and a little script for the microphone, the keyboard and the crop. There is no state in the browser worth losing, no bundler, and a CSP that allows nothing inline and nothing from elsewhere.
+- **Pages rendered on the server**, with htmx and a little script for the microphone, the keyboard, the crop and the card one opens. There is no state in the browser worth losing, no bundler, and a CSP that allows nothing inline and nothing from elsewhere.
 - **A phone installs it from the browser**, with its own icon and the whole screen. The icon opens on the half of the app it was added from, and the other half opens in the same window: a page that the manifest left out would open in a browser over the app. It has no service worker: every picture is at home, and a page kept on the phone would show a bank that is no longer the one there is.
+
+- **The bank is one page.** The pictures to choose from, the cards that show the family as before, the pictures that come with the app and the cards taken out are filters of it, not pages to know of, and a search looks in them all. A card opens beside the others and leaves them where they were. Nothing on it has to be saved: each change is kept as it is made.
 
 ## Two halves
 
-The studio is under `/studio`, the live display under `/live`. `/live` has one link to the studio, for the adult who holds the tablet, and nothing else of it: it calls no provider but the transcription and the matcher, and its modules import none of the generation code. `test/live.test.ts` follows the imports to hold it to that.
+The studio is under `/studio`, the live display under `/live`, which the menu calls "Show the child". `/live` has one link to the studio, for the adult who holds the tablet, and nothing else of it: it calls no provider but the transcription and the matcher, and its modules import none of the generation code. `test/live.test.ts` follows the imports to hold it to that.
 
 The reasons: the page a child looks at stays small and predictable, and providers' terms may refuse an app directed at minors. Generating is an adult's act, in the studio.
 

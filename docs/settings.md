@@ -38,7 +38,7 @@ Each is JSON on one line. **Each one may be left out**, and the app still works:
 | `IMAGES` | Draws the pictures | You upload pictures |
 | `WRITER` | Turns a concept into a scene, finds the words that lead to a card, helps you describe your family and puts what you write in English | You describe each picture, and what you write is sent as it is |
 | `REVIEWER` | Looks at each picture and flags what is wrong | There are no flags |
-| `TRANSCRIPTION` | Writes down what is said to the live display | No microphone: the buttons and the search stay |
+| `TRANSCRIPTION` | Writes down what is said to the child | No microphone: the buttons and the search stay |
 | `MATCHER` | Finds the card that means what was said, when none has the words | A card shows for its own words only |
 
 With none of them set, a local app starts on fakes, and says so. The word `fake` as a value does the same for one provider.
@@ -77,7 +77,7 @@ With Docker Compose, only the variables that `compose.yaml` names reach the app.
 | The app's name | Pipelette |
 | The language of the pages: French, English, or each browser's own | Each browser's own |
 | The language you speak to the child. French is the only one for now | French |
-| The quick buttons of the live display, eight at most | manger, boire, dormir, toilettes |
+| The quick buttons of the page the child looks at, eight at most | manger, boire, dormir, toilettes |
 | The word under the picture | Written |
 | Continuous listening | Not allowed |
 | The drawing style, which holds for every picture | The ready child's |

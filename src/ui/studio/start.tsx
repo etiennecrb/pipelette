@@ -100,7 +100,7 @@ export function StartChild({
 			text={t(language, "startChildText")}
 		>
 			<div class="grid gap-4 sm:grid-cols-2">
-				<section class="tile grid content-start gap-4 p-4">
+				<section class="sheet-paper grid content-start gap-4">
 					<img class="aspect-square w-full rounded-lg" src="/studio/starter-pictures/reference" alt="" />
 					<div class="grid gap-1.5">
 						<h2 class="text-lg font-semibold">{t(language, "startReady")}</h2>
@@ -111,7 +111,7 @@ export function StartChild({
 						{t(language, "startReadyTake")}
 					</button>
 				</section>
-				<section class="tile grid content-start gap-4 p-4">
+				<section class="sheet-paper grid content-start gap-4">
 					{portrait === undefined ? (
 						<div class="grid aspect-square place-content-center rounded-lg bg-accent text-primary/60 max-sm:hidden">
 							<Icon name="character" class="size-24" />
@@ -291,17 +291,18 @@ export function StartPictures({ frame, done, view }: StepProps & { view: Starter
 			title={t(language, "startPicturesTitle")}
 			text={t(language, view.ready.length > 0 ? "startPicturesText" : "startPicturesDraw")}
 		>
-			<Ready view={view} first language={language} />
+			<Ready view={view} language={language} />
 		</StartPage>
 	);
 }
 
 /** All is set: what one can do from here. */
-export function StartDone({ frame, cards }: { frame: Frame; cards: number }) {
-	const { language, toReview } = frame;
+/** `drawing` is how many words have pictures on their way, or to choose from. */
+export function StartDone({ frame, cards, drawing }: { frame: Frame; cards: number; drawing: number }) {
+	const { language } = frame;
 	const ways = [
-		{ href: "/live", icon: "live", title: "live", text: "startLive" },
-		{ href: "/studio/new", icon: "add", title: "newPicture", text: "startNew" },
+		{ href: "/live", icon: "show", title: "live", text: "startLive" },
+		{ href: "/studio/new", icon: "add", title: "addCard", text: "startNew" },
 		{ href: "/studio", icon: "bank", title: "bank", text: "startBank" },
 	] as const;
 	return (
@@ -312,14 +313,14 @@ export function StartDone({ frame, cards }: { frame: Frame; cards: number }) {
 			title={t(language, "startDoneTitle")}
 			text={t(language, cards === 1 ? "startDoneOne" : "startDoneText", { count: cards })}
 		>
-			{toReview > 0 && (
-				<Notice text={t(language, "startDrawing", { count: toReview })} href="/studio/review" class="mb-6">
-					{t(language, "review")}
+			{drawing > 0 && (
+				<Notice text={t(language, "startDrawing", { count: drawing })} href="/studio" class="mb-6">
+					{t(language, "tileLook")}
 				</Notice>
 			)}
 			<div class="grid gap-4 sm:grid-cols-3">
 				{ways.map(({ href, icon, title, text }) => (
-					<a class="tile grid content-start gap-2 p-5" href={href}>
+					<a class="tile gap-2 p-5" href={href}>
 						<Icon name={icon} class="size-7 text-primary" />
 						<span class="font-semibold">{t(language, title)}</span>
 						<span class="text-sm text-muted-foreground">{t(language, text)}</span>

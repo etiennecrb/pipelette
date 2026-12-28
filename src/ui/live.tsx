@@ -111,7 +111,7 @@ export function LivePage({
 			<main id="live" {...texts} data-recorder={`/app/recorder.js?v=${assetVersion()}`}>
 				<a class="live-studio" href="/studio" aria-label={t(language, "home")}>
 					<Icon name="back" class="size-5" />
-					<span>{t(language, "studio")}</span>
+					<span>{t(language, "bank")}</span>
 				</a>
 				<button id="stage" class="live-stage" type="button" aria-label={t(language, "clear")} aria-live="polite" />
 				<p id="status" class="live-status" role="status" />

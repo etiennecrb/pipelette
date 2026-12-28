@@ -13,8 +13,6 @@ mkdirSync(`${out}/fonts`, { recursive: true });
 const files = {
 	"htmx.min.js": "htmx.org/dist/htmx.min.js",
 	"htmx-LICENSE": "htmx.org/LICENSE",
-	"basecoat.min.js": "basecoat-css/dist/js/basecoat.min.js",
-	"basecoat-sidebar.min.js": "basecoat-css/dist/js/sidebar.min.js",
 	"basecoat-LICENSE": "basecoat-css/LICENSE.md",
 	"fonts/figtree-latin.woff2": "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
 	"fonts/figtree-latin-ext.woff2": "@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2",

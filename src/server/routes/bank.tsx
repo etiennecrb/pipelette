@@ -1,0 +1,347 @@
+// The bank's routes: its page, what one does to its cards, one or several, and taking back what was just done. What
+// waits for a person, what shows the family as before, the pictures that come with the app and the cards taken out are
+// all on that one page.
+
+import type { Hono } from "hono";
+import {
+	activeCard,
+	activeCards,
+	archiveCard,
+	type Card,
+	cardOf,
+	cardsTakenOut,
+	changeAliases,
+	changeAvoid,
+	changeCrop,
+	changeKind,
+	earlierCards,
+	isKind,
+	KINDS,
+	renameCard,
+	restoreCard,
+} from "../../bank/bank.ts";
+import { pictureOf } from "../../bank/pictures.ts";
+import { Refused } from "../../bank/refused.ts";
+import { takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
+import { cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
+import { t } from "../../i18n.ts";
+import { compared } from "../../shared/speech/index.ts";
+import { BankPage, type BankView, isShow, type Show, type Waiting } from "../../ui/studio/bank.tsx";
+import { CardPanel, type CardWays } from "../../ui/studio/card.tsx";
+import { type Context, type Env, field, goTo, idOf, page, pathId, sendPicture, tell, type Undo } from "../http.ts";
+import type { Services } from "../services.ts";
+import { cropFrom, formOf, idsOf, listOf, pagesOf, short, versionOf } from "./pages.ts";
+
+/** How long a card is new: long enough to find it again at the top once it was added. */
+const FRESH_MS = 60 * 60 * 1000;
+
+export function bankRoutes(app: Hono<Env>, services: Services): void {
+	const { db, harness } = services;
+	const { spoken, frameOf, recipeNow, openSlots, starterView } = pagesOf(services);
+
+	function cardAt(c: Context): Card {
+		const card = cardOf(db, pathId(c));
+		if (card === undefined) {
+			throw new Refused("gone");
+		}
+		return card;
+	}
+
+	/** What waits for a person, each with its pictures: those one can choose from come before those being drawn. */
+	function waitingFor(c: Context): Waiting[] {
+		return toReview(db)
+			.map(({ id, label, drawing }) => {
+				const open = openSlots(c, id);
+				// A drawing that failed says nothing once another came.
+				const slots = open.filter(({ step, shot }) => step !== "done" || shot?.shown !== undefined);
+				return { id, label, drawing, card: activeCard(db, id), slots: slots.length > 0 ? slots : open.slice(0, 1) };
+			})
+			.sort((a, b) => Number(a.drawing) - Number(b.drawing));
+	}
+
+	/**
+	 * The cards someone added in the last hour, each with what to say of it. Those that come with the app are added many
+	 * at a time: they are where one looks for them.
+	 */
+	function freshCards(cards: readonly Card[]): Map<number, "tagNew" | "tagReplaced"> {
+		const since = Date.now() - FRESH_MS;
+		return new Map(
+			cards
+				.filter(({ source, approvedAt }) => source !== "starter" && Date.parse(approvedAt) > since)
+				.map(({ id, conceptId, approvedAt }) => {
+					// The one it replaced was put away in the same moment.
+					const replaced = earlierCards(db, conceptId)[0]?.archivedAt === approvedAt;
+					return [id, replaced ? "tagReplaced" : "tagNew"];
+				}),
+		);
+	}
+
+	/** What the bank shows for what is asked: a search looks in everything, whatever the filter is. */
+	function bankOf(c: Context, waiting: readonly Waiting[], version: string): BankView {
+		const language = spoken(c);
+		const query = (c.req.query("q") ?? "").trim();
+		const asked = c.req.query("show");
+		const select = c.req.query("select") === "1";
+		const show: Show = query === "" && isShow(asked) ? asked : "all";
+		const words = compared(query, language);
+		type Named = { label: string; aliases?: readonly string[] };
+		const found = ({ label, aliases = [] }: Named) =>
+			words === "" ? query === "" : [label, ...aliases].some((text) => compared(text, language).includes(words));
+		const all = activeCards(db);
+		const out = cardsTakenOut(db);
+		const outdated = new Set(outdatedCards(db, language).map(({ id }) => id));
+		const { ready, redraw, draw, canDraw } = starterView(c);
+		const rest = canDraw ? [...redraw, ...draw] : [];
+		const fresh = freshCards(all);
+		const waits = new Set(waiting.map(({ id }) => id));
+		const shown = all.filter(
+			(card) =>
+				found(card) &&
+				// The tile of its new pictures shows the card too.
+				(show === "all"
+					? select || !waits.has(card.conceptId)
+					: card.kind === show || (show === "outdated" && outdated.has(card.id))),
+		);
+		// What was just added comes first, the latest before the others.
+		const first = select ? [] : shown.filter(({ id }) => fresh.has(id)).sort((a, b) => b.id - a.id);
+		/** What of `some`, none of which is in the bank, a search finds, or its own filter shows. */
+		const aside = <One extends Named>(one: Show, some: readonly One[]) =>
+			!select && (query !== "" || show === one) ? some.filter(found) : [];
+		return {
+			select,
+			show,
+			query,
+			counts: {
+				all: all.length,
+				waiting: waiting.filter(({ drawing }) => !drawing).length,
+				outdated: outdated.size,
+				ready: ready.length > 0 ? ready.length : rest.length,
+				...(Object.fromEntries(KINDS.map((kind) => [kind, all.filter((card) => card.kind === kind).length])) as Record<
+					(typeof KINDS)[number],
+					number
+				>),
+				out: out.length,
+			},
+			ideas: ready.length === 0,
+			// The words of a card find the tile that shows it with its new pictures.
+			waiting: !select && (show === "all" || show === "waiting") ? waiting.filter((one) => found(one.card ?? one)) : [],
+			cards: [...first, ...shown.filter((card) => !first.includes(card))],
+			ready: aside("ready", ready),
+			rest: aside("ready", rest),
+			out: aside("out", out),
+			outdated,
+			fresh,
+			version,
+			canDraw: harness.images !== undefined,
+			price: harness.usualCost(1),
+		};
+	}
+
+	/** The bank's page, with a card open beside it or not. While something is drawn it asks whether anything changed. */
+	function bankPage(c: Context, card?: Card): Response | Promise<Response> {
+		const waiting = waitingFor(c);
+		const seen = waiting.map(({ id, drawing, slots }) => [
+			id,
+			drawing,
+			slots.map((slot) => [slot.id, versionOf(slot)]),
+		]);
+		const version = short(seen);
+		if (c.req.query("seen") === version) {
+			c.header("Cache-Control", "no-store");
+			return c.body(null, 204);
+		}
+		return page(
+			c,
+			<BankPage frame={frameOf(c)} view={bankOf(c, waiting, version)}>
+				{card !== undefined && panelOf(c, card)}
+			</BankPage>,
+		);
+	}
+
+	app.get("/studio", (c) => bankPage(c));
+
+	app.get("/studio/pictures/:id", (c) => {
+		const id = idOf(c.req.param("id"));
+		return sendPicture(c, id === undefined ? undefined : pictureOf(db, id));
+	});
+
+	// One card, open beside the bank.
+
+	/** What can be done about the picture of a card. */
+	function waysOf(c: Context, card: Card): CardWays {
+		const origin = originOf(db, card, spoken(c));
+		const undecided = openSlots(c, card.conceptId).filter(({ shot }) => shot?.shown !== undefined).length;
+		return {
+			known: origin !== undefined,
+			outdated: !cardFits(db, card, spoken(c)),
+			waiting: toReview(db).some(({ id }) => id === card.conceptId) ? undecided : 0,
+			more: harness.moreFor(card.conceptId),
+			canDraw: harness.images !== undefined,
+			family: recipeNow().character,
+		};
+	}
+
+	const panelOf = (c: Context, card: Card) => (
+		<CardPanel
+			card={card}
+			earlier={earlierCards(db, card.conceptId).filter(({ id }) => id !== card.id)}
+			ways={waysOf(c, card)}
+			language={c.get("language")}
+		/>
+	);
+
+	app.get("/studio/cards/:id", (c) => {
+		const card = cardOf(db, idOf(c.req.param("id")) ?? 0);
+		if (card === undefined) {
+			return c.notFound();
+		}
+		if (c.req.header("hx-target") === "panel") {
+			c.header("Cache-Control", "no-store");
+			return c.html(panelOf(c, card));
+		}
+		return bankPage(c, card);
+	});
+
+	const saved = (c: Context) => ({ tell: { text: t(c.get("language"), "toldKept") } });
+
+	app.post("/studio/cards/:id/name", async (c) => {
+		const { id } = cardAt(c);
+		renameCard(db, id, field(await formOf(c), "label"), spoken(c));
+		return tell(c, { ...saved(c), bank: true, card: { was: id, now: id } });
+	});
+
+	app.post("/studio/cards/:id/kind", async (c) => {
+		const kind = field(await formOf(c), "kind");
+		if (isKind(kind)) {
+			changeKind(db, cardAt(c).conceptId, kind);
+		}
+		return tell(c, { ...saved(c), bank: true });
+	});
+
+	app.post("/studio/cards/:id/words", async (c) => {
+		const card = cardAt(c);
+		const form = await formOf(c);
+		const language = spoken(c);
+		// The form says which words go. One it does not know of stays, such as the name the card had a moment ago.
+		const wordsOf = (name: string, had: readonly string[]) => {
+			const gone = new Set(listOf(form, `${name}Gone`).map((word) => compared(word, language)));
+			return [...had.filter((word) => !gone.has(compared(word, language))), ...listOf(form, name)];
+		};
+		db.transaction(() => {
+			changeAliases(db, card.id, wordsOf("alias", card.aliases), language);
+			changeAvoid(db, card.conceptId, wordsOf("avoid", card.avoid), language);
+		});
+		return tell(c, saved(c));
+	});
+
+	app.post("/studio/cards/:id/crop", async (c) => {
+		const card = cardAt(c);
+		changeCrop(db, card.id, cropFrom(await formOf(c)));
+		return tell(c, { ...saved(c), bank: true, card: { was: card.id, now: card.id } });
+	});
+
+	/** Puts a card back: one that was taken out, or an earlier picture in the place of today's. */
+	app.post("/studio/cards/:id/restore", (c) => {
+		const { id, conceptId, label } = cardAt(c);
+		const current = activeCard(db, conceptId);
+		restoreCard(db, id, spoken(c), { replace: true });
+		const text = t(c.get("language"), current === undefined ? "toldBack" : "toldPicture", { label });
+		const undo = { restored: [id], removed: current === undefined ? [] : [current.id] };
+		return tell(c, { tell: { text, undo }, bank: true, card: { was: current?.id ?? id, now: id } });
+	});
+
+	/** Takes cards out of the bank: what to say of it, and the way back. */
+	function takeOut(c: Context, cards: readonly Card[]): { text: string; undo: Undo } {
+		const [first] = cards;
+		if (first === undefined) {
+			throw new Refused("starterNone");
+		}
+		db.transaction(() => {
+			for (const { id } of cards) {
+				archiveCard(db, id);
+			}
+		});
+		const count = cards.length;
+		const text =
+			count === 1
+				? t(c.get("language"), "toldOut", { label: first.label })
+				: t(c.get("language"), "toldOutMany", { count });
+		return { text, undo: { removed: cards.map(({ id }) => id) } };
+	}
+
+	app.post("/studio/cards/:id/archive", (c) => {
+		const card = cardAt(c);
+		return tell(c, { tell: takeOut(c, [card]), bank: true, card: { was: card.id, now: null } });
+	});
+
+	// Several cards at once.
+
+	/** The cards a form ticked, those of them that are still in the bank. */
+	async function ticked(c: Context): Promise<Card[]> {
+		const ids = new Set(idsOf(await formOf(c), "card"));
+		return activeCards(db).filter(({ id }) => ids.has(id));
+	}
+
+	app.post("/studio/cards/archive", async (c) => goTo(c, "/studio", { tell: takeOut(c, await ticked(c)) }));
+
+	app.post("/studio/cards/redraw", async (c) => {
+		const cards = await ticked(c);
+		const drawn = cards.filter(({ conceptId }) => {
+			try {
+				harness.restage(conceptId, c.get("person"));
+				return true;
+			} catch (error) {
+				// Nobody of the family is in that one, or nobody knows what it shows: it stays as it is.
+				if (error instanceof Refused) {
+					return false;
+				}
+				throw error;
+			}
+		});
+		const [first] = drawn;
+		if (first === undefined) {
+			throw new Refused("redrawNobody");
+		}
+		const language = c.get("language");
+		const count = drawn.length;
+		const text = [t(language, count === 1 ? "toldRedrawing" : "toldRedrawingMany", { count, label: first.label })];
+		if (count < cards.length) {
+			text.push(t(language, "toldRedrawingSome"));
+		}
+		return goTo(c, "/studio", { tell: { text: text.join(" ") } });
+	});
+
+	// Taking back.
+
+	app.post("/studio/undo", async (c) => {
+		const form = await formOf(c);
+		const undo = {
+			added: idsOf(form, "added"),
+			removed: idsOf(form, "removed"),
+			restored: idsOf(form, "restored"),
+			dropped: idsOf(form, "dropped"),
+		} satisfies Required<Undo>;
+		const again = db.transaction(() => {
+			const added = undo.added.map((id) => takeBack(db, id));
+			for (const id of undo.restored) {
+				archiveCard(db, id);
+			}
+			for (const id of undo.removed) {
+				restoreCard(db, id, spoken(c));
+			}
+			for (const id of undo.dropped) {
+				takeUpAgain(db, id);
+			}
+			return [
+				...added.filter(({ candidateId }) => candidateId !== null).map((card) => card.conceptId),
+				...undo.dropped,
+			];
+		});
+		if (again[0] !== undefined) {
+			// What one chose among several is chosen again there.
+			return goTo(c, `/studio/concepts/${again[0]}`);
+		}
+		const was = undo.restored[0] ?? undo.added[0];
+		return tell(c, { bank: true, ...(was === undefined ? {} : { card: { was, now: undo.removed[0] ?? null } }) });
+	});
+}

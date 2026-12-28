@@ -10,7 +10,7 @@ import type { Family } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
-import { Check, Field, FilePick, type Frame, Heading, Notice, SectionHead, Studio } from "./layout.tsx";
+import { Check, Field, FilePick, type Frame, Heading, Notice, Studio } from "./layout.tsx";
 import { WhoChips } from "./review.tsx";
 
 const TABS = [
@@ -22,8 +22,8 @@ const TABS = [
 export function AddPage({ frame, at, children }: { frame: Frame; at: (typeof TABS)[number][0]; children: Child }) {
 	const { language } = frame;
 	return (
-		<Studio frame={frame} title={t(language, "newPicture")} at="/studio/new">
-			<Heading title={t(language, "newPicture")} />
+		<Studio frame={frame} title={t(language, "addCard")} at="/studio">
+			<Heading title={t(language, "addCard")} />
 			<div class="tabs gap-8">
 				<div class="max-w-full" role="tablist" aria-orientation="horizontal" data-variant="line">
 					{TABS.map(([href, name]) => (
@@ -32,7 +32,7 @@ export function AddPage({ frame, at, children }: { frame: Frame; at: (typeof TAB
 						</a>
 					))}
 				</div>
-				<div role="tabpanel" aria-label={t(language, TABS.find(([href]) => href === at)?.[1] ?? "newPicture")}>
+				<div role="tabpanel" aria-label={t(language, TABS.find(([href]) => href === at)?.[1] ?? "addCard")}>
 					{children}
 				</div>
 			</div>
@@ -76,7 +76,7 @@ export function Known({
 			)}
 			{card === undefined && waitingAt !== undefined && (
 				<Notice text={t(language, "knownWaiting")} href={`/studio/concepts/${waitingAt}`}>
-					{t(language, "review")}
+					{t(language, "tileChoose")}
 				</Notice>
 			)}
 		</div>
@@ -173,7 +173,7 @@ export function NewPage({
 				)}
 				{unmatched.length > 0 && (
 					<section class="grid gap-2">
-						<SectionHead title={t(language, "unmatched")} text={t(language, "unmatchedText")} small />
+						<h2 class="font-semibold">{t(language, "unmatched")}</h2>
 						<ul class="-mx-2 grid">
 							{unmatched.map(({ id, text }) => (
 								<li class="flex items-center rounded-md hover:bg-card">

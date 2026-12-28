@@ -7,26 +7,14 @@ import {
 	activeCard,
 	activeCards,
 	addCard,
-	archiveCard,
-	type Card,
 	type Concept,
-	type Crop,
-	cardOf,
-	changeAliases,
-	changeAvoid,
-	changeCrop,
-	changeKind,
 	closestCards,
 	conceptOf,
-	earlierCards,
 	findConcept,
 	hasNoWords,
-	isKind,
 	keepConcept,
-	renameCard,
-	restoreCard,
 } from "../../bank/bank.ts";
-import { keepPicture, pictureOf, withoutMetadata } from "../../bank/pictures.ts";
+import { keepPicture, withoutMetadata } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
 import { changeSettings, QUICK_BUTTONS_MAX } from "../../bank/settings.ts";
 import type { ImagesSetting, Provider } from "../../config.ts";
@@ -36,7 +24,6 @@ import {
 	batchOf,
 	candidateOf,
 	dropPhotos,
-	openBatches,
 	reconsider,
 	reject,
 	sceneById,
@@ -44,35 +31,23 @@ import {
 } from "../../generate/batches.ts";
 import { type Defect, isDefect } from "../../generate/checks.ts";
 import { isOutcome, type Outcome, pastPicture, pastPictures } from "../../generate/history.ts";
-import { canRefresh, cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
 import { slotsOf } from "../../generate/slots.ts";
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
 import { sceneRead } from "../../recipe/wording.ts";
 import { isLanguage } from "../../shared/language.ts";
-import { compared, isSpokenLanguage } from "../../shared/speech/index.ts";
-import { BankPage, CardPage, type CardWays } from "../../ui/studio/bank.tsx";
+import { isSpokenLanguage } from "../../shared/speech/index.ts";
 import { HistoryPage, PastPage } from "../../ui/studio/history.tsx";
 import { Waiting as WaitingCount } from "../../ui/studio/layout.tsx";
 import { Known, NewPage, UploadPage } from "../../ui/studio/new.tsx";
-import { PrintPage, PrintSheet, type ProviderLine, SettingsPage } from "../../ui/studio/others.tsx";
-import {
-	Actions,
-	Around,
-	Batches,
-	BatchHead,
-	type Idea,
-	ReviewPage,
-	SlotView,
-	ToReviewPage,
-	type Waiting,
-	WaitingList,
-} from "../../ui/studio/review.tsx";
-import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, reload, sendPicture } from "../http.ts";
+import { PrintSheet, type ProviderLine, SettingsPage } from "../../ui/studio/others.tsx";
+import { Actions, Around, Batches, BatchHead, ReviewPage, SlotView } from "../../ui/studio/review.tsx";
+import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, pathId, reload } from "../http.ts";
 import type { Services } from "../services.ts";
+import { bankRoutes } from "./bank.tsx";
 import { familyRoutes } from "./family.tsx";
-import { formOf, listOf, pagesOf, short, versionOf } from "./pages.ts";
+import { cropFrom, formOf, listOf, pagesOf } from "./pages.ts";
 
 /** Where a provider's requests go, as a person reads it. */
 const hostOf = (provider: { baseUrl: string }) => new URL(provider.baseUrl).host;
@@ -83,30 +58,24 @@ const HISTORY_FIRST = 30;
 
 const NOBODY = { adults: [], siblings: [] };
 
-/** The id a route names, or the refusal of what is not there. */
-function pathId(c: Context): number {
-	const id = idOf(c.req.param("id"));
-	if (id === undefined) {
-		throw new Refused("gone");
-	}
-	return id;
-}
-
-/** The square a form keeps of a picture, or `undefined` when it chose none, or the whole of a square one. */
-function cropFrom(form: Record<string, unknown>, shown: { width: number; height: number }): Crop | undefined {
-	const [x, y, size] = [field(form, "x"), field(form, "y"), field(form, "size")];
-	if (field(form, "whole") === "1" || size === "") {
-		return undefined;
-	}
-	const crop = { x: Number(x), y: Number(y), size: Number(size) };
-	return crop.size === 1 && shown.width === shown.height ? undefined : crop;
-}
+/** Where the bank shows what had a page of its own. */
+const MOVED = {
+	"/studio/review": "/studio?show=waiting",
+	"/studio/starter": "/studio?show=ready",
+	"/studio/print": "/studio?select=1",
+	"/studio/family/pictures": "/studio?show=outdated",
+};
 
 export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unmatched): void {
 	const { db, harness, spending, providers } = services;
 	const { spoken, shown, kept, frameOf, shownPicture, batchView, reviewOf, companyIn } = pagesOf(services);
 
+	// First: it leads to the first steps from anywhere until they are done.
 	familyRoutes(app, services, imagesHost(providers.images));
+	for (const [before, now] of Object.entries(MOVED)) {
+		app.get(before, (c) => c.redirect(now));
+	}
+	bankRoutes(app, services);
 
 	function conceptAt(c: Context): Concept {
 		const concept = conceptOf(db, pathId(c));
@@ -115,105 +84,6 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		}
 		return concept;
 	}
-
-	function cardAt(c: Context): Card {
-		const card = cardOf(db, pathId(c));
-		if (card === undefined) {
-			throw new Refused("gone");
-		}
-		return card;
-	}
-
-	// The bank.
-
-	app.get("/studio", (c) => {
-		const cards = activeCards(db);
-		const query = (c.req.query("q") ?? "").trim();
-		const asked = c.req.query("kind");
-		const kind = isKind(asked) ? asked : undefined;
-		const words = compared(query, spoken(c));
-		const found = cards.filter(
-			(card) =>
-				(kind === undefined || card.kind === kind) &&
-				(words === "" || card.aliases.some((alias) => compared(alias, spoken(c)).includes(words))),
-		);
-		return page(
-			c,
-			<BankPage
-				frame={frameOf(c)}
-				cards={found}
-				total={cards.length}
-				query={query}
-				kind={kind}
-				// A search takes only the cards from this answer.
-				outdated={c.req.header("hx-target") === "cards" ? 0 : outdatedCards(db, spoken(c)).length}
-			/>,
-		);
-	});
-
-	app.get("/studio/pictures/:id", (c) => {
-		const id = idOf(c.req.param("id"));
-		return sendPicture(c, id === undefined ? undefined : pictureOf(db, id));
-	});
-
-	/** What can be done about the picture of a card. */
-	function waysOf(c: Context, card: Card): CardWays {
-		const origin = originOf(db, card, spoken(c));
-		const undecided = openSlots(c, card.conceptId).filter(({ shot }) => shot?.shown !== undefined).length;
-		const today = origin !== undefined && canRefresh(origin.scene) ? "today" : "nobody";
-		return {
-			known: origin !== undefined,
-			shows: cardFits(db, card, spoken(c)) ? today : "before",
-			waiting: toReview(db).some(({ id }) => id === card.conceptId) ? undecided : 0,
-			more: harness.moreFor(card.conceptId),
-			canDraw: harness.images !== undefined,
-			family: currentRecipe(db)?.character ?? NOBODY,
-		};
-	}
-
-	app.get("/studio/cards/:id", (c) => {
-		const card = cardOf(db, idOf(c.req.param("id")) ?? 0);
-		if (card === undefined) {
-			return c.notFound();
-		}
-		const earlier = earlierCards(db, card.conceptId).filter(({ id }) => id !== card.id);
-		return page(c, <CardPage frame={frameOf(c)} card={card} earlier={earlier} ways={waysOf(c, card)} />);
-	});
-
-	app.post("/studio/cards/:id/name", async (c) => {
-		renameCard(db, cardAt(c).id, field(await formOf(c), "label"), spoken(c));
-		return reload(c);
-	});
-
-	app.post("/studio/cards/:id/words", async (c) => {
-		const card = cardAt(c);
-		const form = await formOf(c);
-		const kind = field(form, "kind");
-		db.transaction(() => {
-			changeAliases(db, card.id, listOf(form, "alias"), spoken(c));
-			changeAvoid(db, card.conceptId, listOf(form, "avoid"), spoken(c));
-			if (isKind(kind)) {
-				changeKind(db, card.conceptId, kind);
-			}
-		});
-		return reload(c);
-	});
-
-	app.post("/studio/cards/:id/crop", async (c) => {
-		const card = cardAt(c);
-		changeCrop(db, card.id, cropFrom(await formOf(c), card));
-		return reload(c);
-	});
-
-	app.post("/studio/cards/:id/archive", (c) => {
-		archiveCard(db, cardAt(c).id);
-		return goTo(c, "/studio");
-	});
-
-	app.post("/studio/cards/:id/restore", (c) => {
-		restoreCard(db, cardAt(c).id, spoken(c));
-		return reload(c);
-	});
 
 	// A new picture.
 
@@ -306,41 +176,6 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 	});
 
 	// The review.
-
-	/** The ideas for a concept that nobody decided on, whatever they are at, since the last picture someone chose. */
-	function openSlots(c: Context, conceptId: number): Idea[] {
-		return openBatches(db, conceptId)
-			.flatMap((batch) => slotsOf(batchView(batch, c.get("language"))))
-			.filter(({ shot }) => shot?.decision == null);
-	}
-
-	/** What waits for a person, each with what is left to decide. */
-	function waitingList(c: Context): { concepts: Waiting[]; version: string } {
-		const concepts = toReview(db).map(({ id, label }) => {
-			const open = openSlots(c, id);
-			// A drawing that failed says nothing once another came.
-			const slots = open.filter(({ step, shot }) => step !== "done" || shot?.shown !== undefined);
-			return { id, label, card: activeCard(db, id), slots: slots.length > 0 ? slots : open.slice(0, 1) };
-		});
-		const seen = concepts.map(({ id, slots }) => [id, slots.map((slot) => [slot.id, versionOf(slot)])]);
-		return { concepts, version: short(seen) };
-	}
-
-	app.get("/studio/review", (c) => page(c, <ToReviewPage frame={frameOf(c)} {...waitingList(c)} />));
-
-	const listAnswer = (c: Context, list = waitingList(c)) =>
-		c.html(
-			<>
-				<WaitingList {...list} language={c.get("language")} />
-				<WaitingCount count={list.concepts.length} oob />
-			</>,
-		);
-
-	app.get("/studio/review/list", (c) => {
-		c.header("Cache-Control", "no-store");
-		const list = waitingList(c);
-		return c.req.query("seen") === list.version ? c.body(null, 204) : listAnswer(c, list);
-	});
 
 	app.get("/studio/history", (c) => {
 		const all = pastPictures(db);
@@ -453,11 +288,12 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		);
 	});
 
-	/** After a request for pictures: they show where they were asked for, or on the page where they are decided on. */
+	/** After a request for pictures: they show where they were asked for, or first in the bank, where one goes on. */
 	function onItsWay(c: Context, conceptId: number): Response | Promise<Response> {
 		const concept = conceptOf(db, conceptId);
 		if (concept === undefined || c.req.header("hx-target") !== "batches") {
-			return goTo(c, `/studio/concepts/${conceptId}`);
+			const text = activeCard(db, conceptId) === undefined ? "toldDrawing" : "toldRedrawing";
+			return goTo(c, "/studio", { tell: { text: t(c.get("language"), text, { label: concept?.label ?? "" }) } });
 		}
 		const view = reviewOf(concept, c.get("language"));
 		return c.html(
@@ -514,16 +350,9 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		const id = pathId(c);
 		const form = await formOf(c);
 		const candidate = candidateOf(db, id);
-		const shown = shownPicture(candidate?.pictureId);
-		const crop = shown === undefined ? undefined : cropFrom(form, shown);
+		const crop = cropFrom(form);
 		const replace = field(form, "replace") === "1";
 		approve(db, id, { by: c.get("person"), replace, crop }, spoken(c));
-		if (field(form, "list") === "1") {
-			c.header("HX-Retarget", "#waiting");
-			c.header("HX-Reswap", "outerHTML");
-			c.header("HX-Trigger", "saved");
-			return listAnswer(c);
-		}
 		return goTo(c, `/studio/concepts/${batchOf(db, candidate?.batchId ?? 0)?.conceptId}?added=1`);
 	});
 
@@ -543,7 +372,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 			: c.html(
 					<>
 						<SlotView slot={slot} view={reviewOf(concept, language)} language={language} />
-						<WaitingCount count={toReview(db).length} oob />
+						<WaitingCount count={frameOf(c).toReview} language={language} oob />
 					</>,
 				);
 	}
@@ -572,14 +401,12 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 
 	// Printing.
 
-	app.get("/studio/print", (c) => page(c, <PrintPage frame={frameOf(c)} cards={activeCards(db)} />));
-
 	app.get("/studio/print/sheet", (c) => {
 		const ids = new Set((c.req.queries("card") ?? []).map(idOf));
 		const cards = activeCards(db).filter(({ id }) => ids.has(id));
 		const word = c.req.query("word") === "1";
 		return cards.length === 0
-			? c.redirect("/studio/print")
+			? c.redirect("/studio?select=1")
 			: page(c, <PrintSheet frame={frameOf(c)} cards={cards} word={word} />);
 	});
 
