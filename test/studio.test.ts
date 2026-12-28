@@ -1,10 +1,13 @@
 // The studio through the app: a concept typed becomes pictures, a person decides, and nobody else does.
 import "./instance.ts";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { activeCards, conceptOf } from "../src/bank/bank.ts";
 import { pictureOf } from "../src/bank/pictures.ts";
 import { readSettings } from "../src/bank/settings.ts";
+import { appDir } from "../src/config.ts";
 import { batchesOf, batchOf, candidatesOf } from "../src/generate/batches.ts";
 import { pastPictures } from "../src/generate/history.ts";
 import { places } from "../src/recipe/places.ts";
@@ -132,6 +135,15 @@ test("the ready pictures are cards at once for the family they show, and are dra
 	assert.ok(starterConcepts("fr").length > 40);
 });
 
+test("no page folds anything away, or keeps it for whoever hovers a mark", () => {
+	const files = readdirSync(join(appDir, "src"), { recursive: true, encoding: "utf8" });
+	const pages = files.filter((file) => file.endsWith(".tsx"));
+	assert.ok(pages.includes(join("ui", "studio", "review.tsx")));
+	for (const file of pages) {
+		assert.doesNotMatch(readFileSync(join(appDir, "src", file), "utf8"), /<details|data-tooltip/, file);
+	}
+});
+
 test("a concept typed and one click give pictures, and one added to the bank is a card", async () => {
 	const { make, get, post, db } = start();
 	const { path, candidates } = await make("sauter dans les flaques");
@@ -194,6 +206,38 @@ test("other ideas, a picture described, and a detail changed each make a batch, 
 	assert.equal((await post(`/studio/candidates/${candidates[0]?.id}/fix`, { asked: " " })).status, 422);
 });
 
+test("the first drawing of an idea can be added until one of its drawings is in the bank", async () => {
+	const { make, post, get, db } = start();
+	const { path, candidates } = await make("sauter");
+	const [first, second] = candidates.filter(({ replaced }) => !replaced);
+	assert.ok(first && second);
+	// The second becomes what was drawn again in place of the first.
+	db.run("UPDATE candidates SET place = :place, round = :round WHERE id = :id", {
+		id: second.id,
+		place: first.place,
+		round: first.round + 1,
+	});
+	const offers = async () => (await get(path)).text.includes(`/studio/candidates/${first.id}/approve`);
+	assert.ok(await offers());
+	const answer = await (await post(`/studio/candidates/${second.id}/reject`)).text();
+	assert.ok(answer.includes(`/studio/candidates/${first.id}/approve`), "it may be the one they prefer");
+	await post(`/studio/candidates/${second.id}/reconsider`);
+	await post(`/studio/candidates/${second.id}/approve`);
+	assert.ok(!(await offers()));
+});
+
+test("a word already settled still shows what it could be taken for, since its other ideas can be chosen", async () => {
+	const { make, post, get } = start();
+	const settle = async (label: string) => {
+		const { path, candidates } = await make(label);
+		await post(`/studio/candidates/${candidates.find(({ replaced }) => !replaced)?.id}/approve`);
+		return (await get(path)).text;
+	};
+	assert.doesNotMatch(await settle("se laver les dents"), /Not to be mistaken for/);
+	const page = await settle("se laver les mains");
+	assert.match(page, /You decide\..*Not to be mistaken for.*se laver les dents/s);
+});
+
 test("what is asked for shows where it was asked, at once, with a place for each picture to come", async () => {
 	const { make, post } = start();
 	const { path } = await make("boire");
@@ -246,7 +290,7 @@ test("a child is never ordered in the bath, whoever describes the picture", asyn
 
 test("every picture drawn stays to be looked at, with what became of it and why", async () => {
 	const { get, post, make, db, harness } = start();
-	assert.match((await get("/studio/history")).text, /Every picture drawn is kept/);
+	assert.match((await get("/studio/history")).text, /Every picture you have drawn shows here/);
 	const { conceptId, candidates } = await make("sauter");
 	const [kept, rejected] = candidates.filter(({ replaced }) => !replaced);
 	assert.ok(kept && rejected);
@@ -261,8 +305,12 @@ test("every picture drawn stays to be looked at, with what became of it and why"
 	}
 	const page = await get("/studio/history?outcome=rejected&defect=hands");
 	assert.equal(page.text.match(/data-outcome="/g)?.length, 1);
-	assert.match(page.text, /Rejected: Hands or arms/);
-	assert.match(page.text, /The child stands, seen from the front/, "the scene it was drawn from");
+	assert.match(page.text, /Rejected: hands or arms/);
+	const own = await get(`/studio/history/${rejected.id}`);
+	assert.match(own.text, /Rejected: hands or arms/);
+	assert.match(own.text, /The child stands, seen from the front/, "the scene it was drawn from");
+	assert.match(own.text, /Drawn by .*The whole request.*Style: /s);
+	assert.equal((await get("/studio/history/9999")).status, 404);
 	assert.match((await get("/studio/history?outcome=kept&defect=hands")).text, /No picture matches/);
 
 	// A new try has its own to choose from, and what was settled stays so.
@@ -323,7 +371,7 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 	const page = await read(path);
 	assert.doesNotMatch(page.slice(page.indexOf("<body")), /[{}]/, "no word of the app’s own in what a person reads");
 	// The fakes flag a picture at random, so only the page of every picture always has the first scene.
-	const history = await read("/studio/history");
+	const history = await read(`/studio/history/${pastPictures(db).at(-1)?.id}`);
 	assert.match(history, /L’enfant est debout, vu de face, en pull rayé rouge et pantalon bleu/);
 	assert.doesNotMatch(history, /<p>[^<]*The child/);
 	const drawn = () => pastPictures(db)[0]?.prompt ?? "";
@@ -355,7 +403,8 @@ test("a card's words are a few keywords, with those it never shows for, and no t
 	await post("/studio/upload/card", { label: "voiture", picture });
 	const id = activeCards(db)[0]?.id ?? assert.fail();
 	const words = { alias: ["voiture", "auto"], avoid: ["voiture de police"], kind: "object" };
-	assert.ok((await post(`/studio/cards/${id}/words`, words)).status < 400);
+	const answer = await post(`/studio/cards/${id}/words`, words);
+	assert.equal(answer.headers.get("hx-refresh"), "true", "the page then says the new words");
 	const page = (await get(`/studio/cards/${id}`)).text;
 	assert.match(page, /name="alias" value="auto"/);
 	assert.match(page, /name="avoid" value="voiture de police"/);
@@ -371,7 +420,7 @@ test("an abstract word gets a suggestion instead of pictures: sign it, bring a p
 	const { text } = await get(path);
 	assert.match(text, /This is an abstract word.*French sign language/);
 	assert.match(text, /href="\/studio\/upload\?label=Encore"/);
-	assert.doesNotMatch(text, /Other ideas/);
+	assert.doesNotMatch(text, /Draw 3 new pictures/);
 	assert.doesNotMatch((await get("/studio/review")).text, /Encore/, "it waits for nobody");
 	await post("/studio/upload/card", { label: "encore", picture: new Blob([jpeg()]) });
 	assert.equal(conceptOf(db, conceptId)?.kind, "core", "a picture of theirs stays the card of an abstract word");
@@ -380,7 +429,7 @@ test("an abstract word gets a suggestion instead of pictures: sign it, bring a p
 	assert.equal(candidatesOf(db, batch.id).filter(({ replaced }) => !replaced).length, 3);
 	const drawn = (await get(path)).text;
 	assert.doesNotMatch(drawn, /This is an abstract word/);
-	assert.match(drawn, /Other ideas/);
+	assert.match(drawn, /Draw 3 new pictures/);
 });
 
 test("a pictogram from when the studio took them stays a card, with its credit where it is shown and printed", async () => {
@@ -496,7 +545,7 @@ test("the cards that show someone who changed are offered to be drawn again, and
 	await post("/studio/family/adults/1", { name: "Mamie", description: looks, checked: "1" });
 	assert.match((await get("/studio/family")).text, /One card shows your family or a place as they were before/);
 	assert.match((await get("/studio")).text, /\/studio\/family\/pictures/);
-	assert.match((await get(`/studio/cards/${card?.id}`)).text, /They have changed since this picture/);
+	assert.match((await get(`/studio/cards/${card?.id}`)).text, /Someone or a place has changed since this picture/);
 	await post("/studio/family/pictures", { concept: [String(conceptId)] });
 	await harness.idle();
 	const [again] = batchesOf(db, conceptId);

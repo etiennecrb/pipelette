@@ -10,7 +10,7 @@ import { Page } from "../page.tsx";
 import { PictureView } from "../picture.tsx";
 import { CardPick, GRID } from "./bank.tsx";
 import { SendTicked, TickAll } from "./family.tsx";
-import { Check, Fold, type Frame, Heading, STUDIO_SCRIPTS, Studio, Tip, WordChips } from "./layout.tsx";
+import { Check, type Frame, Heading, SectionHead, STUDIO_SCRIPTS, Studio, WordChips, Words } from "./layout.tsx";
 import { AddPage } from "./new.tsx";
 
 /** The concepts that come with the app and have no card yet, by what there is to do for each. */
@@ -27,15 +27,14 @@ export type StarterView = {
 /** The three groups in one form, with one button. `first`: one of the first steps, which goes on from there. */
 export function Ready({ view, first = false, language }: { view: StarterView; first?: boolean; language: Language }) {
 	const { ready, redraw, draw, canDraw } = view;
+	const drawn = canDraw && redraw.length + draw.length > 0;
+	const take = drawn ? "starterTakeOrDraw" : "starterTake";
 	const group = (concepts: readonly StarterConcept[], title: Text, text: Text, ticked: boolean, disabled = false) =>
 		concepts.length === 0 ? null : (
 			<fieldset class="grid gap-4" data-ticks>
 				<legend class="sr-only">{t(language, title)}</legend>
 				<div class="flex flex-wrap items-end justify-between gap-2">
-					<div>
-						<h2 class="text-lg font-semibold">{t(language, title)}</h2>
-						<p class="max-w-prose text-sm text-muted-foreground">{t(language, text)}</p>
-					</div>
+					<SectionHead title={t(language, title)} text={t(language, text)} />
 					{!disabled && <TickAll language={language} />}
 				</div>
 				<div class={concepts === draw ? "flex flex-wrap gap-2" : GRID}>
@@ -68,7 +67,7 @@ export function Ready({ view, first = false, language }: { view: StarterView; fi
 			{group(ready, "starterReady", "starterReadyText", true)}
 			{group(redraw, "starterRedraw", canDraw ? "starterRedrawText" : "starterCannot", false, !canDraw)}
 			{group(draw, "starterDraw", canDraw ? "starterDrawText" : "starterCannot", false, !canDraw)}
-			<SendTicked text="starterTake" language={language}>
+			<SendTicked text={ready.length > 0 ? take : "starterDrawTicked"} language={language}>
 				{first && (
 					<a class="btn" data-variant="outline" href="/studio/start?step=done">
 						{t(language, "startSkip")}
@@ -160,12 +159,12 @@ const LANGUAGE_TEXT = { en: "languageEnglish", fr: "languageFrench" } as const s
 export type ProviderLine = { name: Text; text: string };
 
 /** A setting's words beside its control, or above it on a phone. */
-function Row({ id, label, tip, children }: { id: string; label: string; tip?: string; children: unknown }) {
+function Row({ id, label, hint, children }: { id: string; label: string; hint?: string; children: unknown }) {
 	return (
 		<div class="grid items-center gap-x-8 gap-y-2 sm:grid-cols-[1fr_16rem] sm:has-[.word-chips]:items-start">
-			<div class="flex items-center gap-1.5">
+			<div>
 				<label for={id}>{label}</label>
-				{tip !== undefined && <Tip>{tip}</Tip>}
+				{hint !== undefined && <p class="text-sm text-muted-foreground">{hint}</p>}
 			</div>
 			{children}
 		</div>
@@ -179,7 +178,6 @@ export function SettingsPage({
 	providers,
 	hearsAt,
 	meansAt,
-	today,
 	days,
 }: {
 	frame: Frame;
@@ -191,7 +189,7 @@ export function SettingsPage({
 	hearsAt: string | undefined;
 	/** The address the words go to when no card has them, when there is one. */
 	meansAt: string | undefined;
-	today: number;
+	/** The last days on which something was spent, today among them. */
 	days: readonly { day: string; cost: number }[];
 }) {
 	const { language, owner } = frame;
@@ -202,7 +200,7 @@ export function SettingsPage({
 		new Intl.DateTimeFormat(locale(language), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(day));
 	return (
 		<Studio frame={frame} title={t(language, "settings")} at="/studio/settings">
-			<Heading title={t(language, "settings")} tip={owner ? undefined : t(language, "ownerOnly")} />
+			<Heading title={t(language, "settings")} text={owner ? undefined : t(language, "ownerOnly")} />
 			<div class="grid max-w-2xl gap-10">
 				<form class="grid gap-10" hx-post="/studio/settings">
 					<section class={section}>
@@ -241,7 +239,7 @@ export function SettingsPage({
 					</section>
 					<section class={section}>
 						<h2 class={heading}>{t(language, "live")}</h2>
-						<Row id="quickButtons" label={t(language, "quickButtons")} tip={t(language, "quickButtonsTip")}>
+						<Row id="quickButtons" label={t(language, "quickButtons")} hint={t(language, "quickButtonsHint")}>
 							<WordChips id="quickButtons" words={settings.quickButtons} language={language} disabled={disabled} />
 						</Row>
 						<Check name="showWord" checked={settings.showWord} disabled={disabled}>
@@ -263,22 +261,12 @@ export function SettingsPage({
 								<label for="style">{t(language, "style")}</label>
 							</h2>
 							<p class="text-sm text-muted-foreground">{t(language, "styleHint")}</p>
-							<textarea
-								id="style"
-								class="textarea grow-field"
-								name="style"
-								rows={3}
-								maxlength={STYLE_MAX}
-								required
-								disabled={disabled}
-							>
-								{style}
-							</textarea>
+							<Words id="style" name="style" value={style} rows={3} max={STYLE_MAX} disabled={disabled} />
 						</section>
 					)}
 					<section id="spending" class={section}>
 						<h2 class={heading}>{t(language, "spending")}</h2>
-						<Row id="dailyLimit" label={t(language, "dailyLimit")} tip={t(language, "dailyLimitTip")}>
+						<Row id="dailyLimit" label={t(language, "dailyLimit")} hint={t(language, "dailyLimitHint")}>
 							<input
 								id="dailyLimit"
 								class="input"
@@ -292,9 +280,9 @@ export function SettingsPage({
 								disabled={disabled}
 							/>
 						</Row>
-						<p>{t(language, "spentToday", { cost: dollars(today, language) })}</p>
 						{days.length > 0 && (
-							<Fold title={t(language, "spendingDays")}>
+							<div class="grid gap-2">
+								<h3 class="text-sm font-medium">{t(language, "spendingDays")}</h3>
 								<dl class="grid max-w-xs grid-cols-[1fr_auto] gap-y-1.5 text-sm tabular-nums">
 									{days.map(({ day, cost }) => (
 										<>
@@ -303,7 +291,7 @@ export function SettingsPage({
 										</>
 									))}
 								</dl>
-							</Fold>
+							</div>
 						)}
 					</section>
 					{owner && (
@@ -313,10 +301,7 @@ export function SettingsPage({
 					)}
 				</form>
 				<section class={section}>
-					<div class="flex items-center gap-1.5">
-						<h2 class={heading}>{t(language, "providers")}</h2>
-						<Tip>{t(language, "providersTip")}</Tip>
-					</div>
+					<SectionHead title={t(language, "providers")} text={t(language, "providersText")} />
 					<dl class="grid gap-x-8 gap-y-3 sm:grid-cols-[1fr_16rem]">
 						{providers.map(({ name, text }) => (
 							<>

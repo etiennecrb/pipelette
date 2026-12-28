@@ -1,6 +1,7 @@
 import type { Child } from "hono/jsx";
 import { CROP_MIN } from "../../bank/bank.ts";
 import { type Text, t } from "../../i18n.ts";
+import { FIELD_MAX } from "../../recipe/recipes.ts";
 import { dollars, type Language } from "../../shared/language.ts";
 import { Icon, type IconName } from "../icons.tsx";
 import { Page } from "../page.tsx";
@@ -44,21 +45,6 @@ export const STUDIO_SCRIPTS = [
 	"/app/crop.js",
 	"/app/studio.js",
 ];
-
-function Trial({ language }: { language: Language }) {
-	return (
-		<button
-			class="badge bg-attention-soft text-attention"
-			type="button"
-			data-tooltip={t(language, "fakesNotice")}
-			data-align="start"
-			data-side="top"
-			aria-label={`${t(language, "fakes")}. ${t(language, "fakesNotice")}`}
-		>
-			{t(language, "fakes")}
-		</button>
-	);
-}
 
 /** What the day has cost, against the most it may: the one place of the studio that speaks of money. */
 export function Gauge({ frame, oob }: { frame: Frame; oob?: boolean }) {
@@ -125,8 +111,9 @@ function Sidebar({ frame, at }: { frame: Frame; at: At }) {
 				</section>
 				<footer>
 					{fakes && (
-						<div class="px-2">
-							<Trial language={language} />
+						<div class="grid justify-items-start gap-1.5 px-2 pb-1 text-xs text-muted-foreground">
+							<span class="badge bg-attention-soft text-attention">{t(language, "fakes")}</span>
+							<p>{t(language, "fakesNotice")}</p>
 						</div>
 					)}
 					<Gauge frame={frame} />
@@ -211,34 +198,16 @@ export function Bare({ frame, title, children }: { frame: Frame; title: string; 
 	);
 }
 
-/** A mark to point at, or to tap, that explains what stands before it. */
-export function Tip({ children }: { children: string }) {
-	return (
-		<button
-			class="tip"
-			type="button"
-			data-tooltip={children}
-			data-side="bottom"
-			data-align="start"
-			aria-label={children}
-		>
-			<Icon name="help" class="size-3.5" />
-		</button>
-	);
-}
-
 /** A page's title, the way back when it has one, and what the page does on its right. */
 export function Heading({
 	title,
 	text,
-	tip,
 	back,
 	children,
 }: {
 	title: string;
 	/** What the page is for, in a sentence, when its name does not say it. */
 	text?: string | undefined;
-	tip?: string | undefined;
 	back?: { href: string; label: string };
 	children?: Child;
 }) {
@@ -254,13 +223,20 @@ export function Heading({
 				</a>
 			)}
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div class="flex items-center gap-2">
-					<h1 class="text-2xl font-semibold tracking-tight">{title}</h1>
-					{tip !== undefined && <Tip>{tip}</Tip>}
-				</div>
+				<h1 class="text-2xl font-semibold tracking-tight">{title}</h1>
 				{children}
 			</div>
 			{text !== undefined && <p class="mt-1.5 max-w-prose text-muted-foreground">{text}</p>}
+		</div>
+	);
+}
+
+/** The title of a part of a page, with what it is for. `small`: a part of a part. */
+export function SectionHead({ title, text, small = false }: { title: string; text: string; small?: boolean }) {
+	return (
+		<div>
+			<h2 class={small ? "font-semibold" : "text-lg font-semibold"}>{title}</h2>
+			<p class="max-w-prose text-sm text-muted-foreground">{text}</p>
 		</div>
 	);
 }
@@ -318,6 +294,46 @@ export function Choice({
 			</div>
 			{hint !== undefined && <p class="text-sm text-muted-foreground">{hint}</p>}
 		</fieldset>
+	);
+}
+
+/** A field that grows with what is written in it. */
+export function Words({
+	id,
+	name,
+	value,
+	max = FIELD_MAX,
+	rows = 1,
+	required = true,
+	disabled = false,
+	placeholder,
+	as,
+}: {
+	id: string;
+	name: string;
+	/** What the field is to the assistant, when its form names it otherwise. */
+	as?: string;
+	value: string;
+	max?: number;
+	rows?: number;
+	required?: boolean;
+	disabled?: boolean;
+	placeholder?: string;
+}) {
+	return (
+		<textarea
+			id={id}
+			class="textarea grow-field"
+			name={name}
+			rows={rows}
+			maxlength={max}
+			required={required}
+			disabled={disabled}
+			placeholder={placeholder}
+			data-as={as}
+		>
+			{value}
+		</textarea>
 	);
 }
 
@@ -438,16 +454,31 @@ export function Check({
 	);
 }
 
-/** What few people need, closed until they ask. */
-export function Fold({ title, children }: { title: string; children: Child }) {
+/** One way to go on from a picture: what it does is said before it is done. */
+export function Way({
+	icon,
+	title,
+	text,
+	main = false,
+	...button
+}: {
+	icon: IconName;
+	title: string;
+	text: string;
+	main?: boolean;
+	"data-open"?: string;
+	"hx-post"?: string;
+	"hx-target"?: string | undefined;
+	"hx-swap"?: string | undefined;
+}) {
 	return (
-		<details class="fold">
-			<summary>
-				<Icon name="chevron" />
-				{title}
-			</summary>
-			<div>{children}</div>
-		</details>
+		<button class="way" type="button" data-main={main ? "true" : undefined} hx-disabled-elt="this" {...button}>
+			<Icon name={icon} class="size-5" />
+			<span class="grid gap-0.5">
+				<span class="font-medium">{title}</span>
+				<span class="text-sm text-muted-foreground">{text}</span>
+			</span>
+		</button>
 	);
 }
 
@@ -530,17 +561,21 @@ export function FilePick({
 	name,
 	label,
 	required = false,
+	small = false,
 	language,
 }: {
+	/** The field's id too. */
 	name: string;
 	label: string;
 	required?: boolean;
+	/** One field among others, rather than what the page is about. */
+	small?: boolean;
 	language: Language;
 }) {
 	return (
-		<div class="file-pick">
+		<div class="file-pick" data-small={small ? "true" : undefined}>
 			<label>
-				<input class="sr-only" type="file" name={name} accept="image/*" data-shrink required={required} />
+				<input id={name} class="sr-only" type="file" name={name} accept="image/*" data-shrink required={required} />
 				<Icon name="picture" class="size-6" />
 				<span>{label}</span>
 				<img alt="" hidden />

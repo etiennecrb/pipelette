@@ -101,7 +101,7 @@ import { asksForSomeone, type Idea, type Told, type Writer, type Written } from 
 export const WANTED = 3;
 export const WANTED_MAX = 8;
 /** How many proposals a new character gets: there the words are the same, and the faces are not. */
-const PROPOSALS = 4;
+export const PROPOSALS = 4;
 /** How many of a concept's scenes the writer is shown, to write others. */
 const SCENES_SHOWN = 6;
 /** The picture that went with a request, unless it was deleted meanwhile, as the drawing of a character is. */
@@ -510,9 +510,9 @@ export class Harness {
 		return this.order({ label: concept.label, by, wish, company });
 	}
 
-	/** Whether another try brings other ideas. Otherwise, without a writer or with a photo, it is the same scene again. */
-	hasOtherIdeas(conceptId: number): boolean {
-		return this.writer !== undefined && this.#photoOf(conceptId) === null;
+	/** How many pictures another try brings: other ideas, or without a writer or with a photo, the same scene again. */
+	moreFor(conceptId: number): number {
+		return this.#photoOf(conceptId) === null ? this.ideas : 1;
 	}
 
 	/** Draws a concept again, from ideas it has not had, or from the same scene when there are none to have. */
@@ -521,9 +521,8 @@ export class Harness {
 		if (scene === undefined) {
 			throw new Refused("gone");
 		}
-		return this.hasOtherIdeas(conceptId)
-			? this.#again(conceptId, by, null, WANTED)
-			: this.#again(conceptId, by, scene.id, 1);
+		const wanted = this.moreFor(conceptId);
+		return this.#again(conceptId, by, wanted > 1 ? null : scene.id, wanted);
 	}
 
 	#again(conceptId: number, by: string, sceneId: number | null, wanted: number): number {

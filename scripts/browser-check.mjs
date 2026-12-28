@@ -1,8 +1,8 @@
 // Uses the whole app in a real browser, as a family would on its first day, on the fakes: the first steps, a picture
 // asked for, changed and approved, a family that changes, then the live display hearing its phrase. It takes a picture
 // of each page at desktop width and at 390 px, in screenshots/, and fails on an error in the page, a refused script or
-// style, or a page wider than the screen. `npm run check:browser`, or with APP_URL to use an app that already runs, on
-// an empty database.
+// style, a page wider than the screen, or a button cut off. `npm run check:browser`, or with APP_URL to use an app that
+// already runs, on an empty database.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -63,6 +63,24 @@ async function shoot(name, widths = WIDTHS) {
 		if (over > 0) {
 			problems.push(`${name} is ${over} px too wide at ${width}`);
 		}
+		// A button is cut off when its words are wider than it, or when it is wider than what it stands in.
+		const cut = await page.evaluate(() =>
+			[...document.querySelectorAll("button, a.btn")]
+				.filter((one) => {
+					let around = one.parentElement;
+					while (getComputedStyle(around).display === "contents") {
+						around = around.parentElement;
+					}
+					const { paddingRight } = getComputedStyle(around);
+					const end = around.getBoundingClientRect().right - Number.parseFloat(paddingRight);
+					const out = getComputedStyle(one).position !== "absolute" && one.getBoundingClientRect().right > end + 1;
+					return one.checkVisibility() && (one.scrollWidth > one.clientWidth + 1 || out);
+				})
+				.map((one) => one.textContent),
+		);
+		if (cut.length > 0) {
+			problems.push(`${name} cuts “${cut[0]}” at ${width}`);
+		}
 		// The window as tall as the page, for the sidebar to be too.
 		const height = await page.evaluate(() => document.documentElement.scrollHeight);
 		await page.setViewportSize({ ...viewport, height: Math.max(height, viewport.height) });
@@ -97,7 +115,7 @@ async function firstSteps() {
 	await page.waitForFunction(() => document.querySelector("[name=top]")?.value !== "");
 	await page.getByLabel("Haut", { exact: true }).fill("pull bleu");
 	await page.getByLabel("Bas", { exact: true }).fill("pantalon bleu");
-	await button("Dessiner les portraits").click();
+	await button("Dessiner 4 portraits").click();
 	await page.locator("[data-check]:not(:empty)").waitFor();
 	await shoot("02-start-own-child");
 	await page.goto("/studio/start");
@@ -111,7 +129,7 @@ async function firstSteps() {
 	await people.first().getByRole("button", { name: "Retirer" }).click();
 	await people.first().getByRole("button", { name: "Annuler" }).click();
 	assert.equal(await first.inputValue(), name);
-	await button("Ajouter un enfant").click();
+	await button("Ajouter un autre enfant").click();
 	await people.last().getByLabel("Comment l’enfant l’appelle").fill("Grand frère");
 	await people.last().getByLabel("Son apparence").fill("un garçon");
 	await button("Continuer").click();
@@ -162,16 +180,16 @@ async function pictures() {
 	await waiting.first().locator("[data-key=m]").click();
 	await open.getByLabel("Avec tes mots").fill("les bottes sont vertes");
 	await shoot("08-change");
-	await open.getByRole("button", { name: "Modifier", exact: true }).click();
+	await open.getByRole("button", { name: "Modifier l’image" }).click();
 	await count(2);
 	await drawn();
-	await button("Décrire l’image que je veux").click();
+	await page.getByRole("button", { name: "Décrire l’image que je veux" }).click();
 	await shoot("09-describe");
 	await open.locator("textarea").fill("Vu de dos, avec Papa et Grand frère, sous la pluie");
-	await open.getByRole("button", { name: "La dessiner" }).click();
+	await open.getByRole("button", { name: "Dessiner cette image" }).click();
 	await count(3);
 	await drawn();
-	await button("D’autres idées").click();
+	await page.getByRole("button", { name: "Dessiner 3 nouvelles images" }).click();
 	await count(4);
 	await drawn();
 
@@ -224,16 +242,18 @@ async function pictures() {
 	// The words of its card, as keywords.
 	await page.locator("main a[href^='/studio/cards/']").first().click();
 	await page.waitForURL("**/studio/cards/*");
-	await page.locator("summary").first().click();
+	await shoot("13-card");
+	await button("Modifier ces mots").click();
 	const words = page.locator(".word-chips input[type=text]");
 	await words.first().fill("saute dans les flaques");
 	await page.keyboard.press("Enter");
 	await words.nth(1).fill("flaque d’huile");
 	await page.keyboard.press("Enter");
-	await shoot("13-card");
-	await button("Enregistrer").click();
-	await page.locator("#saved").waitFor();
-	await page.reload();
+	await shoot("34-card-words");
+	await Promise.all([page.waitForEvent("load"), button("Enregistrer").click()]);
+	const said = await page.locator("main").innerText();
+	assert.match(said, /S’affiche quand tu dis.*saute dans les flaques/);
+	assert.match(said, /Ne s’affiche jamais pour.*flaque d’huile/);
 	assert.match((await page.locator(".word-chip").allTextContents()).join(), /saute dans les flaques.*flaque d’huile/s);
 	await page.goto("/studio/review");
 	await shoot("14-to-review");
@@ -260,7 +280,7 @@ async function family() {
 	await page.goto("/studio/family/child");
 	await page.getByLabel("Haut", { exact: true }).fill("pull rouge uni");
 	await button("Enregistrer").click();
-	const portrait = page.getByRole("button", { name: "Garder le portrait" });
+	const portrait = page.getByRole("button", { name: "Enregistrer et garder le portrait" });
 	await portrait.waitFor();
 	await shoot("18-child");
 	await portrait.click();
@@ -269,27 +289,32 @@ async function family() {
 	await shoot("19-outdated");
 	const boxes = page.locator("main input[type=checkbox]");
 	const outdated = await boxes.count();
-	await boxes.first().check();
-	await boxes.last().check();
+	// The fakes find a fault in one picture out of three: among six, one can be decided on from the list.
+	const ticked = [0, 1, 2, 3, 4, outdated - 1];
+	for (const at of ticked) {
+		await boxes.nth(at).check();
+	}
 	await page.locator(".send-ticked button").click();
 	await page.waitForURL("**/studio/review");
+	await page.locator("#waiting article").first().waitFor();
+	await shoot("35-waiting");
 	await dialogStays();
 	await page.goto("/studio/family/pictures");
-	assert.equal(await boxes.count(), outdated - 2, "none is asked for twice");
+	assert.equal(await boxes.count(), outdated - ticked.length, "none is asked for twice");
 }
 
 /** A list that goes on asking for itself, as it does while a picture is drawn, leaves an open dialog where it is. */
 async function dialogStays() {
-	await page.route("**/studio/review", async (route) => {
+	await page.route(/\/studio\/review(\/list\?.*)?$/, async (route) => {
 		const response = await route.fetch();
 		const body = (await response.text()).replace(
 			'id="waiting"',
-			'id="waiting" hx-get="/studio/review/list?seen=none" hx-trigger="every 100ms"',
+			'id="waiting" hx-get="/studio/review/list?seen=none" hx-trigger="every 200ms"',
 		);
 		await route.fulfill({ response, body });
 	});
 	await page.reload();
-	await button("Remplacer la carte").first().click();
+	await button("Remplacer l’image").first().click();
 	const title = page.locator("dialog[open] h2");
 	await title.waitFor();
 	await page.waitForTimeout(500);
@@ -297,7 +322,7 @@ async function dialogStays() {
 	const answer = page.waitForResponse("**/studio/review/list?*");
 	await page.keyboard.press("Escape");
 	await answer;
-	await page.unroute("**/studio/review");
+	await page.unrouteAll({ behavior: "ignoreErrors" });
 }
 
 /** Every other page. */
@@ -314,6 +339,11 @@ async function rest() {
 		await page.goto(path);
 		await shoot(name);
 	}
+	// Each picture has a page of its own, which says what was asked for.
+	await page.goto("/studio/history");
+	await page.locator("#history a.tile").first().click();
+	await page.waitForURL("**/studio/history/*");
+	await shoot("29-past");
 	// On a phone, the menu opens over the page, and a link of it closes it.
 	await page.setViewportSize(WIDTHS.phone);
 	await button("Menu").click();

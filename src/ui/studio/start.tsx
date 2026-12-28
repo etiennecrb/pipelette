@@ -2,12 +2,13 @@
 // once the first two are done.
 
 import type { Child as Node } from "hono/jsx";
+import { PROPOSALS } from "../../generate/harness.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { Child, Relative, Role } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { Bare, CheckedForm, type Frame, Heading, Notice } from "./layout.tsx";
+import { Bare, CheckedForm, type Frame, Heading, Notice, SectionHead } from "./layout.tsx";
 import { Ready, type StarterView } from "./others.tsx";
 import { ChildFields, PersonFields } from "./people.tsx";
 
@@ -150,12 +151,12 @@ export function StartOwnChild({
 }: StepProps & { child: Partial<Child>; assistant: boolean; imagesHost: string | undefined }) {
 	const { language } = frame;
 	return (
-		<StartPage frame={frame} at="child" done={done} title={t(language, "startOwn")} text={t(language, "childNewText")}>
+		<StartPage frame={frame} at="child" done={done} title={t(language, "startOwn")} text={t(language, "startOwnDraw")}>
 			<CheckedForm
 				path="/studio/upload/child"
 				class="max-w-2xl gap-8"
 				upload
-				save={t(language, "childDraw")}
+				save={t(language, "childDraw", { count: PROPOSALS })}
 				more={
 					<a class="btn" data-variant="outline" href="/studio/start?step=child">
 						{t(language, "back")}
@@ -268,10 +269,7 @@ export function StartFamily({
 					{adding("adult", "adultAdd")}
 				</div>
 				<div class="grid gap-4">
-					<div>
-						<h2 class="text-lg font-semibold">{t(language, "siblings")}</h2>
-						<p class="text-sm text-muted-foreground">{t(language, "startSiblings")}</p>
-					</div>
+					<SectionHead title={t(language, "siblings")} text={t(language, "startSiblings")} />
 					{siblings.map((person) => (
 						<Someone who="sibling" person={person} assistant={assistant} language={language} />
 					))}

@@ -83,4 +83,4 @@ With Docker Compose, only the variables that `compose.yaml` names reach the app.
 | The drawing style, which holds for every picture | The ready child's |
 | The most to spend in a day | $2 |
 
-The page also says which address the sound and the words go to, and what was spent. The child and the family are on the **Family** page.
+The page also says which address the sound and the words go to, and what the last days have cost. The child and the family are on the **Family** page.

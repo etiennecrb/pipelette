@@ -10,7 +10,6 @@ import { PLACE_LOOKS_MAX, PLACE_NAME_MAX } from "../../recipe/places.ts";
 import {
 	type Child,
 	type ChildText,
-	FIELD_MAX,
 	PRONOUNS,
 	type Pronoun,
 	RELATIVE_NAME_MAX,
@@ -18,7 +17,7 @@ import {
 } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
-import { Choice, Field, FilePick, Fold } from "./layout.tsx";
+import { Choice, Field, FilePick, SectionHead, Words } from "./layout.tsx";
 
 const PRONOUN_TEXT = { she: "genderGirl", he: "genderBoy", they: "genderNone" } as const satisfies Record<
 	Pronoun,
@@ -46,43 +45,6 @@ export const CHILD_FIELD = {
 	gloves: "clothesGloves",
 	swimsuit: "clothesSwimsuit",
 } as const satisfies Record<keyof Child, Text>;
-
-/** A field that grows with what is written in it. */
-function Words({
-	id,
-	name,
-	value,
-	max = FIELD_MAX,
-	rows = 1,
-	required = true,
-	placeholder,
-	as,
-}: {
-	id: string;
-	name: string;
-	/** What the field is to the assistant, when its form names it otherwise. */
-	as?: string;
-	value: string;
-	max?: number;
-	rows?: number;
-	required?: boolean;
-	placeholder?: string;
-}) {
-	return (
-		<textarea
-			id={id}
-			class="textarea grow-field"
-			name={name}
-			rows={rows}
-			maxlength={max}
-			required={required}
-			placeholder={placeholder}
-			data-as={as}
-		>
-			{value}
-		</textarea>
-	);
-}
 
 /**
  * The button that has the assistant complete and reword what is written, and where it says what it changed. It reads
@@ -255,7 +217,10 @@ export function Checked({
 	);
 }
 
-/** The child, piece by piece. What a family seldom changes is filled in already, and folded. */
+/** Two short fields to a line, where there is room. */
+const PAIR = "grid items-start gap-5 sm:grid-cols-2";
+
+/** The child, piece by piece. What a family seldom changes is filled in already. */
 export function ChildFields({
 	child,
 	assistant,
@@ -265,7 +230,7 @@ export function ChildFields({
 	child: Partial<Child>;
 	/** An assistant can fill the fields in from a few words. */
 	assistant: boolean;
-	/** Where a drawing to start from goes, when it can go anywhere. */
+	/** Where a drawing to start from goes, when there may be one. */
 	imagesHost: string | undefined;
 	language: Language;
 }) {
@@ -309,42 +274,40 @@ export function ChildFields({
 						placeholder={t(language, "childLooksExample")}
 					/>
 				</Field>
+				{imagesHost !== undefined && (
+					<Field
+						id="drawing"
+						label={t(language, "childDrawing")}
+						hint={t(language, "childDrawingGoes", { host: imagesHost })}
+					>
+						<FilePick name="drawing" label={t(language, "childDrawingPick")} small language={language} />
+					</Field>
+				)}
 			</section>
 			<section class="grid gap-5">
-				<div>
-					<h2 class="text-lg font-semibold">{t(language, "childClothes")}</h2>
-					<p class="text-sm text-muted-foreground">{t(language, "childClothesHint")}</p>
+				<SectionHead title={t(language, "childClothes")} text={t(language, "childClothesHint")} />
+				<div class={PAIR}>
+					{piece("top", "clothesTopExample")}
+					{piece("bottom", "clothesBottomExample")}
+					{piece("shoes", "clothesShoesExample")}
 				</div>
-				{piece("top", "clothesTopExample")}
-				{piece("bottom", "clothesBottomExample")}
-				{piece("shoes", "clothesShoesExample")}
 			</section>
-			<div class="grid gap-3">
-				<Fold title={t(language, "childMoments")}>
-					<div class="grid gap-5">
-						<p class="text-sm text-muted-foreground">{t(language, "childMomentsHint")}</p>
-						{piece("pyjamas")}
-						{piece("coat")}
-						{piece("hat")}
-						{piece("gloves")}
-						<Choice
-							name="swimsuit"
-							label={t(language, "clothesSwimsuit")}
-							hint={t(language, "clothesSwimsuitHint")}
-							chosen={child.swimsuit ?? "orange"}
-							options={SUIT_COLOURS.map((value) => ({ value, label: t(language, COLOUR_TEXT[value]) }))}
-						/>
-					</div>
-				</Fold>
-				{imagesHost !== undefined && (
-					<Fold title={t(language, "childDrawing")}>
-						<div class="grid gap-3">
-							<FilePick name="drawing" label={t(language, "childDrawingPick")} language={language} />
-							<p class="text-sm text-muted-foreground">{t(language, "childDrawingGoes", { host: imagesHost })}</p>
-						</div>
-					</Fold>
-				)}
-			</div>
+			<section class="grid gap-5">
+				<SectionHead title={t(language, "childMoments")} text={t(language, "childMomentsHint")} />
+				{piece("pyjamas")}
+				{piece("coat")}
+				<div class={PAIR}>
+					{piece("hat")}
+					{piece("gloves")}
+				</div>
+				<Choice
+					name="swimsuit"
+					label={t(language, "clothesSwimsuit")}
+					hint={t(language, "clothesSwimsuitHint")}
+					chosen={child.swimsuit ?? "orange"}
+					options={SUIT_COLOURS.map((value) => ({ value, label: t(language, COLOUR_TEXT[value]) }))}
+				/>
+			</section>
 		</div>
 	);
 }

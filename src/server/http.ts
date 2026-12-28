@@ -50,12 +50,6 @@ export function reload(c: Context): Response {
 	return c.body(null, 204);
 }
 
-/** Tells the page that what was typed is saved: it stays as it is, and says so. */
-export function saved(c: Context): Response {
-	c.header("HX-Trigger", "saved");
-	return c.body(null, 204);
-}
-
 /** A picture's bytes. An id's picture never changes, so the browser keeps it. */
 export function sendPicture(c: Context, picture: Picture | undefined): Response {
 	if (picture === undefined) {

@@ -331,8 +331,7 @@ document.addEventListener("htmx:afterRequest", ({ detail }) => {
 
 /** Moves to the picture before or after, or to the first. */
 function move(by) {
-	// Not those in a closed fold, which cannot take the focus.
-	const all = [...document.querySelectorAll("[data-candidate]")].filter((one) => one.checkVisibility());
+	const all = [...document.querySelectorAll("[data-candidate]")];
 	const at = all.indexOf(document.activeElement.closest("[data-candidate]"));
 	const next = all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + by))];
 	next?.focus();

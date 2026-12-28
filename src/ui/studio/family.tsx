@@ -3,6 +3,7 @@
 
 import type { Child as Node } from "hono/jsx";
 import type { Card } from "../../bank/bank.ts";
+import { PROPOSALS } from "../../generate/harness.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { KeptPlace } from "../../recipe/places.ts";
 import type { Character, Child, Relative, Role } from "../../recipe/recipes.ts";
@@ -10,7 +11,7 @@ import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
 import { CardPick, GRID } from "./bank.tsx";
-import { type At, CheckedForm, ConfirmDialog, Fold, type Frame, Heading, Notice, Studio } from "./layout.tsx";
+import { type At, CheckedForm, ConfirmDialog, type Frame, Heading, Notice, SectionHead, Studio } from "./layout.tsx";
 import { ChildFields, PersonFields, PlaceFields } from "./people.tsx";
 import { NoPicture, Paused, type ReviewView } from "./review.tsx";
 
@@ -64,10 +65,7 @@ function Group({
 	return (
 		<section class="grid gap-4">
 			<div class="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h2 class="text-lg font-semibold">{title}</h2>
-					<p class="max-w-prose text-sm text-muted-foreground">{text}</p>
-				</div>
+				<SectionHead title={title} text={text} />
 				{add !== undefined && (
 					<a class="btn" data-variant="outline" href={add.href}>
 						<Icon name="add" />
@@ -150,31 +148,32 @@ export function FamilyPage({
 							)}
 						</div>
 					</article>
-					{owner && earlier.length > 0 && (
-						<Fold title={t(language, "childEarlier")}>
-							<div class={GRID}>
-								{earlier.map(({ version, createdAt, description: looks, shown }) => (
-									<div class="tile grid content-start gap-2">
-										{shown !== undefined && <PictureView shown={shown} label={looks} from="/studio" />}
-										<p class="px-1 text-sm text-muted-foreground">{day.format(new Date(createdAt))}</p>
-										<button
-											class="btn w-full"
-											data-variant="outline"
-											data-size="sm"
-											type="button"
-											hx-post={`/studio/family/child/versions/${version}`}
-											hx-disabled-elt="this"
-										>
-											{t(language, "childTakeBack")}
-										</button>
-									</div>
-								))}
-							</div>
-						</Fold>
-					)}
 				</section>
 				{group("adult", "adults", "adultsText", "adultAdd")}
 				{group("sibling", "siblings", "siblingsText", "siblingAdd")}
+				{owner && earlier.length > 0 && (
+					<section class="grid gap-4">
+						<SectionHead title={t(language, "childEarlier")} text={t(language, "childEarlierText")} />
+						<div class={GRID}>
+							{earlier.map(({ version, createdAt, description: looks, shown }) => (
+								<div class="tile grid content-start gap-2">
+									{shown !== undefined && <PictureView shown={shown} label={looks} from="/studio" />}
+									<p class="px-1 text-sm text-muted-foreground">{day.format(new Date(createdAt))}</p>
+									<button
+										class="btn mt-auto w-full"
+										data-variant="outline"
+										data-size="sm"
+										type="button"
+										hx-post={`/studio/family/child/versions/${version}`}
+										hx-disabled-elt="this"
+									>
+										{t(language, "childTakeBack")}
+									</button>
+								</div>
+							))}
+						</div>
+					</section>
+				)}
 			</div>
 		</Studio>
 	);
@@ -345,7 +344,7 @@ export function ChildPage({
 	/** Another child, rather than the one of the pictures. */
 	isNew: boolean;
 	assistant: boolean;
-	imagesHost: string | undefined;
+	imagesHost?: string | undefined;
 }) {
 	const { language } = frame;
 	return (
@@ -356,7 +355,7 @@ export function ChildPage({
 			text={t(language, isNew ? "childNewText" : "childChangeText")}
 			back={toFamily(language)}
 			path="/studio/upload/child"
-			save={t(language, isNew ? "childDraw" : "save")}
+			save={isNew ? t(language, "childDraw", { count: PROPOSALS }) : t(language, "save")}
 		>
 			{isNew && <input type="hidden" name="new" value="1" />}
 			<ChildFields child={child} assistant={assistant} imagesHost={imagesHost} language={language} />
@@ -498,7 +497,7 @@ export function PortraitChoice({ canDraw, language }: { canDraw: boolean; langua
 			<div class="flex flex-wrap gap-2">
 				{canDraw && (
 					<button class="btn" type="submit" name="portrait" value="new">
-						{t(language, "childDraw")}
+						{t(language, "childDraw", { count: PROPOSALS })}
 					</button>
 				)}
 				<button class="btn" data-variant="outline" type="submit" name="portrait" value="keep">
@@ -541,7 +540,9 @@ export function Portraits({
 			<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 				{slots.map((candidate) =>
 					candidate?.shown === undefined ? (
-						<NoPicture candidate={candidate} language={language} />
+						<div class="tile">
+							<NoPicture candidate={candidate} language={language} />
+						</div>
 					) : (
 						<div class="tile grid content-start gap-2">
 							<PictureView shown={candidate.shown} label={t(language, "portrait")} from="/studio" />
@@ -570,7 +571,7 @@ export function Portraits({
 						hx-disabled-elt="this"
 					>
 						<Icon name="redraw" />
-						{t(language, "portraitAgain")}
+						{t(language, "portraitAgain", { count: batch.wanted })}
 					</button>
 				</div>
 			)}
