@@ -168,6 +168,17 @@ test("a change that fails half way leaves nothing behind", () => {
 	assert.equal(db.all("SELECT id FROM pictures").length, 1);
 });
 
+test("what is asked again is read as it is now, with nothing left of what was asked before", () => {
+	const db = new Database(":memory:");
+	const asked = "SELECT :one AS one, :other AS other";
+	assert.deepEqual(db.get(asked, { one: 1, other: 2 }), { one: 1, other: 2 });
+	assert.deepEqual(db.get(asked, { one: 3 }), { one: 3, other: null });
+	const places = () => db.all<{ name: string }>("SELECT name FROM places").map(({ name }) => name);
+	assert.deepEqual(places(), []);
+	db.run("INSERT INTO places (name, description, created_at) VALUES ('parc', 'a park', :NOW)", { NOW });
+	assert.deepEqual(places(), ["parc"]);
+});
+
 test("one process at a time holds the data folder", () => {
 	const unlock = lockData(dir);
 	assert.throws(() => lockData(dir), DataInUse);
