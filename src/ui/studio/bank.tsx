@@ -5,7 +5,7 @@ import { type Text, t } from "../../i18n.ts";
 import type { Family } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
-import { PictureView } from "../picture.tsx";
+import { ListedPicture, PictureView } from "../picture.tsx";
 import {
 	Choice,
 	ConfirmDialog,
@@ -28,7 +28,7 @@ import { EditDialog, MoreWay, WishDialog, WishWay } from "./review.tsx";
 export function CardTile({ card }: { card: Card }) {
 	return (
 		<a class="tile" href={`/studio/cards/${card.id}`}>
-			<PictureView shown={card} label={card.label} from="/studio" />
+			<ListedPicture shown={card} label={card.label} />
 			<span class="tile-word">{card.label}</span>
 		</a>
 	);
@@ -49,7 +49,7 @@ export function CardPick({
 	return (
 		<label class="tile tile-pick">
 			<input class="input" type="checkbox" name={name} value={value} checked={checked} />
-			<PictureView shown={card} label={card.label} from="/studio" />
+			<ListedPicture shown={card} label={card.label} />
 			<span class="tile-word">{card.label}</span>
 		</label>
 	);
@@ -94,7 +94,6 @@ export function BankPage({
 	frame,
 	cards,
 	total,
-	more,
 	query,
 	kind,
 	outdated,
@@ -103,8 +102,6 @@ export function BankPage({
 	cards: readonly Card[];
 	/** How many cards the bank has, whatever the search. */
 	total: number;
-	/** The cards found that are not in `cards`, and the address of a page with them. */
-	more: { count: number; href: string } | undefined;
 	query: string;
 	kind: Kind | undefined;
 	/** How many cards show the family, or a place, as it was before. */
@@ -187,13 +184,6 @@ export function BankPage({
 							<CardTile card={card} />
 						))}
 					</div>
-				)}
-				{more !== undefined && (
-					<p class="mt-6 text-center">
-						<a class="btn" data-variant="outline" href={more.href}>
-							{t(language, "bankMore", { count: more.count })}
-						</a>
-					</p>
 				)}
 				<Credits cards={cards} />
 			</div>
@@ -325,7 +315,7 @@ export function CardPage({
 							<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
 								{earlier.map((old) => (
 									<a class="tile" href={`/studio/cards/${old.id}`}>
-										<PictureView shown={old} label={old.label} from="/studio" />
+										<ListedPicture shown={old} label={old.label} />
 									</a>
 								))}
 							</div>

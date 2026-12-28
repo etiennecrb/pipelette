@@ -413,6 +413,16 @@ test("a card's words are a few keywords, with those it never shows for, and no t
 	assert.equal((await post(`/studio/cards/${other}/words`, { ...words, avoid: [] })).status, 422);
 });
 
+test("a long list fetches a picture only as one comes to it, and a cropped one stays cropped there", async () => {
+	const { get, post, db } = start({ adults: starterFamily("en") });
+	await post("/studio/starter", { label: ["dormir", "manger"] });
+	const [first, second] = activeCards(db);
+	await post(`/studio/cards/${first?.id}/crop`, { x: "0.1", y: "0.2", size: "0.5" });
+	const { text } = await get("/studio");
+	assert.match(text, new RegExp(`<img[^>]*src="/studio/pictures/${second?.pictureId}"[^>]*loading="lazy"`));
+	assert.match(text, new RegExp(`viewBox="102.4 204.8 512 512"[^>]*>.*href="/studio/pictures/${first?.pictureId}"`));
+});
+
 test("an abstract word gets a suggestion instead of pictures: sign it, bring a picture, or draw it all the same", async () => {
 	const { make, get, post, db, harness } = start();
 	const { path, conceptId, batch, candidates } = await make("Encore");

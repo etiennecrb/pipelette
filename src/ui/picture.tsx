@@ -34,3 +34,24 @@ export function PictureView({
 		</svg>
 	);
 }
+
+/**
+ * The same in a list, which may be long: a picture is fetched only as one comes to it. An `img` alone can wait so, and
+ * it cannot crop: a picture that is cropped, which few are, comes with the page.
+ */
+export function ListedPicture({ shown, label }: { shown: Shown; label: string }) {
+	const { pictureId, width, height, crop } = shown;
+	return crop === undefined && width === height ? (
+		<img
+			class="aspect-square w-full"
+			src={`/studio/pictures/${pictureId}`}
+			width={width}
+			height={height}
+			alt={label}
+			loading="lazy"
+			decoding="async"
+		/>
+	) : (
+		<PictureView shown={shown} label={label} from="/studio" />
+	);
+}
