@@ -3,7 +3,7 @@ import { OUTCOMES, type Outcome, type Past } from "../../generate/history.ts";
 import { type Text, t } from "../../i18n.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { ListedPicture, PictureView, type Shown } from "../picture.tsx";
-import { Empty, GRID } from "./bank.tsx";
+import { Empty } from "./bank.tsx";
 import { type Frame, Heading, Studio } from "./layout.tsx";
 import { defectName, Flags, NoPicture, withFaults } from "./review.tsx";
 
@@ -36,7 +36,7 @@ function PastTile({ past, language }: { past: PastView; language: Language }) {
 				<ListedPicture shown={shown} label={labelOf(past, language)} />
 			)}
 			<span class="tile-word">{labelOf(past, language)}</span>
-			<span class="block px-1 pb-1 text-center text-xs text-muted-foreground">{outcomeOf(past, language)}</span>
+			<span class="-mt-1.5 px-2 pb-2.5 text-xs text-muted-foreground sm:px-3 sm:pb-3">{outcomeOf(past, language)}</span>
 		</a>
 	);
 }
@@ -48,7 +48,7 @@ export function PastPage({ frame, past, scene }: { frame: Frame; past: PastView;
 	const label = labelOf(past, language);
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long", timeStyle: "short" });
 	return (
-		<Studio frame={frame} title={label} at="/studio/history">
+		<Studio frame={frame} title={label} at="/studio/settings">
 			<Heading
 				title={label}
 				text={outcomeOf(past, language)}
@@ -123,8 +123,12 @@ export function HistoryPage({
 		);
 	};
 	return (
-		<Studio frame={frame} title={t(language, "history")} at="/studio/history">
-			<Heading title={t(language, "history")} text={t(language, "historyText")} />
+		<Studio frame={frame} title={t(language, "history")} at="/studio/settings">
+			<Heading
+				title={t(language, "history")}
+				text={t(language, "historyText")}
+				back={{ href: "/studio/settings", label: t(language, "settings") }}
+			/>
 			{total > 0 && (
 				<form
 					class="mb-6 flex gap-2 max-sm:flex-col"
@@ -150,7 +154,7 @@ export function HistoryPage({
 			{total === 0 ? (
 				<Empty title={t(language, "bankEmptyTitle")} text={t(language, "historyEmpty")}>
 					<a class="btn" href="/studio/new">
-						{t(language, "newPicture")}
+						{t(language, "addCard")}
 					</a>
 				</Empty>
 			) : (
@@ -158,7 +162,7 @@ export function HistoryPage({
 					{pictures.length === 0 ? (
 						<p class="py-16 text-center text-muted-foreground">{t(language, "historyNothing")}</p>
 					) : (
-						<div class={GRID}>
+						<div class="card-grid">
 							{pictures.map((past) => (
 								<PastTile past={past} language={language} />
 							))}

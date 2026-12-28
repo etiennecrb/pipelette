@@ -20,7 +20,7 @@ export const englishOf = (db: Database, text: string): string => known(db, text)
 
 /** Whether two texts describe the same, in whichever language each was typed. */
 export const saysTheSame = (db: Database, one: string, other: string): boolean =>
-	englishOf(db, one).toLowerCase() === englishOf(db, other).toLowerCase();
+	onOneLine(one) === onOneLine(other) || englishOf(db, one).toLowerCase() === englishOf(db, other).toLowerCase();
 
 /** Those of `texts` that have no English yet, each once. */
 export const notInEnglish = (db: Database, texts: readonly string[]): string[] =>

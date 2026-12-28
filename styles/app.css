@@ -42,10 +42,6 @@ input[type="range"].input {
 	& .btn[data-variant="ghost"]:hover {
 		background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
 	}
-	/* A chosen page changes colour, never width. */
-	& .sidebar > nav li > a {
-		@apply h-9 gap-2.5 font-medium max-md:h-11;
-	}
 	& .tabs > [role="tablist"] {
 		@apply gap-4 overflow-x-auto overflow-y-hidden px-0 pb-1.5;
 		height: auto;
@@ -60,6 +56,119 @@ input[type="range"].input {
 	& .empty header {
 		@apply max-w-md;
 	}
+
+	/* On a small screen the menu is at the bottom, over the page. */
+	& > main {
+		@apply mx-auto w-full max-w-6xl px-4 pt-5 md:px-8 md:pt-8;
+		padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+
+		@media (width >= 64rem) {
+			@apply pb-16;
+		}
+	}
+	& > main[data-bare] {
+		@apply max-w-4xl pb-16;
+	}
+	& > main[data-wide] {
+		@apply max-w-none pt-0;
+	}
+}
+
+/*
+ * Where one goes from anywhere. A small screen has it at the bottom, in reach of the thumb, the page the child looks at
+ * raised in the middle. A large one has it along the top, with the name of the app and what the day has cost.
+ */
+.menu > nav {
+	@apply fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card;
+	padding: 0 max(0px, calc(50vw - 18.75rem)) env(safe-area-inset-bottom);
+
+	& > a {
+		@apply relative flex h-15.5 min-w-0 flex-col items-center justify-end gap-1 pb-2 text-[0.8125rem] leading-4 font-medium text-[#4b555c] outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset;
+
+		& > svg {
+			@apply size-6 shrink-0;
+		}
+		&[aria-current] {
+			@apply font-bold text-primary;
+		}
+		&[data-main] {
+			@apply font-bold text-tint-foreground;
+
+			& > svg {
+				@apply -mt-7 size-15 rounded-full bg-primary p-[0.9375rem] text-white;
+				box-shadow:
+					0 0 0 5px var(--desk),
+					0 10px 20px #1d222640;
+			}
+		}
+	}
+}
+.menu :is(.menu-home, .menu-long, .gauge) {
+	display: none;
+}
+.count {
+	@apply absolute top-1.5 left-[calc(50%+0.3125rem)] grid h-5 min-w-5 place-content-center rounded-full bg-[#f2c94c] px-1.5 text-xs leading-none font-bold text-foreground;
+
+	&[hidden] {
+		display: none;
+	}
+}
+@media (width >= 64rem) {
+	.menu {
+		@apply sticky top-0 z-30 grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b bg-card px-8;
+
+		& .menu-home {
+			@apply flex w-fit items-center gap-2.5 rounded-md text-lg font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring;
+		}
+		& .menu-long {
+			display: inline;
+		}
+		& .menu-short,
+		& [data-only="small"] {
+			display: none;
+		}
+		& .gauge {
+			display: block;
+		}
+	}
+	.menu > nav {
+		@apply static flex gap-1 border-0 p-0;
+
+		& > a,
+		& > a[data-main] {
+			@apply h-11 flex-row justify-center gap-2.5 rounded-[0.625rem] px-3.5 pb-0 text-base font-medium text-foreground hover:bg-accent;
+
+			& > svg {
+				@apply m-0 size-5 rounded-none bg-transparent p-0 text-current;
+				box-shadow: none;
+			}
+			&[aria-current] {
+				@apply bg-tint font-semibold text-tint-foreground;
+			}
+		}
+	}
+	.count {
+		@apply static;
+	}
+}
+@media print {
+	.menu,
+	.demo {
+		display: none;
+	}
+}
+/* What the day has cost: the one number of the menu. */
+.gauge {
+	@apply w-fit justify-self-end rounded-md text-[0.9375rem] text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring;
+
+	&[data-full] {
+		@apply font-semibold text-attention;
+	}
+}
+/* The app has no provider: nothing one sees is real. */
+.demo {
+	@apply bg-attention-soft px-4 py-2 text-center text-xs text-attention sm:text-sm;
+	padding-top: max(0.5rem, env(safe-area-inset-top));
 }
 
 /* A dialog: a title one sees, and its buttons side by side. */
@@ -74,24 +183,268 @@ input[type="range"].input {
 @layer components {
 	/* A picture on its own piece of paper, with its word. */
 	.tile {
-		@apply block overflow-hidden rounded-xl bg-card p-2 shadow-xs;
+		@apply relative flex min-w-0 flex-col overflow-hidden rounded-[0.875rem] bg-card ring-1 ring-border;
+
+		& > :is(img, svg) {
+			@apply shrink-0;
+		}
 	}
 	a.tile {
-		@apply outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring;
+		/* Under what stays at the top, and over what stays at the bottom. */
+		scroll-margin: 9rem 0 7rem;
+		@apply outline-none transition-shadow hover:shadow-md hover:ring-ring focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:ring-[3px] aria-[current]:ring-primary;
 	}
-	/* Two tiles side by side on a phone are narrow: what a button says there goes on two lines rather than out of it. */
-	.tile .btn {
-		@apply h-auto min-h-9 min-w-0 whitespace-normal;
+	/* As many as fit: three side by side on a phone. */
+	.card-grid {
+		@apply grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(9.375rem,1fr))] sm:gap-4 lg:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))];
 	}
 	.tile-word {
-		@apply flex min-h-10 items-center justify-center px-1 pt-1 text-center text-sm leading-tight font-semibold text-balance break-words;
+		@apply px-2 pt-1.5 pb-2.5 text-sm leading-tight font-semibold break-words hyphens-auto sm:px-3 sm:pt-2.5 sm:pb-3 sm:text-base sm:leading-snug;
+	}
+	/* What a button says in a narrow tile goes on two lines rather than out of it. */
+	.tile > .btn {
+		@apply mx-2 mt-auto mb-2 h-auto min-h-9 min-w-0 px-2 whitespace-normal sm:mx-3 sm:mb-3;
 	}
 	/* One of several to tick, the whole of it. */
 	.tile-pick {
-		@apply relative cursor-pointer has-focus-visible:ring-[3px] has-focus-visible:ring-ring;
+		@apply cursor-pointer has-checked:ring-[3px] has-checked:ring-primary has-focus-visible:ring-[3px] has-focus-visible:ring-ring;
+	}
+	/* A few words over the corner of a picture. */
+	.tag {
+		@apply absolute end-1.5 top-1.5 rounded-[0.4375rem] bg-accent px-1.5 py-1 text-xs leading-none font-semibold text-foreground sm:px-2 sm:text-[0.8125rem];
 
-		& > .input {
-			@apply absolute start-3 top-3 z-10 size-5;
+		&[data-tone="good"] {
+			@apply bg-success text-white;
+		}
+		&[data-tone="attention"] {
+			@apply bg-attention-soft text-[#713f12];
+		}
+	}
+
+	/* New pictures of one word, as small as they fit, and what to do about them. */
+	.tile[data-waits="ready"] {
+		@apply ring-[3px] ring-primary;
+	}
+	.tile-cells {
+		@apply relative grid aspect-square w-full grid-cols-2 grid-rows-2 gap-0.5 bg-place;
+
+		& > :is(img, svg) {
+			@apply min-h-0 min-w-0 bg-card;
+		}
+		&:is([data-count="0"], [data-count="1"], [data-count="2"]) {
+			@apply grid-rows-[minmax(0,1fr)_2.75rem];
+
+			& > .tile-act {
+				@apply col-span-2;
+			}
+		}
+		&[data-count="1"] > :is(img, svg) {
+			@apply col-span-2;
+		}
+		&[data-count="0"] > .tile-act {
+			@apply row-start-2;
+		}
+	}
+	.tile-act {
+		@apply grid min-w-0 place-content-center bg-primary px-1 text-center text-sm leading-tight font-semibold text-white sm:text-base;
+	}
+	/* What is being done for a word whose pictures are on their way. */
+	.tile-step {
+		@apply absolute inset-0 grid place-items-center p-2 text-center text-xs leading-snug font-semibold text-tint-foreground sm:text-sm;
+
+		& > span {
+			@apply rounded-lg bg-card/95 px-2 py-1.5 shadow-sm;
+			animation: breathe 1.8s ease-in-out infinite;
+		}
+	}
+
+	/* The search, what to do with the bank, and what to look at of it: they stay while the cards go by. */
+	.bank-row {
+		@apply sticky top-0 z-20 -mx-4 flex items-center gap-2.5 bg-desk px-4 pb-2 md:-mx-8 md:px-8;
+		padding-top: max(0.625rem, env(safe-area-inset-top));
+
+		@media (width >= 64rem) {
+			@apply top-16 pt-4.5;
+		}
+		& > .btn {
+			@apply h-12 rounded-xl px-3.5 text-base font-semibold;
+		}
+		& > .bank-add {
+			@apply hidden lg:inline-flex;
+		}
+	}
+	.search {
+		@apply relative me-auto flex h-12 min-w-0 flex-1 items-center lg:max-w-[28.75rem];
+
+		& > svg {
+			@apply pointer-events-none absolute start-3 text-muted-foreground;
+		}
+		& > input[type="search"] {
+			@apply size-full rounded-xl border border-field-edge bg-card ps-11 pe-3 text-[1.0625rem] outline-none placeholder:text-muted-foreground not-placeholder-shown:pe-12 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/50;
+
+			&::-webkit-search-cancel-button {
+				display: none;
+			}
+		}
+		& > button {
+			@apply absolute end-0.5 grid size-11 cursor-pointer place-content-center rounded-lg text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring;
+		}
+		& > input:placeholder-shown ~ button {
+			display: none;
+		}
+	}
+	/* A search looks in everything, so nothing else is chosen meanwhile. */
+	main:has(.search > input[type="search"]:not(:placeholder-shown)) :is(.filters, .bank-select) {
+		display: none;
+	}
+	.filters {
+		@apply -mx-4 flex gap-2 overflow-x-auto px-4 pt-2 pb-4 md:-mx-8 md:px-8 lg:flex-wrap;
+		scrollbar-width: none;
+		scroll-padding-inline: 1rem;
+
+		& > .chip {
+			@apply shrink-0 rounded-[0.625rem] px-3.5 text-[0.9375rem] whitespace-nowrap ring-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:border-primary aria-[current]:bg-primary aria-[current]:text-white;
+
+			& > span {
+				@apply ms-1.5 font-normal opacity-80;
+			}
+			&[data-main]:not([aria-current]) {
+				@apply border-primary text-primary;
+			}
+		}
+	}
+	/* What one filter is for, and the click that does it for all it shows. */
+	.note {
+		@apply mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-muted-foreground;
+
+		& > p {
+			@apply max-w-prose;
+		}
+		& .btn {
+			@apply h-11 px-4 text-base;
+		}
+	}
+	/* What was searched is not there: it can be added at once. */
+	.nothing {
+		@apply grid justify-items-start gap-4 rounded-2xl bg-card p-5 ring-1 ring-border;
+
+		& > p {
+			@apply text-lg font-semibold;
+		}
+		& > .btn {
+			@apply h-auto min-h-12 px-4 text-base whitespace-normal;
+		}
+	}
+
+	/* The cards, and beside them the one that is open. A small screen shows one or the other. */
+	@media (width >= 64rem) {
+		.bank:has(> #panel > *) {
+			@apply grid grid-cols-[minmax(0,1fr)_29.375rem] gap-8;
+		}
+		#panel:has(> *) {
+			@apply sticky top-16 -me-8 h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-s bg-card outline-none;
+		}
+	}
+	@media (width < 64rem) {
+		#panel:has(> *) {
+			@apply fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-card outline-none;
+		}
+		/* What is under it does not scroll. */
+		.studio:has(#panel > *) {
+			overflow: hidden;
+		}
+	}
+	.panel-head {
+		@apply sticky top-0 z-10 flex min-h-15 items-center justify-between gap-3 border-b bg-card px-4 pb-2 lg:px-6;
+		padding-top: max(0.5rem, env(safe-area-inset-top));
+
+		& > .btn {
+			@apply h-11 rounded-lg text-base;
+		}
+	}
+	.panel-back {
+		@apply -ms-2 flex h-11 items-center gap-1 rounded-lg pe-2 text-[1.0625rem] font-medium text-tint-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring lg:hidden;
+	}
+	.panel-place {
+		@apply -me-2.5 flex items-center gap-1 text-muted-foreground tabular-nums lg:-ms-2.5 lg:me-0;
+
+		& > a {
+			@apply grid size-11 place-content-center rounded-lg text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
+		}
+		&[hidden] {
+			display: none;
+		}
+	}
+	.panel-body {
+		@apply grid gap-6 p-4 pb-10 lg:px-6;
+
+		& section {
+			@apply grid gap-2.5;
+
+			& > h2 {
+				@apply text-[0.9375rem] font-semibold;
+			}
+		}
+	}
+	/* What one says for the card, beside its picture. */
+	.card-said {
+		@apply grid grid-cols-[8.25rem_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[10.75rem_minmax(0,1fr)];
+	}
+	/* The pictures it had, each to be taken again. */
+	.earlier {
+		@apply flex flex-wrap gap-2.5;
+
+		& > button {
+			@apply flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl border bg-card pe-4 text-[0.9375rem] font-semibold text-tint-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
+		}
+	}
+	/* What takes something away, in red without shouting. */
+	.btn[data-danger] {
+		@apply border-[#e3b5b0] text-destructive hover:bg-destructive-soft hover:text-destructive;
+	}
+	/* What to do with the cards one ticked: at the bottom, in the menu's place on a small screen. */
+	.selection {
+		@apply fixed inset-x-0 bottom-0 z-30 flex flex-wrap justify-center gap-2.5 border-t bg-card px-4 pt-3;
+		padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+
+		& > .btn {
+			@apply h-12 rounded-xl px-4 text-base font-semibold max-sm:flex-1;
+		}
+	}
+	.studio:has(.selection) {
+		& > main {
+			padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+		}
+		& > .notice {
+			bottom: calc(9rem + env(safe-area-inset-bottom));
+		}
+		@media (width < 64rem) {
+			& > .menu {
+				display: none;
+			}
+		}
+	}
+	/* A list of things to do, one under the other. */
+	.actions {
+		@apply overflow-hidden rounded-xl border bg-card;
+
+		& > * {
+			@apply flex min-h-12 w-full cursor-pointer items-center gap-3.5 border-t px-4 py-2 text-start font-medium outline-none first:border-t-0 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-60;
+
+			& > svg {
+				@apply size-5 shrink-0 text-primary;
+			}
+		}
+	}
+	/* A few choices that hold together, one of which holds. */
+	.segments {
+		@apply flex w-fit max-w-full overflow-hidden rounded-[0.625rem] border border-input bg-card;
+
+		& > * {
+			@apply flex min-h-11 flex-1 cursor-pointer items-center justify-center border-s border-input px-3.5 text-center text-[0.9375rem] leading-tight font-medium outline-none first:border-s-0 hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring has-focus-visible:ring-inset focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset;
+		}
+		& > :is([aria-current], :has(:checked)) {
+			@apply bg-primary font-semibold text-white;
 		}
 	}
 
@@ -205,21 +558,6 @@ input[type="range"].input {
 		@apply inline-flex w-fit text-start cursor-pointer items-center gap-2.5 rounded-lg pe-2 text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50;
 	}
 
-	/* What the day has cost, at the foot of the menu. */
-	.gauge {
-		@apply mx-2 grid gap-1.5 rounded-md py-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50;
-
-		& > svg {
-			@apply h-1.5 w-full rounded-full bg-accent;
-		}
-		& rect {
-			@apply fill-primary;
-		}
-		&[data-full] rect {
-			@apply fill-attention;
-		}
-	}
-
 	/* One choice among a few, all in sight. */
 	.chip {
 		@apply inline-flex min-h-10 cursor-pointer items-center rounded-full border border-input bg-card px-4 py-1.5 text-sm font-medium transition-colors select-none hover:border-primary has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-50;
@@ -250,7 +588,7 @@ input[type="range"].input {
 
 	/* What the app has to say about what one does, where it is about it. */
 	.advice {
-		@apply grid gap-3 rounded-xl bg-sidebar-accent px-4 py-3.5 text-foreground;
+		@apply grid gap-3 rounded-xl bg-tint px-4 py-3.5 text-foreground;
 
 		&[data-tone="attention"] {
 			@apply bg-attention-soft;
@@ -326,7 +664,7 @@ input[type="range"].input {
 			@apply border-primary bg-primary text-primary-foreground;
 		}
 		[data-done] > * > & {
-			@apply border-transparent bg-sidebar-accent text-primary;
+			@apply border-transparent bg-tint text-primary;
 		}
 		& svg {
 			@apply size-4;
@@ -350,15 +688,38 @@ input[type="range"].input {
 	}
 }
 
-/* What the studio says over the page: a refusal, or that something is saved. */
+/* What the studio says over the page: a refusal, or what was done, which a click takes back. */
 .notice {
-	@apply fixed inset-x-4 bottom-5 z-50 mx-auto w-fit max-w-lg rounded-lg bg-destructive px-4 py-2.5 text-center text-sm font-medium text-white shadow-lg print:hidden;
+	@apply fixed inset-x-4 z-60 mx-auto flex min-h-13 w-fit max-w-lg items-center gap-3 rounded-xl bg-destructive px-5 py-2 text-base has-[button:not([hidden])]:pe-2.5 font-medium text-white shadow-lg print:hidden;
+	bottom: calc(6.25rem + env(safe-area-inset-bottom));
+	animation: rise 0.2s ease-out;
 
+	@media (width >= 64rem) {
+		bottom: 1.5rem;
+	}
 	&[data-tone="good"] {
 		@apply bg-foreground;
 	}
 	&[hidden] {
 		display: none;
+	}
+	& > button {
+		@apply h-11 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-[#8fc7e6] outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-ring;
+
+		&[hidden] {
+			display: none;
+		}
+	}
+}
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(0.5rem);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.notice {
+		animation: none;
 	}
 }
 
@@ -377,6 +738,12 @@ input[type="range"].input {
 	flex-direction: column;
 	justify-content: space-between;
 	background: white;
+}
+/* A phone shows the whole sheet, smaller than it prints. */
+@media screen and (width < 52rem) {
+	.paper {
+		zoom: 0.44;
+	}
 }
 .paper-cards {
 	display: grid;

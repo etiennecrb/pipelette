@@ -279,6 +279,11 @@ export class Harness {
 		);
 	}
 
+	/** What `wanted` pictures usually cost: each drawn and looked at once. The words written for them cost next to nothing. */
+	usualCost(wanted: number): number {
+		return wanted * this.#fixCost();
+	}
+
 	/** The most one fix, a single picture, may cost. */
 	#fixCost(): number {
 		return (this.images?.highest ?? 0) + (this.reviewer?.highest ?? 0);

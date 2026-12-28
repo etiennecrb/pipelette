@@ -3,7 +3,7 @@
 
 import type { Card, Concept } from "../../bank/bank.ts";
 import { type Batch, type Candidate, isEdit, isSuggestion, SUGGESTION } from "../../generate/batches.ts";
-import { DEFECTS, type Defect, defectsOf, failed, isFaulty, type Question } from "../../generate/checks.ts";
+import { DEFECTS, type Defect, defectsOf, failed, type Question } from "../../generate/checks.ts";
 import { ASKED_MAX } from "../../generate/harness.ts";
 import { isBusy, type Slot, slotsOf } from "../../generate/slots.ts";
 import { type Text, t } from "../../i18n.ts";
@@ -11,7 +11,7 @@ import type { Family, Role } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { CardTile, Credits, Empty } from "./bank.tsx";
+import { CardTile, Credits } from "./bank.tsx";
 import {
 	Choice,
 	CropButton,
@@ -315,7 +315,8 @@ export function WishDialog({
 }
 
 const STEPS = ["writing", "drawing", "checking"] as const;
-const STEP_TEXT = {
+/** What is being done for an idea. */
+export const STEP_TEXT = {
 	writing: "stepWriting",
 	drawing: "stepDrawing",
 	checking: "stepChecking",
@@ -767,10 +768,11 @@ export function Actions({ view, language, oob = false }: { view: ReviewView; lan
 
 /** What goes with any answer that changes the page: what to ask for next, what waits, and what the day has cost. */
 export function Around({ frame, view }: { frame: Frame; view: ReviewView }) {
+	const { language } = frame;
 	return (
 		<>
 			<Poller view={view} oob />
-			<WaitingCount count={frame.toReview} oob />
+			<WaitingCount count={frame.toReview} language={language} oob />
 			<Gauge frame={frame} oob />
 		</>
 	);
@@ -798,9 +800,9 @@ export function ReviewPage({
 	const toCard = card !== undefined && !waiting && !added;
 	const back = toCard
 		? { href: `/studio/cards/${card.id}`, label: t(language, "cardOf", { label: card.label }) }
-		: { href: "/studio/review", label: t(language, "review") };
+		: { href: "/studio", label: t(language, "bank") };
 	return (
-		<Studio frame={frame} title={concept.label} at={toCard ? "/studio" : "/studio/review"}>
+		<Studio frame={frame} title={concept.label} at="/studio">
 			<Heading title={concept.label} text={t(language, "reviewText")} back={back} />
 			<Poller view={view} />
 			<div class="grid gap-10">
@@ -816,7 +818,7 @@ export function ReviewPage({
 									{t(language, "cardSee")}
 								</a>
 								<a class="btn" data-size="sm" href={next === undefined ? "/studio/new" : `/studio/concepts/${next.id}`}>
-									{next === undefined ? t(language, "newPicture") : t(language, "nextToReview", { label: next.label })}
+									{next === undefined ? t(language, "addCard") : t(language, "nextToReview", { label: next.label })}
 									<Icon name="next" />
 								</a>
 							</div>
@@ -860,118 +862,6 @@ export function ReviewPage({
 			</div>
 			<WishDialog conceptId={concept.id} family={family} target="#batches" language={language} />
 			<Credits cards={[...(card === undefined ? [] : [card]), ...closest]} />
-		</Studio>
-	);
-}
-
-/** A concept that waits for a person, with its pictures. */
-export type Waiting = {
-	id: number;
-	label: string;
-	card: Card | undefined;
-	/** The ideas of its last batches that nobody decided on, whatever they are at. */
-	slots: readonly Idea[];
-};
-
-function WaitingTile({ one, language }: { one: Waiting; language: Language }) {
-	const { id, label, card, slots } = one;
-	const href = `/studio/concepts/${id}`;
-	const pictures = slots.flatMap(
-		({ shot, earlier, step }) => shot?.shown ?? (step === "redrawing" ? earlier[0]?.shown : undefined) ?? [],
-	);
-	const busy = slots.find(isBusy);
-	const [only] = slots;
-	// One picture in which nothing was found wrong is decided on from here.
-	const sound =
-		slots.length === 1 && only?.step === "done" && only.shot?.state === "ready" && !isFaulty(only.shot.checks)
-			? only.shot
-			: undefined;
-	return (
-		<article class="tile grid grid-cols-1 content-start gap-2">
-			<a class="block rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring" href={href}>
-				{pictures.length === 0 ? (
-					<div class="awaited" data-step={busy?.step ?? "stopped"}>
-						<Icon name={busy === undefined ? "alert" : "retouch"} class="size-9" />
-						{busy === undefined ? (
-							<p class="px-4 text-center text-sm">{t(language, slots[0]?.shot?.problem ?? "noPicture")}</p>
-						) : (
-							<Progress step={busy.step} language={language} />
-						)}
-					</div>
-				) : (
-					<div class="relative">
-						<div class={pictures.length === 1 ? "" : "grid aspect-square grid-cols-2 gap-1"}>
-							{pictures.slice(0, 4).map((shown) => (
-								<PictureView shown={shown} label={label} from="/studio" />
-							))}
-						</div>
-						{busy !== undefined && <Progress step={busy.step} language={language} />}
-					</div>
-				)}
-				<span class="tile-word">{label}</span>
-			</a>
-			{sound?.shown !== undefined && (
-				<Approve shot={sound} shown={sound.shown} card={card} main list language={language} />
-			)}
-			{sound === undefined && busy === undefined && pictures.length > 0 && (
-				<a class="btn w-full" data-variant="outline" href={href}>
-					{t(language, pictures.length === 1 ? "lookAt" : "chooseOne", { count: pictures.length })}
-				</a>
-			)}
-		</article>
-	);
-}
-
-/** All that waits, which asks for itself again while something is being drawn. */
-export function WaitingList({
-	concepts,
-	version,
-	language,
-}: {
-	concepts: readonly Waiting[];
-	version: string;
-	language: Language;
-}) {
-	const running = concepts.some(({ slots }) => slots.some(isBusy));
-	return (
-		<div
-			id="waiting"
-			hx-target="this"
-			hx-swap="outerHTML"
-			hx-get={running ? `/studio/review/list?seen=${version}` : undefined}
-			hx-trigger={running ? "every 2s" : undefined}
-		>
-			{concepts.length === 0 ? (
-				<Empty title={t(language, "toReviewNothing")} text={t(language, "toReviewWhat")}>
-					<a class="btn" href="/studio/new">
-						{t(language, "newPicture")}
-					</a>
-				</Empty>
-			) : (
-				<div class="grid grid-cols-2 items-start gap-4 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
-					{concepts.map((one) => (
-						<WaitingTile one={one} language={language} />
-					))}
-				</div>
-			)}
-		</div>
-	);
-}
-
-export function ToReviewPage({
-	frame,
-	concepts,
-	version,
-}: {
-	frame: Frame;
-	concepts: readonly Waiting[];
-	version: string;
-}) {
-	const { language } = frame;
-	return (
-		<Studio frame={frame} title={t(language, "review")} at="/studio/review">
-			<Heading title={t(language, "review")} text={concepts.length === 0 ? undefined : t(language, "toReviewText")} />
-			<WaitingList concepts={concepts} version={version} language={language} />
 		</Studio>
 	);
 }

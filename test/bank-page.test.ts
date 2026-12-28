@@ -1,0 +1,190 @@
+// The bank's one page: what it shows and finds, a card beside the others, several at once, and one click back.
+import "./instance.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { activeCards, cardsTakenOut } from "../src/bank/bank.ts";
+import { starterFamily } from "../src/recipe/recipes.ts";
+import { jpeg } from "./fixtures.ts";
+import { start, told } from "./studio.ts";
+
+/** An app whose bank has `labels`, from the pictures that come with it. */
+async function bankOf(...labels: string[]) {
+	const app = start({ adults: starterFamily("en") });
+	await app.post("/studio/starter", { label: labels });
+	const idOf = (label: string) => activeCards(app.db).find((card) => card.label === label)?.id;
+	const words = () => activeCards(app.db).map(({ label }) => label);
+	return { ...app, idOf, words };
+}
+
+/** The words of the tiles of a page, in their order. */
+const tilesOf = (html: string) => [...html.matchAll(/class="tile-word">([^<]+)</g)].map(([, word]) => word);
+const countOf = (html: string, name: string) => new RegExp(`>${name} <span>(\\d+)</span>`).exec(html)?.[1];
+
+test("the bank is one page: what waits for a person, then the cards, with how much there is of each", async () => {
+	const { get, make } = await bankOf("dormir", "bibliothèque", "boire");
+	await make("jouer");
+	const { text } = await get("/studio");
+	assert.deepEqual(tilesOf(text), ["jouer", "bibliothèque", "boire", "dormir"]);
+	assert.match(text, /data-waits="ready".*Choose.*class="tile-word">jouer/s);
+	assert.equal(countOf(text, "All"), "3");
+	assert.equal(countOf(text, "To choose"), "1");
+	assert.equal(countOf(text, "Places"), "1");
+	assert.equal(countOf(text, "Taken out"), undefined, "what there is none of is left out");
+	assert.deepEqual(tilesOf((await get("/studio?show=place")).text), ["bibliothèque"]);
+	assert.deepEqual(tilesOf((await get("/studio?show=waiting")).text), ["jouer"]);
+	assert.deepEqual(tilesOf((await get("/studio?show=nothing-such")).text), tilesOf(text));
+});
+
+test("a card whose new pictures wait is there once, with both to compare", async () => {
+	const { get, post, make, db, harness, idOf } = await bankOf("boire");
+	const { path } = await make("jouer");
+	const [first] = await db.all<{ id: number }>("SELECT id FROM candidates WHERE state = 'ready' ORDER BY id");
+	await post(`/studio/candidates/${first?.id}/approve`);
+	assert.match((await get("/studio")).text, /class="tag" data-tone="good">New</);
+	await post(`${path}/retry`);
+	await harness.idle();
+	const again = (await get("/studio")).text;
+	assert.match(again, /data-waits="ready".*data-count="2".*Compare.*class="tile-word">jouer/s);
+	assert.match(again, /class="tile-word">jouer/);
+	await post(`/studio/cards/${idOf("jouer")}/words`, { alias: ["les cubes"] });
+	assert.deepEqual(tilesOf((await get("/studio?q=cubes")).text), ["jouer"], "found by any word of the card");
+	db.run("UPDATE batches SET state = 'running'");
+	const busy = (await get("/studio")).text;
+	assert.deepEqual(tilesOf(busy), ["jouer", "boire"]);
+	assert.match(busy, /data-waits="drawing"/);
+	assert.match(busy, /hx-trigger="every 2s"/);
+});
+
+test("a search looks in everything, whatever the filter is, and leads to a new card when nothing is there", async () => {
+	const { get, post, idOf } = await bankOf("dormir", "boire", "manger");
+	await post(`/studio/cards/${idOf("boire")}/words`, { alias: ["boisson fraîche"] });
+	await post(`/studio/cards/${idOf("manger")}/archive`);
+	const found = async (query: string) => tilesOf((await get(`/studio?show=place&q=${encodeURIComponent(query)}`)).text);
+	assert.deepEqual(await found("DORMIR"), ["dormir"]);
+	assert.deepEqual(await found("boisson fraiche"), ["boire"], "by its other words, without the accents");
+	assert.deepEqual(await found("manger"), ["donner à manger aux poules", "manger"], "one that was taken out, once");
+	assert.match((await get("/studio?q=manger")).text, /Taken out.*Put it back/s);
+	assert.match((await get("/studio?q=lire")).text, /Ready picture.*lire une histoire/s);
+	const nothing = (await get("/studio?q=trottinette")).text;
+	assert.match(nothing, /No card for “trottinette”\..*href="\/studio\/new\?label=trottinette"/s);
+});
+
+test("the page asks again only while something is drawn, and is answered only when that changed", async () => {
+	const { get, make, db } = await bankOf("boire");
+	assert.doesNotMatch((await get("/studio")).text, /every 2s/);
+	await make("jouer");
+	db.run("UPDATE batches SET state = 'running'");
+	const { text } = await get("/studio");
+	const [, asks = ""] = /hx-get="([^"]*seen=[^"]*)" hx-trigger="every 2s"/.exec(text) ?? [];
+	assert.notEqual(asks, "");
+	const same = await get(asks);
+	assert.ok(same.status === 204 && same.text === "", "the page stays as it is");
+	db.run("UPDATE batches SET state = 'done'");
+	const drawn = await get(asks);
+	assert.deepEqual([drawn.status, tilesOf(drawn.text)], [200, ["jouer", "boire"]]);
+	assert.doesNotMatch(drawn.text, /every 2s/, "nothing is drawn any more");
+});
+
+test("a card opens beside the bank, by itself or with the whole page round it", async () => {
+	const { app, get, idOf } = await bankOf("dormir", "boire");
+	const path = `/studio/cards/${idOf("dormir")}`;
+	const whole = (await get(path)).text;
+	assert.deepEqual(tilesOf(whole), ["boire", "dormir"]);
+	assert.match(whole, /<aside id="panel"[^>]*><header class="panel-head">.*name="label" value="dormir"/s);
+	const alone = await (await app.request(path, { headers: { "hx-request": "true", "hx-target": "panel" } })).text();
+	assert.match(alone, /^<header class="panel-head">/);
+	assert.doesNotMatch(alone, /<html|tile-word/);
+	assert.equal((await get("/studio/cards/999")).status, 404);
+});
+
+test("one click takes back what was just done to a card", async () => {
+	const { post, db, idOf, words } = await bankOf("dormir", "boire");
+	const id = idOf("dormir");
+	const out = told(await post(`/studio/cards/${id}/archive`));
+	assert.deepEqual(out.tell, { text: "“dormir” is taken out.", undo: { removed: [id] } });
+	assert.deepEqual(out.card, { was: id, now: null });
+	assert.deepEqual(words(), ["boire"]);
+	assert.deepEqual(
+		cardsTakenOut(db).map(({ label }) => label),
+		["dormir"],
+	);
+	await post("/studio/undo", { removed: [String(id)] });
+	assert.deepEqual(words(), ["boire", "dormir"]);
+
+	await post(`/studio/cards/${id}/archive`);
+	const back = told(await post(`/studio/cards/${id}/restore`));
+	assert.equal(back.tell?.text, "“dormir” is back in the bank.");
+	await post("/studio/undo", { restored: [String(id)] });
+	assert.deepEqual(words(), ["boire"]);
+
+	const added = told(await post("/studio/starter", { label: "manger" }));
+	assert.deepEqual(added.tell, { text: "“manger” is in the bank.", undo: { added: [idOf("manger")], restored: [] } });
+	await post("/studio/undo", { added: [String(idOf("manger"))] });
+	assert.deepEqual(words(), ["boire"], "as if it had never been added");
+});
+
+test("an earlier picture takes the place of today's, and one click puts today's back", async () => {
+	const { post, idOf, get } = await bankOf("boire");
+	const before = idOf("boire");
+	const picture = new Blob([jpeg()]);
+	await post("/studio/upload/card", { label: "boire", picture, replace: "1" });
+	const after = idOf("boire");
+	assert.notEqual(after, before);
+	assert.match((await get("/studio")).text, /class="tag" data-tone="good">Replaced</);
+	const answer = told(await post(`/studio/cards/${before}/restore`));
+	assert.deepEqual(answer.tell, {
+		text: "“boire” has this picture again.",
+		undo: { restored: [before], removed: [after] },
+	});
+	assert.deepEqual(answer.card, { was: after, now: before });
+	assert.equal(idOf("boire"), before);
+	const undone = told(await post("/studio/undo", { restored: [String(before)], removed: [String(after)] }));
+	assert.deepEqual(undone.card, { was: before, now: after });
+	assert.equal(idOf("boire"), after);
+});
+
+test("a picture chosen among several is chosen again there, once it is taken back", async () => {
+	const { post, make, words, idOf } = await bankOf("boire");
+	const { path, candidates } = await make("jouer");
+	await post(`/studio/candidates/${candidates.find(({ replaced }) => !replaced)?.id}/approve`);
+	assert.deepEqual(words(), ["boire", "jouer"]);
+	const undone = await post("/studio/undo", { added: [String(idOf("jouer"))] });
+	assert.equal(undone.headers.get("hx-redirect"), path);
+	assert.deepEqual(words(), ["boire"]);
+});
+
+test("several cards are taken out, printed or drawn again at once", async () => {
+	const { get, post, idOf, words, harness } = await bankOf("dormir", "boire", "manger", "piscine");
+	const page = (await get("/studio?select=1&show=action")).text;
+	assert.deepEqual(tilesOf(page), ["boire", "dormir", "manger"]);
+	assert.match(page, /Tick some cards.*Tick all.*Done/s);
+	const ids = [String(idOf("dormir")), String(idOf("manger"))];
+	const sheet = (await get(`/studio/print/sheet?word=1&card=${ids.join("&card=")}`)).text;
+	assert.equal(sheet.match(/class="paper-card"/g)?.length, 2);
+
+	const out = await post("/studio/cards/archive", { card: ids });
+	assert.equal(out.headers.get("hx-redirect"), "/studio");
+	assert.equal(told(out).tell?.text, "2 cards are taken out.");
+	assert.deepEqual(words(), ["boire", "piscine"]);
+	assert.equal((await post("/studio/cards/archive", {})).status, 422);
+	await post("/studio/undo", { removed: ids });
+	assert.deepEqual(words(), ["boire", "dormir", "manger", "piscine"]);
+
+	// Nobody of the family is at the swimming pool: that one stays as it is, and it is said.
+	const drawn = await post("/studio/cards/redraw", { card: [...ids, String(idOf("piscine"))] });
+	assert.match(told(drawn).tell?.text ?? "", /^\d cards? .*being redrawn/);
+	await harness.idle();
+});
+
+test("the pages the bank took the place of lead to it", async () => {
+	const { get } = await bankOf("boire");
+	const places = {
+		"/studio/review": "/studio?show=waiting",
+		"/studio/starter": "/studio?show=ready",
+		"/studio/print": "/studio?select=1",
+		"/studio/family/pictures": "/studio?show=outdated",
+	};
+	for (const [before, now] of Object.entries(places)) {
+		assert.equal((await get(before)).response.headers.get("location"), now, before);
+	}
+});

@@ -1,61 +1,230 @@
+// The bank on one page: every card, and what asks for a person before them, such as new pictures to choose from. A
+// search looks in everything at once; without one, each filter keeps one thing.
+
 import type { Child } from "hono/jsx";
 import type { Card, Kind } from "../../bank/bank.ts";
-import { KINDS, LABEL_MAX } from "../../bank/bank.ts";
+import { KINDS } from "../../bank/bank.ts";
+import { isBusy } from "../../generate/slots.ts";
 import { type Text, t } from "../../i18n.ts";
-import type { Family } from "../../recipe/recipes.ts";
-import { type Language, locale } from "../../shared/language.ts";
-import { Icon } from "../icons.tsx";
-import { ListedPicture, PictureView } from "../picture.tsx";
-import {
-	Choice,
-	ConfirmDialog,
-	CropButton,
-	CropDialog,
-	Dialog,
-	Field,
-	type Frame,
-	Heading,
-	Notice,
-	SectionHead,
-	Studio,
-	Warning,
-	Way,
-	WordChips,
-} from "./layout.tsx";
-import { EditDialog, MoreWay, WishDialog, WishWay } from "./review.tsx";
+import type { StarterConcept } from "../../recipe/recipes.ts";
+import { about, type Language } from "../../shared/language.ts";
+import { Icon, type IconName } from "../icons.tsx";
+import { ListedPicture, StarterPicture } from "../picture.tsx";
+import { type Frame, SectionHead, Studio } from "./layout.tsx";
+import { type Idea, STEP_TEXT } from "./review.tsx";
+
+/** What the bank may show: every card, what asks for something, one kind of card, or those that were taken out. */
+const SHOWS = ["all", "waiting", "outdated", "ready", ...KINDS, "out"] as const;
+export type Show = (typeof SHOWS)[number];
+export const isShow = (value: unknown): value is Show => (SHOWS as readonly unknown[]).includes(value);
+
+const SHOW_TEXT = {
+	all: "showAll",
+	waiting: "showWaiting",
+	outdated: "showOutdated",
+	ready: "starter",
+	action: "showAction",
+	place: "showPlace",
+	object: "showObject",
+	core: "showCore",
+	out: "showOut",
+} as const satisfies Record<Show, Text>;
+
+/** A concept whose pictures are being drawn, or wait for a person to choose. */
+export type Waiting = {
+	id: number;
+	label: string;
+	/** The card that shows it today, if there is one. */
+	card: Card | undefined;
+	slots: readonly Idea[];
+	drawing: boolean;
+};
+
+/** What the cards can be ticked from. */
+const SELECTS: readonly Show[] = ["all", "outdated", ...KINDS];
+
+export type BankView = {
+	/** The cards are there to be ticked, several at once, for one thing to do with them all. */
+	select: boolean;
+	show: Show;
+	query: string;
+	/** How much there is of each, whatever is shown. */
+	counts: Readonly<Record<Show, number>>;
+	/** None of the pictures that come with the app can be added as it is: they are only ideas of cards. */
+	ideas: boolean;
+	/** What is shown, each kind of thing by itself. */
+	waiting: readonly Waiting[];
+	cards: readonly Card[];
+	/** What comes with the app: what can be added as it is, since its picture shows this family, and what is drawn first. */
+	ready: readonly StarterConcept[];
+	rest: readonly StarterConcept[];
+	out: readonly Card[];
+	/** The cards that show the family or a place as before, and those someone has just added, by their ids. */
+	outdated: ReadonlySet<number>;
+	fresh: ReadonlyMap<number, "tagNew" | "tagReplaced">;
+	/** Changes whenever what waits does. */
+	version: string;
+	canDraw: boolean;
+	/** What one picture usually costs. */
+	price: number;
+};
+
+/** A few words over the corner of a tile. */
+function Tag({ text, tone, language }: { text: Text; tone?: "good" | "attention"; language: Language }) {
+	return (
+		<span class="tag" data-tone={tone}>
+			{t(language, text)}
+		</span>
+	);
+}
 
 /** A card as it looks: its picture and its word, on white paper. It leads to its page. */
-export function CardTile({ card }: { card: Card }) {
+export function CardTile({ card, children }: { card: Card; children?: Child }) {
 	return (
 		<a class="tile" href={`/studio/cards/${card.id}`}>
 			<ListedPicture shown={card} label={card.label} />
+			{children}
 			<span class="tile-word">{card.label}</span>
 		</a>
 	);
 }
 
-/** A card to tick, among others. */
-export function CardPick({
-	card,
+/** One of several to tick, the whole of it: `children` is its picture. */
+export function PickTile({
 	name,
 	value,
+	label,
 	checked = false,
+	disabled = false,
+	children,
 }: {
-	card: Card;
 	name: string;
-	value: number;
+	value: string | number;
+	label: string;
 	checked?: boolean;
+	disabled?: boolean;
+	children: Child;
 }) {
 	return (
 		<label class="tile tile-pick">
-			<input class="input" type="checkbox" name={name} value={value} checked={checked} />
-			<ListedPicture shown={card} label={card.label} />
-			<span class="tile-word">{card.label}</span>
+			<input
+				class="input absolute start-2 top-2 z-10 size-6 border-2 border-muted-foreground checked:border-primary"
+				type="checkbox"
+				name={name}
+				value={value}
+				checked={checked}
+				disabled={disabled}
+			/>
+			{children}
+			<span class="tile-word">{label}</span>
 		</label>
 	);
 }
 
-export const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] sm:gap-4";
+/** Ticks everything in its form, or in its group, or nothing: it says which (`studio.js`). */
+export function TickAll({
+	language,
+	...look
+}: {
+	language: Language;
+	class: string;
+	"data-variant": string;
+	"data-size"?: string;
+}) {
+	return (
+		<button type="button" data-tick-all={t(language, "tickAll")} data-tick-none={t(language, "tickNone")} {...look}>
+			{t(language, "tickAll")}
+		</button>
+	);
+}
+
+/** New pictures of a concept, as small as they fit, with what to do about them: one beside the card's, if it has one. */
+function WaitingTile({ one, language }: { one: Waiting; language: Language }) {
+	const { id, label, card, slots, drawing } = one;
+	const news = slots.flatMap(({ shot }) => (shot?.shown === undefined ? [] : [shot.shown]));
+	const shown = card === undefined ? news.slice(0, 3) : [card, ...news.slice(0, 1)];
+	const busy = drawing ? slots.find(isBusy) : undefined;
+	const several = slots.length > 1 ? "tileChoose" : "tileLook";
+	const act = card === undefined || news.length === 0 ? several : "tileCompare";
+	return (
+		<a class="tile" href={`/studio/concepts/${id}`} data-waits={drawing ? "drawing" : "ready"}>
+			<span class="tile-cells" data-count={drawing ? 4 : shown.length}>
+				{shown.map((one) => (
+					<ListedPicture shown={one} label="" class="size-full" />
+				))}
+				{!drawing && <span class="tile-act">{t(language, act)}</span>}
+				{drawing && (
+					<span class="tile-step">
+						<span>{t(language, STEP_TEXT[busy?.step ?? "drawing"])}</span>
+					</span>
+				)}
+			</span>
+			<span class="tile-word">{label}</span>
+		</a>
+	);
+}
+
+/** A picture that is not in the bank, with the one thing to do about it. */
+function AsideTile({
+	picture,
+	label,
+	tag,
+	act,
+	path,
+	values,
+}: {
+	picture: Child;
+	label: string;
+	tag: Child;
+	act: string;
+	path: string;
+	values: Record<string, string>;
+}) {
+	return (
+		<div class="tile">
+			{picture}
+			{tag}
+			<span class="tile-word">{label}</span>
+			<button
+				class="btn"
+				data-variant="outline"
+				type="button"
+				hx-post={path}
+				hx-vals={JSON.stringify(values)}
+				hx-swap="none"
+				hx-disabled-elt="this"
+			>
+				{act}
+			</button>
+		</div>
+	);
+}
+
+/** A concept that comes with the app: its picture when it has one, and its word alone when it has none yet. */
+function OfferedTile({
+	concept: { label, picture },
+	ready = false,
+	tagged = false,
+	language,
+}: {
+	concept: StarterConcept;
+	/** It can be added as it is. */
+	ready?: boolean;
+	/** It is among the cards of the bank, and says that it is not one of them. */
+	tagged?: boolean;
+	language: Language;
+}) {
+	return (
+		<AsideTile
+			picture={picture !== undefined && <StarterPicture name={picture} label={label} />}
+			label={label}
+			tag={tagged && <Tag text="tagReady" language={language} />}
+			act={t(language, ready ? "add" : "draw")}
+			path="/studio/starter"
+			values={{ label }}
+		/>
+	);
+}
 
 /** The credits of what is shown, each once: a licence asks for them wherever the picture is. */
 export function Credits({ cards }: { cards: readonly Card[] }) {
@@ -90,324 +259,331 @@ export function Empty({ title, text, children }: { title: string; text: string; 
 	);
 }
 
-export function BankPage({
-	frame,
-	cards,
-	total,
-	query,
-	kind,
-	outdated,
-}: {
-	frame: Frame;
-	cards: readonly Card[];
-	/** How many cards the bank has, whatever the search. */
-	total: number;
-	query: string;
-	kind: Kind | undefined;
-	/** How many cards show the family, or a place, as it was before. */
-	outdated: number;
-}) {
+/** Where the bank shows `show`, or what is searched. */
+export function bankAddress({ show, query, select }: { show?: Show; query?: string; select?: boolean }): string {
+	const asked = new URLSearchParams({
+		...(select ? { select: "1" } : {}),
+		...(show === undefined || show === "all" ? {} : { show }),
+		...(query === undefined || query === "" ? {} : { q: query }),
+	});
+	return asked.size === 0 ? "/studio" : `/studio?${asked}`;
+}
+
+/** What to look at, each with how much there is of it. What there is nothing of is left out. */
+function Filters({ view, language }: { view: BankView; language: Language }) {
+	const { select, show, counts, ideas } = view;
+	const there = (one: Show) => counts[one] > 0 || one === "all" || one === show;
+	return (
+		<nav id="filters" class="filters" aria-label={t(language, "bank")}>
+			{(select ? SELECTS : SHOWS).filter(there).map((one) => (
+				<a
+					class="chip"
+					href={bankAddress({ show: one, select })}
+					aria-current={one === show ? "true" : undefined}
+					data-main={one === "waiting" ? "true" : undefined}
+				>
+					{t(language, one === "ready" && ideas ? "showIdeas" : SHOW_TEXT[one])} <span>{counts[one]}</span>
+				</a>
+			))}
+		</nav>
+	);
+}
+
+/** What a filter is for, with the one click that does it for all it shows. */
+function Note({ text, children }: { text: string; children?: Child }) {
+	return (
+		<div class="note">
+			<p>{text}</p>
+			{children}
+		</div>
+	);
+}
+
+function FilterNote({ view, language }: { view: BankView; language: Language }) {
+	const { show, counts, waiting, cards, ready, rest, canDraw, price } = view;
+	const main = (text: string, icon: IconName, path: string, name: string, values: readonly (string | number)[]) => (
+		<form hx-post={path} hx-swap="none" hx-disabled-elt="find button">
+			{values.map((value) => (
+				<input type="hidden" name={name} value={value} />
+			))}
+			<button class="btn" type="submit">
+				<Icon name={icon} />
+				{text}
+			</button>
+		</form>
+	);
+	if (show === "waiting") {
+		const [first] = waiting.filter(({ drawing }) => !drawing);
+		return (
+			<Note text={t(language, first === undefined ? "waitingNone" : "waitingText")}>
+				{first !== undefined && (
+					<a class="btn" href={`/studio/concepts/${first.id}`}>
+						{t(language, counts.waiting > 1 ? "waitingChoose" : "tileChoose")}
+					</a>
+				)}
+			</Note>
+		);
+	}
+	if (show === "outdated") {
+		const count = cards.length;
+		// The fakes cost nothing, and have no price to say.
+		const cost = price > 0 ? ` ${t(language, "costAbout", { cost: about(count * price, language) })}` : "";
+		return (
+			<Note text={count === 0 ? t(language, "outdatedNone") : `${t(language, "outdatedText")}${cost}`}>
+				{count > 0 &&
+					canDraw &&
+					main(
+						t(language, count === 1 ? "redrawOne" : "redrawMany", { count }),
+						"redraw",
+						"/studio/cards/redraw",
+						"card",
+						cards.map(({ id }) => id),
+					)}
+			</Note>
+		);
+	}
+	if (show === "ready") {
+		const labels = ready.map(({ label }) => label);
+		return labels.length === 0 && rest.length > 0 ? null : (
+			<Note text={t(language, labels.length + rest.length === 0 ? "starterAll" : "starterReadyText")}>
+				{labels.length > 0 &&
+					main(
+						t(language, labels.length === 1 ? "addReadyOne" : "addReadyMany", { count: labels.length }),
+						"add",
+						"/studio/starter",
+						"label",
+						labels,
+					)}
+			</Note>
+		);
+	}
+	return show === "out" ? <Note text={t(language, "outText")} /> : null;
+}
+
+/** Everything the search finds, or the filter keeps. It draws itself again when the bank has changed (`studio.js`). */
+function Cards({ view, language }: { view: BankView; language: Language }) {
+	const { show, query, waiting, cards, ready, rest, out, outdated, fresh, version } = view;
+	// On nearly every card, after the child has changed, the tag would only repeat what the filter says.
+	const tagged = outdated.size * 3 <= view.counts.all;
+	const address = bankAddress({ show, query });
+	const nothing = waiting.length + cards.length + ready.length + rest.length + out.length === 0;
+	const oob = "#filters,#to-review,#gauge";
+	const asks = {
+		"hx-get": `${address}${address.includes("?") ? "&" : "?"}seen=${version}`,
+		"hx-trigger": "every 2s",
+		"hx-target": "this",
+		"hx-select": "#waiting",
+		"hx-select-oob": oob,
+	};
+	return (
+		<div
+			id="cards"
+			hx-get={address}
+			hx-trigger="bank from:body"
+			hx-target="this"
+			hx-select="#cards"
+			hx-select-oob={oob}
+			hx-swap="outerHTML"
+		>
+			{query === "" && <FilterNote view={view} language={language} />}
+			{query !== "" && nothing && (
+				<div class="nothing">
+					<p>{t(language, "bankNothing", { query })}</p>
+					<a class="btn" href={`/studio/new?${new URLSearchParams({ label: query })}`}>
+						<Icon name="add" />
+						{t(language, "addCardNamed", { label: query })}
+					</a>
+				</div>
+			)}
+			<div class="card-grid">
+				<div id="waiting" class="contents" {...(waiting.some(({ drawing }) => drawing) ? asks : {})}>
+					{waiting.map((one) => (
+						<WaitingTile one={one} language={language} />
+					))}
+				</div>
+				{cards.map((card) => {
+					const added = fresh.get(card.id);
+					return (
+						<CardTile card={card}>
+							{tagged && outdated.has(card.id) ? (
+								<Tag text="showOutdated" tone="attention" language={language} />
+							) : (
+								added !== undefined && <Tag text={added} tone="good" language={language} />
+							)}
+						</CardTile>
+					);
+				})}
+				{ready.map((concept) => (
+					<OfferedTile concept={concept} ready tagged={query !== ""} language={language} />
+				))}
+				{query !== "" && rest.map((concept) => <OfferedTile concept={concept} language={language} />)}
+				{out.map((card) => (
+					<AsideTile
+						picture={<ListedPicture shown={card} label={card.label} />}
+						label={card.label}
+						tag={query !== "" && <Tag text="tagOut" language={language} />}
+						act={t(language, "restoreShort")}
+						path={`/studio/cards/${card.id}/restore`}
+						values={{}}
+					/>
+				))}
+			</div>
+			{query === "" && rest.length > 0 && (
+				<section class="mt-8 grid gap-4">
+					<SectionHead title={t(language, "starterRest")} text={t(language, "starterRestText")} />
+					<div class="card-grid">
+						{rest.map((concept) => (
+							<OfferedTile concept={concept} language={language} />
+						))}
+					</div>
+				</section>
+			)}
+			<Credits cards={[...cards, ...out]} />
+		</div>
+	);
+}
+
+/** The cards to tick, several at once, and what to do with them, always in reach at the bottom. */
+function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 	const { language } = frame;
-	if (total === 0) {
+	const { show, cards, canDraw } = view;
+	return (
+		<Studio frame={frame} title={t(language, "select")} at="/studio" wide scripts={["/app/bank.js"]}>
+			<form method="get" action="/studio/print/sheet" data-ticks>
+				<input type="hidden" name="word" value="1" />
+				<div class="bank-row">
+					<p
+						class="me-auto text-lg leading-tight font-semibold"
+						role="status"
+						data-ticked={t(language, "selectNone")}
+						data-one={t(language, "selectOne")}
+						data-many={t(language, "selectMany")}
+					>
+						{t(language, "selectNone")}
+					</p>
+					<TickAll class="btn" data-variant="outline" language={language} />
+					<a class="btn" data-variant="outline" href={bankAddress({ show })}>
+						{t(language, "selectDone")}
+					</a>
+				</div>
+				<Filters view={view} language={language} />
+				<div class="card-grid">
+					{cards.map((card) => (
+						<PickTile name="card" value={card.id} label={card.label}>
+							<ListedPicture shown={card} label={card.label} />
+						</PickTile>
+					))}
+				</div>
+				<Credits cards={cards} />
+				<div class="selection">
+					{canDraw && (
+						<button
+							class="btn"
+							data-variant="outline"
+							type="button"
+							hx-post="/studio/cards/redraw"
+							hx-disabled-elt="this"
+							disabled
+							data-needs-ticks
+						>
+							{t(language, "refresh")}
+						</button>
+					)}
+					<button class="btn" data-variant="outline" type="submit" disabled data-needs-ticks>
+						{t(language, "print")}
+					</button>
+					<button
+						class="btn"
+						data-variant="outline"
+						data-danger
+						type="button"
+						hx-post="/studio/cards/archive"
+						hx-disabled-elt="this"
+						disabled
+						data-needs-ticks
+					>
+						{t(language, "archive")}
+					</button>
+				</div>
+			</form>
+		</Studio>
+	);
+}
+
+/** The bank, with `children`, the card that is open beside it, if there is one. */
+export function BankPage({ frame, view, children }: { frame: Frame; view: BankView; children?: Child }) {
+	const { language } = frame;
+	const { select, show, query, counts } = view;
+	if (select) {
+		return <Selection frame={frame} view={view} />;
+	}
+	const nothing = counts.all + counts.out + view.waiting.length === 0;
+	if (nothing && show === "all" && query === "") {
 		return (
 			<Studio frame={frame} title={t(language, "bank")} at="/studio">
 				<Empty title={t(language, "bankEmptyTitle")} text={t(language, "bankEmpty")}>
 					<div class="flex flex-wrap justify-center gap-2">
-						<a class="btn" href="/studio/starter">
-							{t(language, "starterOpen")}
+						<a class="btn" href="/studio/new">
+							<Icon name="add" />
+							{t(language, "addCard")}
 						</a>
-						<a class="btn" data-variant="outline" href="/studio/upload">
-							{t(language, "uploadOpen")}
-						</a>
+						{counts.ready > 0 && (
+							<a class="btn" data-variant="outline" href={bankAddress({ show: "ready" })}>
+								{t(language, "starterOpen")}
+							</a>
+						)}
 					</div>
 				</Empty>
 			</Studio>
 		);
 	}
 	return (
-		<Studio frame={frame} title={t(language, "bank")} at="/studio">
-			<Heading title={t(language, "bank")}>
-				<div class="flex flex-wrap items-center gap-2 max-sm:w-full">
-					<form
-						class="flex gap-2 max-sm:w-full"
-						method="get"
-						action="/studio"
-						hx-get="/studio"
-						hx-target="#cards"
-						hx-select="#cards"
-						hx-swap="outerHTML"
-						hx-replace-url="true"
-						hx-trigger="input delay:200ms, submit"
-					>
-						<div class="input-group sm:w-56">
-							<span data-align="inline-start">
-								<Icon name="search" />
-							</span>
+		<Studio frame={frame} title={t(language, "bank")} at="/studio" wide scripts={["/app/bank.js"]}>
+			<div class="bank">
+				<div class="min-w-0">
+					<div class="bank-row">
+						<form
+							class="search"
+							method="get"
+							action="/studio"
+							hx-get="/studio"
+							hx-target="#cards"
+							hx-select="#cards"
+							hx-swap="outerHTML"
+							hx-trigger="input delay:200ms, submit"
+						>
+							{show !== "all" && <input type="hidden" name="show" value={show} />}
+							<Icon name="search" class="size-5.5" />
 							<input
 								type="search"
 								name="q"
 								value={query}
 								placeholder={t(language, "search")}
-								aria-label={t(language, "search")}
+								aria-label={t(language, "searchCard")}
+								enterkeyhint="search"
+								autocomplete="off"
 							/>
-						</div>
-						<select class="select shrink-0" name="kind" aria-label={t(language, "kind")}>
-							<option value="">{t(language, "kindAll")}</option>
-							{KINDS.map((name) => (
-								<option value={name} selected={name === kind}>
-									{kindName(name, language)}
-								</option>
-							))}
-						</select>
-					</form>
-					<a class="btn max-sm:hidden" href="/studio/new">
-						<Icon name="add" />
-						{t(language, "newPicture")}
-					</a>
-				</div>
-			</Heading>
-			{outdated > 0 && (
-				<a
-					class="mb-5 flex w-fit items-start gap-2 text-sm font-medium text-primary hover:underline"
-					href="/studio/family/pictures"
-				>
-					<Icon name="redraw" class="mt-0.5 size-4 shrink-0" />
-					{t(language, outdated === 1 ? "outdatedBankOne" : "outdatedBank", { count: outdated })}
-				</a>
-			)}
-			<div id="cards">
-				{cards.length === 0 ? (
-					<p class="py-16 text-center text-muted-foreground">{t(language, "bankNothing")}</p>
-				) : (
-					<div class={GRID}>
-						{cards.map((card) => (
-							<CardTile card={card} />
-						))}
-					</div>
-				)}
-				<Credits cards={cards} />
-			</div>
-		</Studio>
-	);
-}
-
-const SOURCE_TEXT = {
-	candidate: "sourceCandidate",
-	starter: "sourceStarter",
-	upload: "sourceUpload",
-	arasaac: "sourceArasaac",
-} as const;
-
-/** What can be done about the picture of a card. */
-export type CardWays = {
-	/** What it shows is known, so one thing of it can be changed. */
-	known: boolean;
-	/** Someone of the family, or one of its places, is in it: as they are today or as they were before. */
-	shows: "nobody" | "today" | "before";
-	/** How many new pictures of it wait for a person. */
-	waiting: number;
-	/** How many pictures another try brings. */
-	more: number;
-	canDraw: boolean;
-	family: Family;
-};
-
-/** The words that show a card and those that never do, and what it is: found by the assistant, seldom changed. */
-function WordsDialog({ card, language }: { card: Card; language: Language }) {
-	return (
-		<Dialog id="words" title={t(language, "cardWords")} text={t(language, "cardWordsText")} class="sm:max-w-xl">
-			<form class="grid gap-6" hx-post={`/studio/cards/${card.id}/words`} hx-disabled-elt="find button[type=submit]">
-				<Field id="alias" label={t(language, "aliases")} hint={t(language, "aliasesHint")}>
-					<WordChips id="alias" words={card.aliases.filter((alias) => alias !== card.label)} language={language} />
-				</Field>
-				<Field id="avoid" label={t(language, "avoid")} hint={t(language, "avoidHint")}>
-					<WordChips id="avoid" words={card.avoid} language={language} />
-				</Field>
-				<Choice
-					name="kind"
-					label={t(language, "kind")}
-					chosen={card.kind}
-					options={KINDS.map((value) => ({ value, label: kindName(value, language) }))}
-				/>
-				<footer>
-					<button class="btn" data-variant="outline" type="button" data-close>
-						{t(language, "cancel")}
-					</button>
-					<button class="btn" type="submit">
-						{t(language, "save")}
-					</button>
-				</footer>
-			</form>
-		</Dialog>
-	);
-}
-
-/** What one says for the card, changed where it is read: it is saved as soon as one is done with it. */
-function CardName({ card, language }: { card: Card; language: Language }) {
-	return (
-		<form
-			hx-post={`/studio/cards/${card.id}/name`}
-			hx-trigger="change, submit"
-			hx-sync="this:drop"
-			hx-swap="none"
-			autocomplete="off"
-		>
-			<Field id="label" label={t(language, "concept")} hint={t(language, "cardNameHint")}>
-				<input
-					id="label"
-					class="input order-label"
-					type="text"
-					name="label"
-					value={card.label}
-					maxlength={LABEL_MAX}
-					required
-					enterkeyhint="done"
-				/>
-			</Field>
-		</form>
-	);
-}
-
-export function CardPage({
-	frame,
-	card,
-	earlier,
-	ways,
-}: {
-	frame: Frame;
-	card: Card;
-	earlier: readonly Card[];
-	ways: CardWays;
-}) {
-	const { language } = frame;
-	const active = card.archivedAt === null;
-	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long" }).format(new Date(card.approvedAt));
-	const base = `/studio/cards/${card.id}`;
-	const concept = `/studio/concepts/${card.conceptId}`;
-	const { known, shows, waiting, more, canDraw, family } = ways;
-	const quoted = (words: readonly string[]) => words.map((word) => t(language, "quoted", { word })).join(", ");
-	return (
-		<Studio frame={frame} title={card.label} at="/studio">
-			<Heading title={card.label} back={{ href: "/studio", label: t(language, "bank") }}>
-				{active && (
-					<button class="btn text-muted-foreground" data-variant="ghost" type="button" data-open="archive">
-						<Icon name="delete" />
-						{t(language, "archive")}
-					</button>
-				)}
-			</Heading>
-			{!active && (
-				<div class="mb-6">
-					<Warning>
-						<p>{t(language, "cardArchived")}</p>
-						<button class="btn" data-size="sm" type="button" hx-post={`${base}/restore`}>
-							{t(language, "restore")}
-						</button>
-					</Warning>
-				</div>
-			)}
-			{active && waiting > 0 && (
-				<Notice
-					text={t(language, waiting === 1 ? "cardWaitingOne" : "cardWaiting", { count: waiting })}
-					href={concept}
-					class="mb-6"
-				>
-					{t(language, "review")}
-					<Icon name="next" />
-				</Notice>
-			)}
-			<div class="grid items-start gap-8 md:grid-cols-2 lg:gap-12">
-				<div class="grid gap-8">
-					<div class="grid gap-3">
-						<div class="tile relative">
-							<PictureView shown={card} label={card.label} from="/studio" />
-							{active && <CropButton dialog="crop" language={language} />}
-						</div>
-						<p class="text-sm text-muted-foreground">
-							{t(language, SOURCE_TEXT[card.source])} {t(language, "approvedBy", { name: card.approvedBy, day })}{" "}
-							{card.candidateId !== null && (
-								<a
-									class="underline underline-offset-4 hover:text-foreground"
-									href={`/studio/history/${card.candidateId}`}
-								>
-									{t(language, "howMade")}
-								</a>
-							)}
-						</p>
-					</div>
-					{earlier.length > 0 && (
-						<section class="grid gap-3">
-							<SectionHead title={t(language, "cardEarlier")} text={t(language, "cardEarlierText")} />
-							<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
-								{earlier.map((old) => (
-									<a class="tile" href={`/studio/cards/${old.id}`}>
-										<ListedPicture shown={old} label={old.label} />
-									</a>
-								))}
-							</div>
-						</section>
-					)}
-				</div>
-				<div class="grid gap-8">
-					{active && <CardName card={card} language={language} />}
-					{active && canDraw && (
-						<section class="grid gap-3">
-							<SectionHead title={t(language, "cardChange")} text={t(language, "cardChangeText")} />
-							{shows === "before" && (
-								<Way
-									icon="redraw"
-									main
-									title={t(language, "refresh")}
-									text={t(language, "refreshNeeded")}
-									hx-post={`${concept}/restage`}
-								/>
-							)}
-							{known && (
-								<Way icon="retouch" title={t(language, "edit")} text={t(language, "cardEditText")} data-open="edit" />
-							)}
-							<MoreWay conceptId={card.conceptId} count={more} language={language} />
-							<WishWay language={language} />
-							{shows === "today" && (
-								<Way
-									icon="redraw"
-									title={t(language, "refresh")}
-									text={t(language, "refreshText")}
-									hx-post={`${concept}/restage`}
-								/>
-							)}
-						</section>
-					)}
-					{active && (
-						<section class="grid gap-3">
-							<h2 class="text-lg font-semibold">{t(language, "cardWords")}</h2>
-							<div class="grid gap-1 text-sm">
-								<p>{t(language, "cardWordsFor", { words: quoted(card.aliases) })}</p>
-								{card.avoid.length > 0 && <p>{t(language, "cardWordsNever", { words: quoted(card.avoid) })}</p>}
-							</div>
-							<button class="btn w-fit" data-variant="outline" type="button" data-open="words">
-								{t(language, "cardWordsChange")}
+							<button type="button" aria-label={t(language, "searchClear")} data-clear>
+								<Icon name="close" class="size-5" />
 							</button>
-						</section>
-					)}
+						</form>
+						{SELECTS.includes(show) && counts.all > 0 && (
+							<a class="btn bank-select" data-variant="outline" href={bankAddress({ show, select: true })}>
+								{t(language, "select")}
+							</a>
+						)}
+						<a class="btn bank-add" href="/studio/new">
+							<Icon name="add" />
+							{t(language, "addCard")}
+						</a>
+					</div>
+					<Filters view={view} language={language} />
+					<Cards view={view} language={language} />
 				</div>
+				<aside id="panel" tabindex={-1} aria-label={t(language, "card")}>
+					{children}
+				</aside>
 			</div>
-			{active && (
-				<>
-					<CropDialog id="crop" shown={card} path={`${base}/crop`} language={language} />
-					<ConfirmDialog
-						id="archive"
-						title={t(language, "archiveTitle", { label: card.label })}
-						text={t(language, "archiveText")}
-						action={t(language, "archive")}
-						path={`${base}/archive`}
-						language={language}
-					/>
-					<WordsDialog card={card} language={language} />
-					{canDraw && known && <EditDialog id="edit" path={`${concept}/change`} shown={card} language={language} />}
-					{canDraw && <WishDialog conceptId={card.conceptId} family={family} language={language} />}
-				</>
-			)}
-			<Credits cards={[card]} />
 		</Studio>
 	);
 }

@@ -19,7 +19,7 @@ export function PictureView({
 	shown,
 	label,
 	from,
-	class: className,
+	class: className = "aspect-square w-full",
 }: {
 	shown: Shown;
 	label: string;
@@ -28,7 +28,7 @@ export function PictureView({
 }) {
 	const { pictureId, width, height } = shown;
 	return (
-		<svg class={className ?? "aspect-square w-full"} viewBox={viewBox(shown)} role="img" aria-label={label}>
+		<svg class={className} viewBox={viewBox(shown)} role="img" aria-label={label}>
 			<title>{label}</title>
 			<image href={`${from}/pictures/${pictureId}`} width={width} height={height} />
 		</svg>
@@ -39,11 +39,19 @@ export function PictureView({
  * The same in a list, which may be long: a picture is fetched only as one comes to it. An `img` alone can wait so, and
  * it cannot crop: a picture that is cropped, which few are, comes with the page.
  */
-export function ListedPicture({ shown, label }: { shown: Shown; label: string }) {
+export function ListedPicture({
+	shown,
+	label,
+	class: className = "aspect-square w-full",
+}: {
+	shown: Shown;
+	label: string;
+	class?: string;
+}) {
 	const { pictureId, width, height, crop } = shown;
-	return crop === undefined && width === height ? (
+	return crop === undefined ? (
 		<img
-			class="aspect-square w-full"
+			class={`object-contain ${className}`}
 			src={`/studio/pictures/${pictureId}`}
 			width={width}
 			height={height}
@@ -52,6 +60,19 @@ export function ListedPicture({ shown, label }: { shown: Shown; label: string })
 			decoding="async"
 		/>
 	) : (
-		<PictureView shown={shown} label={label} from="/studio" />
+		<PictureView shown={shown} label={label} from="/studio" class={className} />
+	);
+}
+
+/** The picture `name` of those that come with the app, in a list as well. */
+export function StarterPicture({ name, label }: { name: string; label: string }) {
+	return (
+		<img
+			class="aspect-square w-full"
+			src={`/studio/starter-pictures/${name}`}
+			alt={label}
+			loading="lazy"
+			decoding="async"
+		/>
 	);
 }

@@ -19,6 +19,7 @@
 	--accent: #eaf0f3;
 	--accent-foreground: #1d2226;
 	--destructive: #b42318;
+	--destructive-soft: #fdf1f0;
 	--border: #dde3e7;
 	--input: #c9d2d8;
 	--ring: #5b9bbd;
@@ -27,12 +28,12 @@
 	--success: #1c7247;
 	/* The desk the studio's white paper lies on. */
 	--desk: #f1f4f6;
-	--sidebar: #ffffff;
-	--sidebar-foreground: #3f4a52;
-	--sidebar-accent: #e4eff5;
-	--sidebar-accent-foreground: #1b4c67;
-	--sidebar-border: #e3e8eb;
-	--sidebar-width: 15rem;
+	/* What is chosen, such as the page one is on, and what the app says by itself. */
+	--tint: #e4eff5;
+	--tint-foreground: #1b4c67;
+	/* The edge of a field one looks for among other things, and the place of a picture that is not there yet. */
+	--field-edge: #8fa3af;
+	--place: #dbe7ee;
 }
 
 @theme inline {
@@ -40,5 +41,10 @@
 	--color-attention-soft: var(--attention-soft);
 	--color-success: var(--success);
 	--color-desk: var(--desk);
+	--color-tint: var(--tint);
+	--color-tint-foreground: var(--tint-foreground);
+	--color-destructive-soft: var(--destructive-soft);
+	--color-field-edge: var(--field-edge);
+	--color-place: var(--place);
 	--font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
 }

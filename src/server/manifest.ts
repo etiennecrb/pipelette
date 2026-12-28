@@ -18,7 +18,7 @@ export function manifestOf(appName: string, language: Language, start: StartsOn)
 	const places = [
 		{ name: t(language, "bank"), url: "/studio" },
 		{ name: t(language, "live"), url: "/live" },
-		{ name: t(language, "newPicture"), url: "/studio/new" },
+		{ name: t(language, "addCard"), url: "/studio/new" },
 	];
 	return {
 		name: appName,

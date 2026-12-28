@@ -55,9 +55,14 @@ export function Page({
 				{/* Asked for with the person's own sign-in: like any page, it is for the family alone. */}
 				<link rel="manifest" href={`${MANIFEST}?start=${startsOn}`} crossorigin="use-credentials" />
 				<link rel="stylesheet" href={asset("/app.css")} />
-				{scripts.map((script) => (
-					<script src={asset(script)} defer />
-				))}
+				{/* The app's own are modules: what one of them names, another does not see. */}
+				{scripts.map((script) =>
+					script.startsWith("/app/") ? (
+						<script type="module" src={asset(script)} />
+					) : (
+						<script src={asset(script)} defer />
+					),
+				)}
 			</head>
 			<body class={className}>{children}</body>
 		</html>

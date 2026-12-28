@@ -124,8 +124,10 @@ function drawnFrom(
 }
 
 /** Whether `prompt` described someone or a place in today's words, as they were typed or in English. */
-const said = (db: Database, prompt: string, description: string) =>
-	[description, englishOf(db, description)].some((words) => line(prompt).includes(line(words)));
+function said(db: Database, prompt: string, description: string): boolean {
+	const asked = line(prompt);
+	return asked.includes(line(description)) || asked.includes(line(englishOf(db, description)));
+}
 
 /**
  * Whether `card` shows the family and its place as they are. An uploaded picture does: the family chose what is in it.

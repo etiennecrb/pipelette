@@ -244,6 +244,9 @@ export function toReview(db: Database, at: number = Date.now()): ToReview[] {
 		.map(({ id, label, drawing }) => ({ id, label, drawing: drawing === 1 }));
 }
 
+/** Those a person can decide on now: nothing more is on its way for them. */
+export const toChoose = (db: Database): ToReview[] => toReview(db).filter(({ drawing }) => !drawing);
+
 /** A person adds a candidate to the bank: `by` is that person. Gives the new card's id. */
 export function approve(
 	db: Database,

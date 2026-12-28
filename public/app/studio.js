@@ -1,29 +1,57 @@
-// The studio's page: what goes wrong is said, a picture is made smaller before it leaves, what the assistant writes
-// goes in the form, and the keyboard decides. The crop is in `crop.js`. Everything else is the server's.
+// What every page of the studio does: it says what goes wrong, and what was done, with a way to take it back; it makes a
+// picture smaller before it leaves, puts in the form what the assistant writes, counts what one ticks, and keeps what fills
+// a phone's screen clear of its keyboard. The crop is in `crop.js`, and the bank in `bank.js`. Everything else is the
+// server's.
+
+/** The page is on its way to another, as the server asked. */
+let leaving = false;
 
 const problem = document.getElementById("problem");
-const saved = document.getElementById("saved");
+const told = document.getElementById("told");
 let hiding;
 
-function say(element, text) {
-	if (text !== undefined) {
-		element.textContent = text;
-	}
-	problem.hidden = element !== problem;
-	saved.hidden = element !== saved;
+/** Shows one of the two notices, for as long as it takes to read it, or to reach its button. */
+function show(notice, ms) {
+	problem.hidden = notice !== problem;
+	told.hidden = notice !== told;
 	clearTimeout(hiding);
-	hiding = setTimeout(
-		() => {
-			element.hidden = true;
-		},
-		element === saved ? 2000 : 9000,
-	);
+	hiding = setTimeout(() => {
+		notice.hidden = true;
+	}, ms);
+}
+function warn(text) {
+	problem.textContent = text;
+	show(problem, 9000);
 }
 
 // htmx swaps no refused answer: what the server says is shown here, as text.
-document.addEventListener("htmx:responseError", ({ detail }) => say(problem, detail.xhr.responseText));
-document.addEventListener("htmx:sendError", () => say(problem, problem.dataset.offline));
-document.addEventListener("saved", () => say(saved));
+document.addEventListener("htmx:responseError", ({ detail }) => warn(detail.xhr.responseText));
+document.addEventListener("htmx:sendError", () => warn(problem.dataset.offline));
+
+/** What a click takes back, as the server named it. */
+let undo = {};
+/** Says what was done, with a way to take it back when there is one. */
+function tell(done) {
+	undo = done.undo ?? {};
+	const back = Object.values(undo).some(({ length }) => length > 0);
+	told.querySelector("span").textContent = done.text;
+	told.querySelector("button").hidden = !back;
+	show(told, back ? 9000 : 4500);
+}
+// What was done is said where one arrives, when the page goes elsewhere at once.
+const TELL = "pipelette-tell";
+document.addEventListener("tell", ({ detail: { text, undo } }) => {
+	if (leaving) {
+		sessionStorage.setItem(TELL, JSON.stringify({ text, undo }));
+	} else {
+		tell({ text, undo });
+	}
+});
+const waiting = sessionStorage.getItem(TELL);
+if (waiting !== null) {
+	sessionStorage.removeItem(TELL);
+	tell(JSON.parse(waiting));
+}
 
 // What a page asks for by itself waits while a dialog is open: the answer would take the dialog away with what it is in.
 for (const name of ["htmx:beforeRequest", "htmx:beforeSwap"]) {
@@ -101,7 +129,6 @@ document.addEventListener("htmx:confirm", (event) => {
 
 // What a person has written is not lost by a wrong click: a page left with it unsaved asks first.
 let unsaved = false;
-let leaving = false;
 const guard = (element) => {
 	unsaved ||= element.closest("form[data-guard]") !== null;
 };
@@ -183,42 +210,49 @@ document.addEventListener("htmx:load", ({ detail }) => {
 	}
 });
 
-/** What can be ticked in a form that counts it. Its other checkboxes are options. */
-const CHOICES = ":is(.tile, .chip) input[type=checkbox]:not(:disabled)";
+/** What one can tick in the form or the group of `element`. */
+const ticksOf = (element) => [
+	...element.closest("[data-ticks]").querySelectorAll("input[type=checkbox]:not(:disabled)"),
+];
+const isTicked = ({ checked }) => checked;
 
-/** Tells the button that sends what is ticked how much that is. */
-function showCount(form) {
-	const button = form?.querySelector("button[data-count]");
-	if (button) {
-		const count = [...form.querySelectorAll(CHOICES)].filter(({ checked }) => checked).length;
+/**
+ * Says how much is ticked in `form`, on the button that sends it or beside, and leaves nothing to send when it is none. A
+ * button that ticks them all says whether it does that now, or the contrary.
+ */
+function showTicks(form) {
+	const count = ticksOf(form).filter(isTicked).length;
+	for (const button of form.querySelectorAll("button[data-count]")) {
 		button.textContent = button.dataset.count.replace("{count}", count);
 		button.disabled = count === 0;
 	}
-}
-const ticksOf = (button) => [...button.closest("[data-ticks]").querySelectorAll(CHOICES)];
-/** Says whether the button ticks them all, or none. */
-function showTicks(scope) {
-	for (const button of scope.querySelectorAll("[data-tick-all]")) {
-		const ticks = ticksOf(button);
-		button.textContent = ticks.every(({ checked }) => checked) ? button.dataset.tickNone : button.dataset.tickAll;
+	for (const button of form.querySelectorAll("button[data-needs-ticks]")) {
+		button.disabled = count === 0;
+	}
+	for (const text of form.querySelectorAll("[data-ticked]")) {
+		const { ticked, one, many } = text.dataset;
+		text.textContent = [ticked, one][count] ?? many.replace("{count}", count);
+	}
+	for (const button of form.querySelectorAll("[data-tick-all]")) {
+		button.textContent = ticksOf(button).every(isTicked) ? button.dataset.tickNone : button.dataset.tickAll;
 	}
 }
 for (const form of document.querySelectorAll("form[data-ticks]")) {
-	showCount(form);
 	showTicks(form);
 }
 document.addEventListener("change", ({ target }) => {
 	const form = target.closest("form[data-ticks]");
 	if (form !== null) {
-		showCount(form);
 		showTicks(form);
 	}
 });
 
+/** The words of a list, without those that were taken away. */
+const wordsIn = (box) => [...box.querySelectorAll(".word-chip:not([hidden])")];
 /** Makes words of what is typed in `input`. */
 function addWords(input) {
 	const box = input.closest("[data-words]");
-	const had = [...box.querySelectorAll("input[type=hidden]")].map(({ value }) => value.toLowerCase());
+	const had = wordsIn(box).map((chip) => chip.querySelector("input").value.toLowerCase());
 	for (const word of input.value.split(/[,;\n]/).map((one) => one.trim())) {
 		if (word !== "" && !had.includes(word.toLowerCase())) {
 			const chip = box.querySelector("template").content.cloneNode(true);
@@ -230,9 +264,18 @@ function addWords(input) {
 		}
 	}
 	input.value = "";
+	wordsChanged(box);
 }
+/** Takes a word away. The form goes on saying which: the server may have others that the page does not show yet. */
+function dropWord(chip) {
+	chip.hidden = true;
+	chip.querySelector("input").name += "Gone";
+	wordsChanged(chip.closest("[data-words]"));
+}
+/** Tells the form around that its words are others: some forms keep them at once. */
+const wordsChanged = (box) => box.dispatchEvent(new Event("words", { bubbles: true }));
 document.addEventListener("focusout", ({ target }) => {
-	if (target.matches("[data-words] > input[type=text]")) {
+	if (target.matches("[data-words] > input[type=text]") && target.value.trim() !== "") {
 		addWords(target);
 	}
 });
@@ -245,7 +288,10 @@ document.addEventListener("keydown", (event) => {
 		event.preventDefault();
 		addWords(target);
 	} else if (key === "Backspace" && target.value === "") {
-		target.previousElementSibling?.closest(".word-chip")?.remove();
+		const last = wordsIn(target.closest("[data-words]")).at(-1);
+		if (last !== undefined) {
+			dropWord(last);
+		}
 	}
 });
 
@@ -280,7 +326,7 @@ const ACTIONS = {
 	},
 	remove: (button) => removed(button.closest("[data-person]"), true),
 	putBack: (button) => removed(button.closest("[data-person]"), false),
-	unword: (button) => button.closest(".word-chip").remove(),
+	unword: (button) => dropWord(button.closest(".word-chip")),
 	swap: (button) => takeOrUndo(button.closest(".advice-line")),
 	undoAll(button) {
 		for (const line of button.closest("[data-apply]").querySelectorAll(".advice-line:not([data-taken])")) {
@@ -289,15 +335,17 @@ const ACTIONS = {
 	},
 	tickAll(button) {
 		const ticks = ticksOf(button);
-		const all = !ticks.every(({ checked }) => checked);
+		const all = !ticks.every(isTicked);
 		for (const tick of ticks) {
 			tick.checked = all;
 		}
-		showCount(button.closest("form"));
 		showTicks(button.closest("form"));
 	},
 	print: () => window.print(),
-	menu: () => document.getElementById("sidebar").toggle(),
+	takeBack() {
+		told.hidden = true;
+		window.htmx.ajax("POST", "/studio/undo", { values: undo, swap: "none" });
+	},
 	unpick(button) {
 		const input = button.closest(".file-pick").querySelector("input");
 		input.value = "";

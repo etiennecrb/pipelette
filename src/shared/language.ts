@@ -57,3 +57,11 @@ export function dollars(amount: number, language: Language): string {
 		maximumFractionDigits: digits,
 	}).format(amount);
 }
+
+/** About how much `amount` is, to the cent: what something will cost is never known better than that. */
+export const about = (amount: number, language: Language): string =>
+	new Intl.NumberFormat(locale(language), {
+		style: "currency",
+		currency: "USD",
+		currencyDisplay: "narrowSymbol",
+	}).format(Math.max(amount, 0.01));

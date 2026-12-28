@@ -233,7 +233,7 @@ function cropText(crop: Crop | undefined, picture: { width: number; height: numb
 	if (!inside) {
 		throw new Refused("cropOutside");
 	}
-	return JSON.stringify({ x, y, size });
+	return size === 1 && picture.width === picture.height ? null : JSON.stringify({ x, y, size });
 }
 
 /** The label of the active card, but `conceptId`'s own, that already answers to `alias`. */

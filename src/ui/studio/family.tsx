@@ -2,7 +2,6 @@
 // page of its own with one button that saves it.
 
 import type { Child as Node } from "hono/jsx";
-import type { Card } from "../../bank/bank.ts";
 import { PROPOSALS } from "../../generate/harness.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { KeptPlace } from "../../recipe/places.ts";
@@ -10,8 +9,18 @@ import type { Character, Child, Relative, Role } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { CardPick, GRID } from "./bank.tsx";
-import { type At, CheckedForm, ConfirmDialog, type Frame, Heading, Notice, SectionHead, Studio } from "./layout.tsx";
+import { bankAddress } from "./bank.tsx";
+import {
+	type At,
+	CheckedForm,
+	ConfirmDialog,
+	type Frame,
+	Heading,
+	Notice,
+	SectionHead,
+	Studio,
+	Tabs,
+} from "./layout.tsx";
 import { ChildFields, PersonFields, PlaceFields } from "./people.tsx";
 import { NoPicture, Paused, type ReviewView } from "./review.tsx";
 
@@ -117,7 +126,11 @@ export function FamilyPage({
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long" });
 	return (
 		<Studio frame={frame} title={t(language, "family")} at="/studio/family">
-			<Heading title={t(language, "family")} text={t(language, "familyText")} />
+			<Heading
+				title={t(language, "family")}
+				text={t(language, "familyText")}
+				tabs={<FamilyTabs at="family" language={language} />}
+			/>
 			<div class="grid gap-12">
 				{outdated > 0 && <OutdatedNotice count={outdated} language={language} />}
 				<section class="grid gap-4">
@@ -154,13 +167,13 @@ export function FamilyPage({
 				{owner && earlier.length > 0 && (
 					<section class="grid gap-4">
 						<SectionHead title={t(language, "childEarlier")} text={t(language, "childEarlierText")} />
-						<div class={GRID}>
+						<div class="card-grid">
 							{earlier.map(({ version, createdAt, description: looks, shown }) => (
-								<div class="tile grid content-start gap-2">
+								<div class="tile gap-2">
 									{shown !== undefined && <PictureView shown={shown} label={looks} from="/studio" />}
-									<p class="px-1 text-sm text-muted-foreground">{day.format(new Date(createdAt))}</p>
+									<p class="px-3 text-sm text-muted-foreground">{day.format(new Date(createdAt))}</p>
 									<button
-										class="btn mt-auto w-full"
+										class="btn"
 										data-variant="outline"
 										data-size="sm"
 										type="button"
@@ -179,91 +192,29 @@ export function FamilyPage({
 	);
 }
 
+/** Who is in the pictures, and where they happen. */
+function FamilyTabs({ at, language }: { at: "family" | "places"; language: Language }) {
+	return (
+		<Tabs
+			label={t(language, "familyAndPlaces")}
+			tabs={[
+				{ href: "/studio/family", text: t(language, "family"), here: at === "family" },
+				{ href: "/studio/places", text: t(language, "places"), here: at === "places" },
+			]}
+		/>
+	);
+}
+
 /** Some cards show the family as it was: they may be drawn again as it is. */
 export function OutdatedNotice({ count, language }: { count: number; language: Language }) {
 	return (
-		<Notice text={t(language, count === 1 ? "outdatedOne" : "outdated", { count })} href="/studio/family/pictures">
+		<Notice
+			text={t(language, count === 1 ? "outdatedOne" : "outdated", { count })}
+			href={bankAddress({ show: "outdated" })}
+		>
 			<Icon name="redraw" />
 			{t(language, "outdatedSee")}
 		</Notice>
-	);
-}
-
-/** The cards that show the family as it was, to tick and have drawn again. */
-export function OutdatedPage({ frame, cards, canDraw }: { frame: Frame; cards: readonly Card[]; canDraw: boolean }) {
-	const { language } = frame;
-	return (
-		<Studio frame={frame} title={t(language, "outdatedTitle")} at="/studio/family">
-			<Heading
-				title={t(language, "outdatedTitle")}
-				text={t(language, "outdatedText")}
-				back={{ href: "/studio/family", label: t(language, "family") }}
-			/>
-			{cards.length === 0 ? (
-				<p>{t(language, "outdatedNone")}</p>
-			) : (
-				<form
-					class="grid gap-5"
-					hx-post="/studio/family/pictures"
-					hx-disabled-elt="find button[type=submit]"
-					data-ticks
-				>
-					<TickAll language={language} />
-					<div class={GRID}>
-						{cards.map((card) => (
-							<CardPick card={card} name="concept" value={card.conceptId} checked={cards.length <= 8} />
-						))}
-					</div>
-					<SendTicked text="redrawTicked" disabled={!canDraw} language={language} />
-				</form>
-			)}
-		</Studio>
-	);
-}
-
-/** Ticks everything in the form, or nothing. */
-export function TickAll({ language }: { language: Language }) {
-	return (
-		<button
-			class="btn w-fit"
-			data-variant="ghost"
-			data-size="sm"
-			type="button"
-			data-tick-all={t(language, "tickAll")}
-			data-tick-none={t(language, "tickNone")}
-		>
-			{t(language, "tickAll")}
-		</button>
-	);
-}
-
-/** Sends what is ticked: the button says how many, and waits for one at least. */
-export function SendTicked({
-	text,
-	variant,
-	disabled = false,
-	language,
-	children,
-}: {
-	text: Text;
-	variant?: string;
-	disabled?: boolean;
-	language: Language;
-	children?: Node;
-}) {
-	return (
-		<div class="send-ticked">
-			<button
-				class="btn"
-				data-variant={variant}
-				type="submit"
-				disabled={disabled}
-				data-count={disabled ? undefined : t(language, text)}
-			>
-				{t(language, text, { count: "" }).replace(/\s*\(\)/, "")}
-			</button>
-			{children}
-		</div>
 	);
 }
 
@@ -417,8 +368,12 @@ export function PlacesPage({
 }) {
 	const { language, owner } = frame;
 	return (
-		<Studio frame={frame} title={t(language, "places")} at="/studio/places">
-			<Heading title={t(language, "places")} text={t(language, "placesText")}>
+		<Studio frame={frame} title={t(language, "places")} at="/studio/family">
+			<Heading
+				title={t(language, "places")}
+				text={t(language, "placesText")}
+				tabs={<FamilyTabs at="places" language={language} />}
+			>
 				{owner && (
 					<a class="btn" data-variant="outline" href="/studio/places/new">
 						<Icon name="add" />
@@ -464,7 +419,7 @@ export function PlacePage({
 	return (
 		<EditPage
 			frame={frame}
-			at="/studio/places"
+			at="/studio/family"
 			title={place?.name ?? t(language, "placeAdd")}
 			text={t(language, place === undefined ? "placesText" : "placeChangeText")}
 			back={{ href: "/studio/places", label: t(language, "places") }}
