@@ -3,13 +3,18 @@
 
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 import { MIGRATIONS } from "./migrations.ts";
 
 type Values = Record<string, SQLInputValue>;
 
 export class Database {
 	readonly #sqlite: DatabaseSync;
+	/**
+	 * What was read once, by its text: preparing a statement takes longer than running it, and a page runs the same few
+	 * many times. One that writes is not kept: it would hold on to the last picture it wrote.
+	 */
+	readonly #reads = new Map<string, StatementSync>();
 	#depth = 0;
 
 	/** Opens the file at `path`, made if it is not there, and brings it to `version`, the latest unless a test says. */
@@ -50,18 +55,23 @@ export class Database {
 		}
 	}
 
+	#read(sql: string): StatementSync {
+		const statement = this.#reads.get(sql) ?? this.#sqlite.prepare(sql);
+		this.#reads.set(sql, statement);
+		return statement;
+	}
+
 	/** Every row `sql` gives. */
 	all<T>(sql: string, values: Values = {}): T[] {
 		// Plain objects: SQLite's own have no prototype.
-		return this.#sqlite
-			.prepare(sql)
+		return this.#read(sql)
 			.all(values)
 			.map((row) => ({ ...row }) as T);
 	}
 
 	/** The first row `sql` gives, or `undefined`. */
 	get<T>(sql: string, values: Values = {}): T | undefined {
-		const row = this.#sqlite.prepare(sql).get(values);
+		const row = this.#read(sql).get(values);
 		return row === undefined ? undefined : ({ ...row } as T);
 	}
 
