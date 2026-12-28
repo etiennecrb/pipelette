@@ -1,6 +1,7 @@
 // French, as an adult speaks it to a young child. The rules are written for the case that costs the most, a wrong
 // picture in front of the child: a phrase they are not sure of matches nothing.
 
+import { lines } from "./french-lines.ts";
 import type { Clause, Order, SpeechRules, Word } from "./language.ts";
 
 /** Every definite article and possessive is one form: "tes chaussures" is "ses chaussures" said to the child. */
@@ -255,4 +256,7 @@ export const french: SpeechRules = {
 	orders,
 	links: new Set(["et"]),
 	frames: { first: "d’abord", second: "après" },
+	lines,
+	asked: (who) =>
+		`la boulangerie, le bus, et une carte où ${{ she: "elle", he: "il", they: "on" }[who]} fait du toboggan au parc`,
 };

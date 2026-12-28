@@ -560,6 +560,56 @@ test("what the assistant suggests for a person is dropped when it is not one a c
 	assert.deepEqual(fields, { bottom: "blue trousers" });
 });
 
+test("what someone asks for aloud is read without the names of the family, and by plain code when nobody answers", async () => {
+	const heard: string[] = [];
+	class Ear extends FakeAssistant {
+		override lines = async (said: string) => {
+			heard.push(said);
+			const scene = "{Adult_1} lit une histoire à {sibling_2}";
+			return { value: [{ said: scene, label: "lire une histoire à {sibling_2}", scene }], cost: 0 };
+		};
+	}
+	const SAID = "Alors, une carte où Mamie lit une histoire à bébé, et la boulangerie";
+	const { harness } = bench({ assistant: new Ear() });
+	const scene = "Mamie lit une histoire à Bébé";
+	assert.deepEqual(await harness.read(SAID), [{ said: scene, label: "lire une histoire à Bébé", scene }]);
+	assert.deepEqual(heard, ["Alors, une carte où {adult_1} lit une histoire à {sibling_2}, et la boulangerie"]);
+
+	const plainly = (lines: readonly { label: string }[]) => lines.map(({ label }) => label);
+	const down = new FakeAssistant();
+	down.lines = () => Promise.reject(new ProviderFailed("assistant.example", "unknown", "TimeoutError"));
+	const late = bench({ assistant: down });
+	assert.deepEqual(plainly(await late.harness.read(SAID)), ["lire une histoire à bébé", "boulangerie"]);
+	assert.doesNotMatch(late.logged.join(), /histoire|Mamie/, "what was said is in no log");
+	const silent = new FakeAssistant();
+	silent.lines = async () => ({ value: [], cost: 0 });
+	assert.deepEqual(plainly(await bench({ assistant: silent }).harness.read("la boulangerie")), ["boulangerie"]);
+	assert.deepEqual(plainly(await bench().harness.read("la boulangerie")), ["boulangerie"], "there is no assistant");
+	const dear = Object.assign(new FakeAssistant(), { highest: 5 });
+	assert.deepEqual(plainly(await bench({ assistant: dear }).harness.read("le bus")), ["bus"], "past the daily limit");
+});
+
+test("what cannot be drawn is told before it is sent, and nothing is written for it", () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer().provider });
+	const why = (label: string, wish?: string) => harness.refusal({ label, wish })?.text;
+	assert.equal(why("sauter"), undefined);
+	assert.equal(why("sauter", "elle saute dans une flaque"), undefined);
+	assert.equal(why("  "), "labelMissing");
+	assert.equal(why("a".repeat(61)), "labelTooLong");
+	assert.equal(why("se baigner", "elle est toute nue dans le bain"), "notDressed");
+	assert.equal(bench().harness.refusal({ label: "sauter" })?.text, "noImages");
+	assert.equal(bench({ images: images().provider }).harness.refusal({ label: "zébu" })?.text, "sceneNeeded");
+	assert.deepEqual(toReview(db), []);
+	assert.equal(db.get<{ count: number }>("SELECT count(*) AS count FROM concepts")?.count, 0);
+});
+
+test("another word of a card is judged as that card is: a child is no more drawn in the bath for it", () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer().provider });
+	const { id: conceptId } = keepConcept(db, { label: "bain", kind: "place", aliases: ["faire trempette"] }, "fr");
+	const why = (label: string) => harness.refusal({ label, conceptId, wish: "elle joue avec son canard" })?.text;
+	assert.deepEqual([why("bain"), why("faire trempette")], ["notDressed", "notDressed"]);
+});
+
 test("fix sends one picture and an instruction the app wrote, and links the result to it", async () => {
 	const [draw, look] = [images(), reviewer([checksBut("two_arms_two_hands")])];
 	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider });

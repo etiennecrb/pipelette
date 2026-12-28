@@ -16,6 +16,7 @@ import {
 	hasNoWords,
 	type Kind,
 	keepConcept,
+	labelOf,
 } from "../bank/bank.ts";
 import { type Bytes, keepPicture, modelPicture, type Picture, withoutMetadata } from "../bank/pictures.ts";
 import { Refused } from "../bank/refused.ts";
@@ -67,10 +68,11 @@ import {
 	starterPicture,
 	styleOf,
 } from "../recipe/recipes.ts";
-import { askedOf, keepWording, type Wording, withSentence } from "../recipe/wording.ts";
+import { askedOf, keepWording, type Wording, withoutNames, withSentence } from "../recipe/wording.ts";
 import { type Language, onOneLine } from "../shared/language.ts";
 import { ProviderFailed } from "../shared/request.ts";
-import type { SpokenLanguage } from "../shared/speech/index.ts";
+import { type SpokenLanguage, speech } from "../shared/speech/index.ts";
+import type { Line } from "../shared/speech/language.ts";
 import { type Advice, type Assistant, type Draft, NOTE_MAX, TRANSLATED_MAX } from "./assistant.ts";
 import {
 	type Batch,
@@ -326,6 +328,33 @@ export class Harness {
 		return { remarks, advice };
 	}
 
+	/**
+	 * The cards someone asks for aloud, in one go. The assistant tells them from the hesitations, without the names of the
+	 * family. When it gives no answer in time plain code reads them: they are looked over before anything is drawn.
+	 */
+	async read(said: string): Promise<Line[]> {
+		const { assistant } = this;
+		const language = this.#language();
+		const { text, named } = withoutNames(this.#db, said);
+		if (assistant !== undefined) {
+			try {
+				const { value } = await this.#spending.pay("writer", assistant.model, assistant.highest, () =>
+					assistant.lines(text, language),
+				);
+				if (value.length > 0) {
+					return value.map((line) => ({
+						said: named(line.said),
+						label: named(line.label),
+						...(line.scene === undefined ? {} : { scene: named(line.scene) }),
+					}));
+				}
+			} catch (error) {
+				this.#log("plain code read what was said", error);
+			}
+		}
+		return speech(language).lines(said);
+	}
+
 	/** Finds what a concept is and the ways one says it, on its card too, when nobody has said. A failure changes nothing. */
 	async findWords(conceptId: number): Promise<void> {
 		const { assistant } = this;
@@ -398,26 +427,29 @@ export class Harness {
 		return sceneOf(label, withPlace(scene, keepPlace(db, language, place)), withCharacter).text;
 	}
 
-	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
-	order({ label, conceptId, by, wish, photo, company = {}, ...given }: Order): number {
+	/** What an order comes to, or the refusal of one that cannot be drawn, before anything of it is written. */
+	#plan({ label, conceptId, wish, photo, company = {}, ...given }: Omit<Order, "by">) {
 		const db = this.#db;
 		const language = this.#language();
-		const asked = wish === undefined ? undefined : this.#asked(label, wish);
+		labelOf(label, language);
+		const known = conceptId === undefined ? findConcept(db, label, language) : conceptOf(db, conceptId);
+		// Another word of a card asks for a picture of that card: it is judged, and drawn, by the card's own.
+		const word = known?.label ?? label;
+		const asked = wish === undefined ? undefined : this.#asked(word, wish);
 		// Without a writer, what a person has in mind is the scene.
 		const scene =
 			asked === undefined || this.writer !== undefined
 				? given.scene
-				: { text: asked, withCharacter: !neverWithAChild(label) };
+				: { text: asked, withCharacter: !neverWithAChild(word) };
 		// A person who wrote the scene, or gave the photo, has the idea already.
 		const alone = scene !== undefined || photo !== undefined || asked !== undefined;
 		const wanted = given.wanted ?? (alone ? 1 : this.ideas);
 		const recipe = this.#ready(wanted);
-		const starter = starterFor([label], language);
-		const known = conceptId === undefined ? findConcept(db, label, language) : conceptOf(db, conceptId);
+		const starter = starterFor([word, label], language);
 		const last = known === undefined ? undefined : currentScene(db, known.id);
 		let chosen: Scene | undefined;
 		if (scene !== undefined) {
-			chosen = sceneOf(label, scene.text, scene.withCharacter);
+			chosen = sceneOf(word, scene.text, scene.withCharacter);
 		} else if (asked !== undefined) {
 			chosen = undefined;
 		} else if (last !== undefined && (photo === undefined || !last.withCharacter)) {
@@ -433,8 +465,8 @@ export class Harness {
 		const latest = known === undefined ? undefined : batchesOf(db, known.id)[0];
 		const stillAbstract = !alone && known?.kind === "core";
 		const suggested = stillAbstract && latest !== undefined && isSuggestion(latest) ? latest : undefined;
-		const sibling = this.#siblingFor(label, company);
-		const adult = this.#adultFor(label, company);
+		const sibling = this.#siblingFor(word, company);
+		const adult = this.#adultFor(word, company);
 		if (chosen !== undefined && scene === undefined && this.writer !== undefined) {
 			// A scene for the child alone is not one for two.
 			const missing =
@@ -443,13 +475,37 @@ export class Harness {
 			chosen = missing ? undefined : chosen;
 		}
 		const cleanPhoto = photo === undefined ? undefined : withoutMetadata(photo);
+		return { word, asked, scene, wanted, recipe, starter, known, chosen, suggested, sibling, adult, cleanPhoto };
+	}
+
+	/** Why an order would be refused, or `undefined`: a person is told before they send it, with others. */
+	refusal(order: Omit<Order, "by">): Refused | undefined {
+		try {
+			this.#plan(order);
+			return undefined;
+		} catch (error) {
+			if (error instanceof Refused) {
+				return error;
+			}
+			throw error;
+		}
+	}
+
+	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
+	order({ by, ...order }: Order): number {
+		const db = this.#db;
+		const language = this.#language();
+		const { company = {} } = order;
+		const { word, asked, scene, wanted, recipe, starter, known, suggested, sibling, adult, cleanPhoto, ...plan } =
+			this.#plan(order);
+		let { chosen } = plan;
 		const id = db.transaction(() => {
 			const concept =
-				known ?? keepConcept(db, { label, kind: starter?.kind, aliases: starter?.aliases ?? [] }, language);
+				known ?? keepConcept(db, { label: word, kind: starter?.kind, aliases: starter?.aliases ?? [] }, language);
 			const source = scene === undefined ? "starter" : "person";
 			if (chosen !== undefined) {
 				const text = scene === undefined ? this.#joined(chosen, { adult, sibling }) : chosen.text;
-				chosen = { ...chosen, text: this.#accompanied(text, label, company) };
+				chosen = { ...chosen, text: this.#accompanied(text, word, company) };
 			}
 			const photoId =
 				cleanPhoto === undefined
