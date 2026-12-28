@@ -70,33 +70,6 @@ input[type="range"].input {
 	@apply flex flex-row flex-wrap justify-end gap-2;
 }
 
-/* A long explanation wraps, and takes no room while nobody reads it. */
-[data-tooltip]:not(:hover, :focus-visible)::before {
-	display: none;
-}
-[data-tooltip]:is(:hover, :focus-visible)::before {
-	width: max-content;
-	max-width: min(17rem, 60vw);
-	text-align: start;
-	white-space: normal;
-	line-height: 1.45;
-	font-weight: 400;
-}
-/* On a phone, a tip opens along the bottom: beside its button, it would leave the screen. */
-@media (width < 48rem) {
-	[data-tooltip]:is(:hover, :focus-visible)::before {
-		position: fixed;
-		inset: auto 1rem 1rem;
-		width: auto;
-		max-width: none;
-		margin: 0;
-		translate: none;
-	}
-}
-.tip {
-	@apply inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50;
-}
-
 /* The studio's own pieces. In this layer, a utility on one of them wins. */
 @layer components {
 	/* A picture on its own piece of paper, with its word. */
@@ -105,6 +78,10 @@ input[type="range"].input {
 	}
 	a.tile {
 		@apply outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring;
+	}
+	/* Two tiles side by side on a phone are narrow: what a button says there goes on two lines rather than out of it. */
+	.tile .btn {
+		@apply h-auto min-h-9 min-w-0 whitespace-normal;
 	}
 	.tile-word {
 		@apply flex min-h-10 items-center justify-center px-1 pt-1 text-center text-sm leading-tight font-semibold text-balance break-words;
@@ -142,6 +119,13 @@ input[type="range"].input {
 		}
 		& > button {
 			@apply absolute end-2 top-2;
+		}
+		&[data-small] > label {
+			@apply h-14 flex-row rounded-lg border text-sm;
+
+			&:has(img:not([hidden])) {
+				@apply h-44;
+			}
 		}
 	}
 
@@ -216,20 +200,9 @@ input[type="range"].input {
 		}
 	}
 
-	/* What most people never need to open. */
-	.fold {
-		& > summary {
-			@apply -ms-1 cursor-pointer gap-1.5 rounded-md py-1 pe-2 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50;
-		}
-		& > summary :where(svg) {
-			@apply text-muted-foreground transition-transform motion-reduce:transition-none;
-		}
-		&[open] > summary :where(svg) {
-			rotate: 90deg;
-		}
-		& > div {
-			@apply pt-3 pb-4;
-		}
+	/* A small picture that opens in full, with its words beside it. */
+	.thumb {
+		@apply inline-flex w-fit text-start cursor-pointer items-center gap-2.5 rounded-lg pe-2 text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50;
 	}
 
 	/* What the day has cost, at the foot of the menu. */
@@ -259,7 +232,7 @@ input[type="range"].input {
 		@apply flex w-full flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card p-1.5 has-[input[type=text]:focus-visible]:border-ring has-[input[type=text]:focus-visible]:ring-[3px] has-[input[type=text]:focus-visible]:ring-ring/50;
 
 		& > input {
-			@apply h-7 min-w-32 flex-1 bg-transparent px-1.5 text-sm outline-none placeholder:text-muted-foreground;
+			@apply h-7 min-w-48 flex-1 bg-transparent px-1.5 text-sm outline-none placeholder:text-muted-foreground;
 		}
 	}
 	.word-chip {
@@ -317,7 +290,7 @@ input[type="range"].input {
 	.sheet-paper {
 		@apply rounded-xl bg-card p-4 shadow-xs sm:p-5;
 	}
-	/* One way to change a card's picture: what it does, under its name. */
+	/* One way to go on from a picture: what it does, under its name. */
 	.way {
 		@apply flex w-full cursor-pointer items-start gap-3.5 rounded-xl bg-card p-3.5 text-start shadow-xs outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-60;
 

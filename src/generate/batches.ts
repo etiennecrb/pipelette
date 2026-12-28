@@ -168,11 +168,16 @@ export function candidateOfPicture(db: Database, pictureId: number): Candidate |
 	return row === undefined ? undefined : candidate(row);
 }
 
+const DRAWN = `${CANDIDATE} WHERE state IN ('drawn', 'ready', 'deleted')`;
+
 /** Every candidate that got a picture, one deleted since included, the latest first. */
 export function drawnCandidates(db: Database): Candidate[] {
-	return db
-		.all<CandidateRecord>(`${CANDIDATE} WHERE state IN ('drawn', 'ready', 'deleted') ORDER BY id DESC`)
-		.map(candidate);
+	return db.all<CandidateRecord>(`${DRAWN} ORDER BY id DESC`).map(candidate);
+}
+
+export function drawnCandidate(db: Database, id: number): Candidate | undefined {
+	const row = db.get<CandidateRecord>(`${DRAWN} AND id = :id`, { id });
+	return row === undefined ? undefined : candidate(row);
 }
 
 /** The last batch of a concept from which someone added a picture to the bank: what came before waits for nobody. */

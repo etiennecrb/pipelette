@@ -6,6 +6,7 @@ import { activeCards, addCard, keepConcept } from "../../bank/bank.ts";
 import { keepPicture, pictureOf, readPicture } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
 import { chooseCharacter, draftBatches, draftOf, keepScene } from "../../generate/batches.ts";
+import { PROPOSALS } from "../../generate/harness.ts";
 import { outdatedCards } from "../../generate/likeness.ts";
 import { slotsOf } from "../../generate/slots.ts";
 import { t } from "../../i18n.ts";
@@ -39,7 +40,6 @@ import {
 	starterRecipe,
 	useStarterRecipe,
 } from "../../recipe/recipes.ts";
-import { keptFrom, shownIn } from "../../recipe/wording.ts";
 import { MessagePage } from "../../ui/message.tsx";
 import {
 	ChildPage,
@@ -76,7 +76,7 @@ const PEOPLE = Object.fromEntries(ROLES.map((role) => [ROLE_PATH[role], role])) 
 
 export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: string): void {
 	const { db, harness, spending } = services;
-	const { spoken, frameOf, shownPicture, batchView, isStarted, starterView } = pagesOf(services);
+	const { spoken, shown, kept, frameOf, shownPicture, batchView, isStarted, starterView } = pagesOf(services);
 	const canDraw = harness.images !== undefined;
 	const assistant = harness.assistant !== undefined;
 
@@ -94,10 +94,6 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	};
 	app.use("/studio", first);
 	app.use("/studio/*", first);
-
-	/** A text the app keeps, as the person reads it, and what they sent, as the app keeps it. */
-	const shown = (c: Context, text: string) => shownIn(db, c.get("language"), text);
-	const kept = (c: Context, text: string) => keptFrom(db, c.get("language"), text);
 
 	const childShown = (c: Context, child: Child) => childWith(child, (text) => shown(c, text));
 	const relativesShown = (c: Context, people: readonly Relative[]) => relativesWith(people, (text) => shown(c, text));
@@ -356,13 +352,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		const { character } = recipeNow();
 		return page(
 			c,
-			<ChildPage
-				frame={frameOf(c)}
-				child={childShown(c, character)}
-				isNew={false}
-				assistant={assistant}
-				imagesHost={canDraw ? imagesHost : undefined}
-			/>,
+			<ChildPage frame={frameOf(c)} child={childShown(c, character)} isNew={false} assistant={assistant} />,
 		);
 	});
 
@@ -393,7 +383,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			swimsuit: field(form, "swimsuit"),
 		});
 		const drawing = await fileOf(form, "drawing");
-		const action = t(language, isNew ? "childDraw" : "save");
+		const action = isNew ? t(language, "childDraw", { count: PROPOSALS }) : t(language, "save");
 		const answer = await checkedOnce(c, form, "child", fieldsOf(form, "child"), action);
 		if (answer !== undefined) {
 			return answer;
@@ -401,7 +391,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		const other = (name: (typeof PORTRAYED)[number]) =>
 			englishOf(db, child[name]) !== englishOf(db, now?.character[name] ?? "");
 		const portrait = field(form, "portrait");
-		if (!isNew && portrait === "" && (drawing !== undefined || PORTRAYED.some(other))) {
+		if (!isNew && portrait === "" && PORTRAYED.some(other)) {
 			return c.html(<PortraitChoice canDraw={canDraw} language={language} />);
 		}
 		const { adults = [], siblings = [] } = now?.character ?? {};

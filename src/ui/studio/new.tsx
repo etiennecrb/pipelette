@@ -10,7 +10,7 @@ import type { Family } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
-import { Check, Field, FilePick, Fold, type Frame, Heading, Notice, Studio } from "./layout.tsx";
+import { Check, Field, FilePick, type Frame, Heading, Notice, SectionHead, Studio } from "./layout.tsx";
 import { WhoChips } from "./review.tsx";
 
 const TABS = [
@@ -156,13 +156,13 @@ export function NewPage({
 						</Field>
 						<WhoChips who="adult" family={family} language={language} />
 						<WhoChips who="sibling" family={family} language={language} />
-						<Fold title={t(language, "photo")}>
-							<div class="grid gap-3">
-								<p class="text-sm text-muted-foreground">{t(language, "photoWhy")}</p>
-								<FilePick name="photo" label={t(language, "photoPick")} language={language} />
-								<p class="text-sm text-muted-foreground">{t(language, "photoGoes", { host: imagesHost })}</p>
-							</div>
-						</Fold>
+						<Field
+							id="photo"
+							label={t(language, "photo")}
+							hint={`${t(language, "photoWhy")} ${t(language, "photoGoes", { host: imagesHost })}`}
+						>
+							<FilePick name="photo" label={t(language, "photoPick")} small language={language} />
+						</Field>
 						<button class="btn order-send w-fit max-sm:w-full" type="submit">
 							<Icon name="retouch" />
 							{t(language, "generate")}
@@ -173,8 +173,7 @@ export function NewPage({
 				)}
 				{unmatched.length > 0 && (
 					<section class="grid gap-2">
-						<h2 class="font-semibold">{t(language, "unmatched")}</h2>
-						<p class="text-sm text-muted-foreground">{t(language, "unmatchedText")}</p>
+						<SectionHead title={t(language, "unmatched")} text={t(language, "unmatchedText")} small />
 						<ul class="-mx-2 grid">
 							{unmatched.map(({ id, text }) => (
 								<li class="flex items-center rounded-md hover:bg-card">

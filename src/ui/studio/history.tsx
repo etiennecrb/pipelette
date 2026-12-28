@@ -3,9 +3,9 @@ import { OUTCOMES, type Outcome, type Past } from "../../generate/history.ts";
 import { type Text, t } from "../../i18n.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { PictureView, type Shown } from "../picture.tsx";
-import { Empty } from "./bank.tsx";
-import { Fold, type Frame, Heading, Studio } from "./layout.tsx";
-import { defectName, Flags, NoPicture } from "./review.tsx";
+import { Empty, GRID } from "./bank.tsx";
+import { type Frame, Heading, Studio } from "./layout.tsx";
+import { defectName, Flags, NoPicture, withFaults } from "./review.tsx";
 
 const OUTCOME_TEXT = {
 	kept: "outcomeKept",
@@ -16,49 +16,81 @@ const OUTCOME_TEXT = {
 	deleted: "outcomeDeleted",
 } as const satisfies Record<Outcome, Text>;
 
-export type PastView = Past & { shown: Shown | undefined; scene: string | undefined };
+export type PastView = Past & { shown: Shown | undefined };
+
+const labelOf = ({ concept }: Past, language: Language) => concept?.label ?? t(language, "characterProposals");
+
+/** What became of a picture, and what it was rejected or drawn again for. */
+function outcomeOf({ outcome, defects }: Past, language: Language): string {
+	return withFaults(OUTCOME_TEXT[outcome], outcome === "rejected" || outcome === "aside" ? defects : [], language);
+}
 
 function PastPicture({ past, language }: { past: PastView; language: Language }) {
-	const { id, outcome, reason, concept, draftId, shown, scene, model, drawnAt, prompt } = past;
-	const label = concept?.label ?? t(language, "characterProposals");
+	return past.shown === undefined ? (
+		<NoPicture candidate={past} language={language} />
+	) : (
+		<PictureView shown={past.shown} label={labelOf(past, language)} from="/studio" />
+	);
+}
+
+/** One picture among all of them: what it is, what became of it, and the way to the rest. */
+function PastTile({ past, language }: { past: PastView; language: Language }) {
+	const { id, outcome } = past;
+	return (
+		<a class="tile" href={`/studio/history/${id}`} data-outcome={outcome}>
+			<PastPicture past={past} language={language} />
+			<span class="tile-word">{labelOf(past, language)}</span>
+			<span class="block px-1 pb-1 text-center text-xs text-muted-foreground">{outcomeOf(past, language)}</span>
+		</a>
+	);
+}
+
+/** One picture of all of them: what was found in it, what was asked for, and the whole request. */
+export function PastPage({ frame, past, scene }: { frame: Frame; past: PastView; scene: string | undefined }) {
+	const { language } = frame;
+	const { model, drawnAt, prompt, concept, draftId } = past;
+	const label = labelOf(past, language);
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long", timeStyle: "short" });
 	return (
-		<article class="grid content-start gap-3" data-outcome={outcome}>
-			{shown === undefined ? (
-				<NoPicture candidate={past} language={language} />
-			) : (
-				<a class="tile" href={`/studio/pictures/${shown.pictureId}`} aria-label={t(language, "candidate", { id })}>
-					<PictureView shown={shown} label={label} from="/studio" />
-				</a>
-			)}
-			<div>
-				<h2 class="font-medium">
-					<a class="hover:underline" href={concept ? `/studio/concepts/${concept.id}` : `/studio/drafts/${draftId}`}>
-						{label}
-					</a>
-				</h2>
-				<p class="text-sm text-muted-foreground">
-					{reason === null
-						? t(language, OUTCOME_TEXT[outcome])
-						: t(language, "rejectedFor", { reason: defectName(reason, language) })}
-				</p>
-			</div>
-			<Flags candidate={past} language={language} />
-			<Fold title={t(language, "howMade")}>
-				<div class="grid gap-3 text-sm">
-					{scene !== undefined && <p>{scene}</p>}
-					<p class="text-muted-foreground">
-						{drawnAt !== null && `${day.format(new Date(drawnAt))}. `}
-						{model !== null && t(language, "madeBy", { model })}
-					</p>
-					{prompt !== null && (
-						<pre class="max-h-64 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap" tabindex={0}>
-							{prompt}
-						</pre>
-					)}
+		<Studio frame={frame} title={label} at="/studio/history">
+			<Heading
+				title={label}
+				text={outcomeOf(past, language)}
+				back={{ href: "/studio/history", label: t(language, "history") }}
+			/>
+			<div class="grid items-start gap-8 md:grid-cols-2 lg:gap-12">
+				<div class="tile">
+					<PastPicture past={past} language={language} />
 				</div>
-			</Fold>
-		</article>
+				<div class="grid gap-6">
+					<Flags candidate={past} language={language} />
+					{scene !== undefined && (
+						<section class="grid gap-1.5">
+							<h2 class="font-semibold">{t(language, "wasAsked")}</h2>
+							<p>{scene}</p>
+						</section>
+					)}
+					{model !== null && drawnAt !== null && (
+						<p class="text-sm text-muted-foreground">
+							{t(language, "pastMade", { model, day: day.format(new Date(drawnAt)) })}
+						</p>
+					)}
+					<a
+						class="btn w-fit"
+						data-variant="outline"
+						href={concept === undefined ? `/studio/drafts/${draftId}` : `/studio/concepts/${concept.id}`}
+					>
+						{concept === undefined ? t(language, "pastPortraits") : t(language, "pastConcept", { label })}
+					</a>
+				</div>
+			</div>
+			{prompt !== null && (
+				<section class="mt-10 grid gap-3">
+					<h2 class="font-semibold">{t(language, "pastPrompt")}</h2>
+					<p class="max-w-prose text-sm whitespace-pre-wrap text-muted-foreground">{prompt}</p>
+				</section>
+			)}
+		</Studio>
 	);
 }
 
@@ -92,30 +124,29 @@ export function HistoryPage({
 	};
 	return (
 		<Studio frame={frame} title={t(language, "history")} at="/studio/history">
-			<Heading title={t(language, "history")} tip={t(language, "historyTip")}>
-				{total > 0 && (
-					<form
-						class="flex gap-2 max-sm:w-full max-sm:flex-col"
-						method="get"
-						action="/studio/history"
-						hx-get="/studio/history"
-						hx-target="#history"
-						hx-select="#history"
-						hx-swap="outerHTML"
-						hx-replace-url="true"
-						hx-trigger="change, submit"
-					>
-						<select class="select max-sm:w-full" name="outcome" aria-label={t(language, "outcome")}>
-							<option value="">{t(language, "outcomeAll")}</option>
-							{OUTCOMES.map((one) => option(one, t(language, OUTCOME_TEXT[one]), one === outcome))}
-						</select>
-						<select class="select max-sm:w-full" name="defect" aria-label={t(language, "fault")}>
-							<option value="">{t(language, "faultAll")}</option>
-							{DEFECTS.map((one) => option(one, defectName(one, language), one === defect))}
-						</select>
-					</form>
-				)}
-			</Heading>
+			<Heading title={t(language, "history")} text={t(language, "historyText")} />
+			{total > 0 && (
+				<form
+					class="mb-6 flex gap-2 max-sm:flex-col"
+					method="get"
+					action="/studio/history"
+					hx-get="/studio/history"
+					hx-target="#history"
+					hx-select="#history"
+					hx-swap="outerHTML"
+					hx-replace-url="true"
+					hx-trigger="change, submit"
+				>
+					<select class="select max-sm:w-full" name="outcome" aria-label={t(language, "outcome")}>
+						<option value="">{t(language, "outcomeAll")}</option>
+						{OUTCOMES.map((one) => option(one, t(language, OUTCOME_TEXT[one]), one === outcome))}
+					</select>
+					<select class="select max-sm:w-full" name="defect" aria-label={t(language, "fault")}>
+						<option value="">{t(language, "faultAll")}</option>
+						{DEFECTS.map((one) => option(one, defectName(one, language), one === defect))}
+					</select>
+				</form>
+			)}
 			{total === 0 ? (
 				<Empty title={t(language, "bankEmptyTitle")} text={t(language, "historyEmpty")}>
 					<a class="btn" href="/studio/new">
@@ -127,9 +158,9 @@ export function HistoryPage({
 					{pictures.length === 0 ? (
 						<p class="py-16 text-center text-muted-foreground">{t(language, "historyNothing")}</p>
 					) : (
-						<div class="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+						<div class={GRID}>
 							{pictures.map((past) => (
-								<PastPicture past={past} language={language} />
+								<PastTile past={past} language={language} />
 							))}
 						</div>
 					)}

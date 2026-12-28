@@ -38,24 +38,26 @@ import {
 	openBatches,
 	reconsider,
 	reject,
+	sceneById,
 	toReview,
 } from "../../generate/batches.ts";
 import { type Defect, isDefect } from "../../generate/checks.ts";
-import { isOutcome, type Outcome, pastPictures } from "../../generate/history.ts";
+import { isOutcome, type Outcome, pastPicture, pastPictures } from "../../generate/history.ts";
 import { canRefresh, cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
 import { slotsOf } from "../../generate/slots.ts";
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
-import { keptFrom, shownIn } from "../../recipe/wording.ts";
+import { sceneRead } from "../../recipe/wording.ts";
 import { isLanguage } from "../../shared/language.ts";
 import { compared, isSpokenLanguage } from "../../shared/speech/index.ts";
 import { BankPage, CardPage, type CardWays } from "../../ui/studio/bank.tsx";
-import { HistoryPage } from "../../ui/studio/history.tsx";
+import { HistoryPage, PastPage } from "../../ui/studio/history.tsx";
 import { Waiting as WaitingCount } from "../../ui/studio/layout.tsx";
 import { Known, NewPage, UploadPage } from "../../ui/studio/new.tsx";
 import { PrintPage, PrintSheet, type ProviderLine, SettingsPage } from "../../ui/studio/others.tsx";
 import {
+	Actions,
 	Around,
 	Batches,
 	BatchHead,
@@ -66,19 +68,7 @@ import {
 	type Waiting,
 	WaitingList,
 } from "../../ui/studio/review.tsx";
-import {
-	type Context,
-	type Env,
-	field,
-	fileOf,
-	goTo,
-	idOf,
-	ownerOnly,
-	page,
-	reload,
-	saved,
-	sendPicture,
-} from "../http.ts";
+import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, reload, sendPicture } from "../http.ts";
 import type { Services } from "../services.ts";
 import { familyRoutes } from "./family.tsx";
 import { formOf, listOf, pagesOf, short, versionOf } from "./pages.ts";
@@ -115,7 +105,7 @@ function cropFrom(form: Record<string, unknown>, shown: { width: number; height:
 
 export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unmatched): void {
 	const { db, harness, spending, providers } = services;
-	const { spoken, frameOf, shownPicture, sceneWords, batchView, reviewOf, companyIn } = pagesOf(services);
+	const { spoken, shown, kept, frameOf, shownPicture, batchView, reviewOf, companyIn } = pagesOf(services);
 
 	familyRoutes(app, services, imagesHost(providers.images));
 
@@ -179,6 +169,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 			known: origin !== undefined,
 			shows: cardFits(db, card, spoken(c)) ? today : "before",
 			waiting: toReview(db).some(({ id }) => id === card.conceptId) ? undecided : 0,
+			more: harness.moreFor(card.conceptId),
 			canDraw: harness.images !== undefined,
 			family: currentRecipe(db)?.character ?? NOBODY,
 		};
@@ -189,16 +180,8 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		if (card === undefined) {
 			return c.notFound();
 		}
-		const made = card.candidateId === null ? undefined : candidateOf(db, card.candidateId);
-		const origin =
-			made === undefined
-				? undefined
-				: { provider: made.provider ?? "", model: made.model ?? "", prompt: made.prompt ?? "" };
 		const earlier = earlierCards(db, card.conceptId).filter(({ id }) => id !== card.id);
-		return page(
-			c,
-			<CardPage frame={frameOf(c)} card={card} earlier={earlier} origin={origin} ways={waysOf(c, card)} />,
-		);
+		return page(c, <CardPage frame={frameOf(c)} card={card} earlier={earlier} ways={waysOf(c, card)} />);
 	});
 
 	app.post("/studio/cards/:id/words", async (c) => {
@@ -212,7 +195,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 				changeKind(db, card.conceptId, kind);
 			}
 		});
-		return saved(c);
+		return reload(c);
 	});
 
 	app.post("/studio/cards/:id/crop", async (c) => {
@@ -380,7 +363,6 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 				pictures={(whole ? found : found.slice(0, HISTORY_FIRST)).map((past) => ({
 					...past,
 					shown: shownPicture(past.pictureId),
-					scene: sceneWords(past.sceneId, c.get("language")),
 				}))}
 				total={all.length}
 				{...chosen}
@@ -390,16 +372,33 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		);
 	});
 
+	app.get("/studio/history/:id", (c) => {
+		const past = pastPicture(db, idOf(c.req.param("id")) ?? 0);
+		if (past === undefined) {
+			return c.notFound();
+		}
+		const scene = sceneById(db, past.sceneId ?? 0);
+		return page(
+			c,
+			<PastPage
+				frame={frameOf(c)}
+				past={{ ...past, shown: shownPicture(past.pictureId) }}
+				scene={scene && sceneRead(db, c.get("language"), scene.text)}
+			/>,
+		);
+	});
+
 	app.get("/studio/concepts/:id", (c) => {
 		const concept = conceptOf(db, idOf(c.req.param("id")) ?? 0);
 		if (concept === undefined) {
 			return c.notFound();
 		}
+		const view = reviewOf(concept, c.get("language"));
 		return page(
 			c,
 			<ReviewPage
 				frame={frameOf(c)}
-				view={reviewOf(concept, c.get("language"))}
+				view={view}
 				closest={closestCards(db, concept, spoken(c))}
 				family={currentRecipe(db)?.character ?? NOBODY}
 				added={c.req.query("added") === "1"}
@@ -447,6 +446,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 					.map((slot) => (
 						<SlotView slot={slot} view={view} language={language} oob />
 					))}
+				<Actions view={view} language={language} oob />
 				<Around frame={frameOf(c)} view={view} />
 			</>,
 		);
@@ -599,7 +599,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 			<SettingsPage
 				frame={frameOf(c)}
 				settings={c.get("settings")}
-				style={recipe && shownIn(db, language, recipe.style)}
+				style={recipe && shown(c, recipe.style)}
 				providers={[
 					line("serviceImages", images),
 					line("serviceWriter", writer),
@@ -609,8 +609,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 				]}
 				hearsAt={typeof transcription === "object" ? hostOf(transcription) : undefined}
 				meansAt={typeof matcher === "object" ? hostOf(matcher) : undefined}
-				today={spending.today()}
-				days={spending.days(14)}
+				days={spending.days(7)}
 			/>,
 		);
 	});
@@ -625,7 +624,7 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 			.map((word) => word.trim())
 			.filter((word) => word !== "")
 			.slice(0, QUICK_BUTTONS_MAX);
-		const style = form.style === undefined ? undefined : styleOf(keptFrom(db, c.get("language"), field(form, "style")));
+		const style = form.style === undefined ? undefined : styleOf(kept(c, field(form, "style")));
 		try {
 			db.transaction(() => {
 				changeSettings(db, {

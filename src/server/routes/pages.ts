@@ -2,19 +2,11 @@
 
 import { createHash } from "node:crypto";
 import { activeCard, activeCards, type Concept } from "../../bank/bank.ts";
-import {
-	type Batch,
-	batchesOf,
-	type Candidate,
-	candidateOf,
-	candidatesOf,
-	sceneById,
-	toReview,
-} from "../../generate/batches.ts";
+import { type Batch, batchesOf, type Candidate, candidateOf, candidatesOf, toReview } from "../../generate/batches.ts";
 import { starterFits } from "../../generate/likeness.ts";
 import { type Slot, slotsOf } from "../../generate/slots.ts";
 import { currentRecipe, starterConcepts } from "../../recipe/recipes.ts";
-import { sceneRead } from "../../recipe/wording.ts";
+import { keptFrom, sceneRead, shownIn } from "../../recipe/wording.ts";
 import type { Language } from "../../shared/language.ts";
 import { compared } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
@@ -43,6 +35,10 @@ export const versionOf = ({ step, shot, earlier }: Slot): string =>
 export function pagesOf({ db, harness, spending, providers }: Services) {
 	const spoken = (c: Context) => c.get("settings").spokenLanguage;
 
+	/** A text the app keeps, as the person reads it, and what they sent, as the app keeps it. */
+	const shown = (c: Context, text: string) => shownIn(db, c.get("language"), text);
+	const kept = (c: Context, text: string) => keptFrom(db, c.get("language"), text);
+
 	const frameOf = (c: Context): Frame => ({
 		language: c.get("language"),
 		appName: c.get("settings").appName,
@@ -59,11 +55,6 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		return db.get<Shown>("SELECT id AS pictureId, width, height FROM pictures WHERE id = :id", { id });
 	}
 
-	const sceneWords = (sceneId: number | null, language: Language): string | undefined => {
-		const scene = sceneId === null ? undefined : sceneById(db, sceneId);
-		return scene === undefined ? undefined : sceneRead(db, language, scene.text);
-	};
-
 	function batchView(batch: Batch, language: Language): BatchView {
 		const from = batch.modelId ?? (batch.parentId === null ? null : candidateOf(db, batch.parentId)?.pictureId);
 		return {
@@ -71,10 +62,6 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 			candidates: candidatesOf(db, batch.id).map((candidate: Candidate) => ({
 				...candidate,
 				shown: shownPicture(candidate.pictureId),
-				// Only when the page shows it: a list that asks every two seconds does not.
-				get words() {
-					return sceneWords(candidate.sceneId, language);
-				},
 			})),
 			asked: batch.asked === null ? undefined : sceneRead(db, language, batch.asked),
 			before: shownPicture(from),
@@ -97,7 +84,7 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 			concept,
 			card: activeCard(db, concept.id),
 			batches,
-			otherIdeas: harness.hasOtherIdeas(concept.id),
+			more: harness.moreFor(concept.id),
 			hasPhoto: batches.some(({ batch }) => batch.photoId !== null),
 			canDraw: harness.images !== undefined && isStarted(),
 			waiting: toReview(db).some(({ id }) => id === concept.id),
@@ -126,5 +113,5 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		sibling: idOf(listOf(form, "sibling")[0]),
 	});
 
-	return { spoken, frameOf, shownPicture, sceneWords, batchView, isStarted, reviewOf, starterView, companyIn };
+	return { spoken, shown, kept, frameOf, shownPicture, batchView, isStarted, reviewOf, starterView, companyIn };
 }
