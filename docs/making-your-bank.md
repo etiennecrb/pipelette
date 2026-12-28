@@ -129,10 +129,10 @@ What was said in front of the child without finding a card is proposed in **Add 
 
 **Show to the child**, in the middle of the menu, is the page the child looks at. Its address is `/live`: open it on a tablet, propped up in front of the child.
 
-- **Hold to talk**, speak, let go. The space bar and Enter do the same while they are held. One to three pictures appear, in the order spoken, and stay until others replace them or someone taps them.
+- **Hold to talk**, speak once the button is red, let go. The space bar and Enter do the same while they are held. One to three pictures appear, in the order spoken, and stay until others replace them or someone taps them.
 - **Favourites** and **Search** need no microphone: tap a card there, and it shows at once. They close by themselves, so that the child sees that one picture and no other. The favourites start as "manger", "boire", "dormir" and "toilettes", four of the ideas: each appears once its card is in the bank. The owner changes them on the **Settings** page.
 - "D'abord on se lave les mains, après on mange" shows two frames.
-- "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing.
+- "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing, and the line under the button says **No results**.
 - **Continuous listening** has to be allowed by the owner. It sends only the stretches with speech, shows that it is on, and stops after ten quiet minutes.
 
 **Print**, once you have selected cards in the bank, makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.

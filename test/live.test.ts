@@ -197,6 +197,17 @@ test("the page has the family's favourites, a way back to the studio, and no con
 	assert.match(await page(), /id="listen"/);
 });
 
+test("the button says what it does under it, where the app says the rest, and names its key as a key", async () => {
+	const { app } = await start("");
+	const page = await (await app.request("/live", { headers: { "accept-language": "en" } })).text();
+	const [picture = "", controls = ""] = page.split('class="live-controls"');
+	const [, button = ""] = /<button id="talk"[^>]* aria-label="Hold to talk"[^>]*>(.*?)<\/button>/s.exec(controls) ?? [];
+	assert.match(button, /^<svg.*<\/svg>$/s, "the button is the microphone alone");
+	assert.match(controls, />Hold to talk<.*<kbd class="kbd"[^>]*>Space<\/kbd>.*>Release to show</s);
+	assert.match(controls, /<p id="status"[^>]* role="status"/);
+	assert.doesNotMatch(picture, /role="status"/, "no word comes beside the picture's");
+});
+
 test("no picture is beside the one shown: the favourites wait in a closed menu, and without any there is no menu", async () => {
 	const { app, db } = await start("");
 	const page = async () => await (await app.request("/live", { headers: { "accept-language": "en" } })).text();

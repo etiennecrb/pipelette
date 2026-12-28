@@ -773,6 +773,43 @@ async function display() {
 	const live = { tablet: TABLET, phone: WIDTHS.phone };
 	await shoot("30-live", live);
 	await page.setViewportSize(TABLET);
+	// The button says what it does, and what goes on. The place of the picture never changes meanwhile.
+	const place = async () => JSON.stringify(await page.locator("#stage").boundingBox());
+	const before = await place();
+	const says = (text) => page.getByText(text, { exact: true }).waitFor();
+	const answer = async (heard) => {
+		await page.route("**/live/hear", async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 400));
+			await route.fulfill({ json: { heard, html: null } });
+		});
+		await page.mouse.down();
+		await says("Relâcher pour afficher");
+		assert.ok(await page.getByText("Maintenir pour parler").isHidden());
+		assert.equal(await place(), before);
+		await page.waitForTimeout(500);
+		await page.mouse.up();
+		await says("Recherche en cours…");
+		assert.equal(await place(), before);
+	};
+	await says("Maintenir pour parler");
+	await page.mouse.move(talk.x + talk.width / 2, talk.y + talk.width / 2);
+	await page.mouse.down();
+	await page.mouse.up();
+	await says("Maintiens le bouton enfoncé pour parler.");
+	await answer("on va chez le dentiste");
+	await says("Aucun résultat");
+	await answer("");
+	await says("Aucune voix détectée. Réessaie.");
+	await page.unroute("**/live/hear");
+	await says("Maintenir pour parler");
+	// What the button does is written under it, and pressing there does it too.
+	await page.getByText("Maintenir pour parler", { exact: true }).hover();
+	await page.mouse.down();
+	await says("Relâcher pour afficher");
+	await page.waitForTimeout(500);
+	await page.mouse.up();
+	await page.locator(".live-card").waitFor();
+	await page.locator("#stage").click();
 	await hold();
 	await page.locator(".live-card").waitFor();
 	await shoot("31-live-card", live);
@@ -780,7 +817,7 @@ async function display() {
 	await page.locator("#stage").click();
 	assert.equal(await page.locator(".live-card").count(), 0);
 	// The keys that talk, as the button does, while they are held.
-	const talking = () => page.locator("#talk").evaluate((one) => one.hasAttribute("data-on"));
+	const talking = () => page.locator("#live").evaluate((one) => one.dataset.ear === "listening");
 	for (const key of ["Space", "Enter"]) {
 		await page.keyboard.down(key);
 		await page.waitForTimeout(800);

@@ -95,6 +95,9 @@ export function whyNot(error) {
 	return error?.name === "NotFoundError" ? "micMissing" : "micDenied";
 }
 
+/** How high to show a level, from 0 to 1. Twice as loud a voice does not sound it: a quiet one is still seen. */
+export const heightOf = (level) => Math.min(1, Math.sqrt(level * 6)).toFixed(2);
+
 /** A room is never silent: after a muted stretch, any noise would pass for a voice, and for long. */
 const ROOM_MIN = 0.004;
 

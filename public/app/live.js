@@ -1,12 +1,16 @@
 // The live display: it listens while the parent holds the button, or keeps listening when the family allows it, sends
 // what was said to this app, and shows the picture it answers. When in doubt, the screen stays as it is.
 
-import { BEFORE, ear, open, PER_SECOND, send as sendPhrase, VOICED_MIN, whyNot } from "./microphone.js";
+import { BEFORE, ear, heightOf, open, PER_SECOND, send as sendPhrase, VOICED_MIN, whyNot } from "./microphone.js";
 
+/** The button held for fewer chunks was tapped: nobody says a phrase that fast. */
+const HOLD_MIN = 3;
 /** A phrase ends after this many quiet chunks, and is sent at once past the longest. */
 const QUIET_CHUNKS = 7;
 const PHRASE_MAX = 15 * PER_SECOND;
 const HOLD_MAX = 50 * PER_SECOND;
+/** How long a passing word stays in the place of what the button does. */
+const BRIEF_MS = 5000;
 /** Continuous listening stops by itself after ten minutes with no voice. */
 const QUIET_MAX = 10 * 60 * PER_SECOND;
 
@@ -19,9 +23,38 @@ const listen = document.getElementById("listen");
 const transcript = document.getElementById("transcript");
 const texts = live.dataset;
 
-const say = (text) => {
-	status.textContent = text ?? "";
-};
+/** Who holds the button, if anyone, whether it keeps listening, and how many phrases wait for their answer. */
+let holding;
+let continuous;
+let searching = 0;
+
+/** Where one is with the button: the microphone opens, it listens, a card is looked for, or it waits. */
+function step() {
+	if (holding !== undefined) {
+		return holding.chunks.length === 0 ? "opening" : "listening";
+	}
+	return searching > 0 && continuous === undefined ? "searching" : "rest";
+}
+
+/** What there is to say when nothing is new: that the microphone stays on, or that a card is looked for. */
+function resting() {
+	if (continuous !== undefined) {
+		return texts.continuousOn;
+	}
+	return step() === "searching" ? texts.searching : "";
+}
+
+let fading;
+
+/** Shows where one is: on the button, and under it, in the place of what it does, which comes back after a `brief` text. */
+function say(text = resting(), { brief = false } = {}) {
+	clearTimeout(fading);
+	status.textContent = text;
+	live.dataset.ear = step();
+	if (brief) {
+		fading = setTimeout(() => say(), BRIEF_MS);
+	}
+}
 
 // What is shown. Each request has a number: an answer that comes after a later one's is dropped.
 
@@ -48,7 +81,7 @@ async function showCard(id) {
 		const answer = await response.text();
 		if (response.ok) {
 			show(answer, turn);
-			say(resting());
+			say();
 		} else {
 			say(answer);
 		}
@@ -100,31 +133,38 @@ function closeMenu() {
 
 async function send(chunks) {
 	const turn = ++asked;
-	say(texts.thinking);
+	let problem;
+	let nothing;
+	searching++;
+	say();
 	try {
 		const response = await sendPhrase("/live/hear", chunks);
-		if (!response.ok) {
-			say(await response.text());
-			return;
+		if (response.ok) {
+			const answer = await response.json();
+			heard.textContent = answer.heard;
+			if (answer.html === null) {
+				// Nothing matched: the picture stays.
+				nothing = answer.heard === "" ? texts.speakNothing : texts.searchNothing;
+			} else {
+				show(answer.html, turn);
+			}
+		} else {
+			problem = await response.text();
 		}
-		const answer = await response.json();
-		heard.textContent = answer.heard;
-		// Nothing matched: the picture stays.
-		if (answer.html !== null) {
-			show(answer.html, turn);
-		}
-		say(resting());
 	} catch {
-		say(texts.hearFailed);
+		problem = texts.hearFailed;
+	}
+	searching--;
+	// Who held the button is told why no picture came. Who keeps it listening says many things that have no card.
+	if (nothing !== undefined && continuous === undefined && step() === "rest") {
+		say(nothing, { brief: true });
+	} else {
+		say(problem);
 	}
 }
 
-/** What the status says when nothing happens: that the microphone is on, when it stays on. */
-const resting = () => (continuous === undefined ? "" : texts.continuousOn);
-
-// Hold to talk: the microphone is open only while the button is down.
-
-let holding;
+// Hold to talk: the microphone is open only while the button is down. The button goes down at once, and turns red once the
+// microphone hears: what is said before is lost.
 
 async function startHolding() {
 	if (holding !== undefined || continuous !== undefined) {
@@ -132,22 +172,27 @@ async function startHolding() {
 	}
 	closeMenu();
 	const mine = { chunks: [] };
+	const hears = ear();
 	const heed = (chunk) => {
-		mine.chunks.push(chunk);
+		if (holding !== mine) {
+			return;
+		}
+		talk.style.setProperty("--voice", heightOf(hears(chunk).level));
+		if (mine.chunks.push(chunk) === 1) {
+			say();
+		}
 		if (mine.chunks.length >= HOLD_MAX) {
 			stopHolding();
 		}
 	};
 	holding = mine;
-	talk.dataset.on = "true";
-	say(texts.hearing);
+	say();
 	try {
 		mine.microphone = await open(texts.recorder, heed, () => holding === mine);
 	} catch (error) {
 		if (holding === mine) {
 			holding = undefined;
 		}
-		delete talk.dataset.on;
 		say(texts[whyNot(error)]);
 	}
 }
@@ -158,23 +203,25 @@ function stopHolding() {
 		return;
 	}
 	holding = undefined;
-	delete talk.dataset.on;
 	mine.microphone?.close();
-	if (mine.chunks.length > 2) {
+	if (mine.chunks.length >= HOLD_MIN) {
 		send(mine.chunks);
 	} else {
-		say("");
+		say(texts.holdLonger, { brief: true });
 	}
 }
 
 if (talk !== null) {
-	talk.addEventListener("pointerdown", (event) => {
-		talk.setPointerCapture(event.pointerId);
-		startHolding();
-	});
-	talk.addEventListener("pointerup", stopHolding);
-	talk.addEventListener("pointercancel", stopHolding);
-	talk.addEventListener("contextmenu", (event) => event.preventDefault());
+	// What the button does is written under it, and one may well press there.
+	for (const part of [talk, document.getElementById("does")]) {
+		part.addEventListener("pointerdown", (event) => {
+			part.setPointerCapture(event.pointerId);
+			startHolding();
+		});
+		part.addEventListener("pointerup", stopHolding);
+		part.addEventListener("pointercancel", stopHolding);
+		part.addEventListener("contextmenu", (event) => event.preventDefault());
+	}
 	// The space bar and Enter are the button too, wherever the page is: nobody has to look for it with the mouse. They
 	// keep their own meaning in a field, and on a button someone reached with the keyboard.
 	const isTalkKey = ({ key }) => key === " " || key === "Enter";
@@ -204,8 +251,6 @@ if (talk !== null) {
 }
 
 // Continuous listening: only the stretches with a voice are sent, and it stops by itself.
-
-let continuous;
 
 function heedPhrases() {
 	const hears = ear();
@@ -252,7 +297,7 @@ async function startListening() {
 	listen.setAttribute("aria-pressed", "true");
 	live.dataset.listening = "true";
 	talk.disabled = true;
-	say(texts.continuousOn);
+	say();
 	try {
 		mine.microphone = await open(texts.recorder, heedPhrases(), () => continuous === mine);
 	} catch (error) {
@@ -260,7 +305,7 @@ async function startListening() {
 	}
 }
 
-function stopListening(why = "") {
+function stopListening(why) {
 	continuous?.microphone?.close();
 	continuous = undefined;
 	listen.setAttribute("aria-pressed", "false");
