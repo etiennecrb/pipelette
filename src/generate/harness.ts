@@ -250,6 +250,8 @@ export class Harness {
 	/** One batch at a time has its words translated: the next one then finds them. */
 	readonly #translator = gate(1);
 	readonly #running = new Map<number, Promise<void>>();
+	/** What goes on by itself besides the batches. */
+	readonly #aside = new Set<Promise<void>>();
 	readonly images: ImageProvider | undefined;
 	readonly writer: Writer | undefined;
 	readonly reviewer: Reviewer | undefined;
@@ -377,6 +379,12 @@ export class Harness {
 		} catch (error) {
 			this.#log(`no other way to say concept ${conceptId} was found`, error);
 		}
+	}
+
+	/** The same while the person who added the card goes on: it is in the bank already. */
+	findWordsLater(conceptId: number): void {
+		const finding = this.findWords(conceptId).finally(() => this.#aside.delete(finding));
+		this.#aside.add(finding);
 	}
 
 	#told(label: string, kind: Kind | undefined, company: Company): Told {
@@ -776,7 +784,7 @@ export class Harness {
 
 	/** Resolves once nothing runs. */
 	async idle(): Promise<void> {
-		await Promise.all(this.#running.values());
+		await Promise.all([...this.#running.values(), ...this.#aside]);
 	}
 
 	/** The recipe, once all a batch needs is there. */

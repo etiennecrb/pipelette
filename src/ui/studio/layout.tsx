@@ -26,11 +26,11 @@ export type Frame = {
  */
 const SECTIONS = [
 	{ href: "/studio", name: "bank", short: "bank", icon: "bank" },
-	{ href: "/studio/new", name: "addCard", short: "add", icon: "addRound", only: "small" },
+	{ href: "/studio/new", name: "addCard", short: "add", icon: "addRound" },
 	{ href: "/live", name: "live", short: "liveShort", icon: "show" },
 	{ href: "/studio/family", name: "familyAndPlaces", short: "family", icon: "family" },
 	{ href: "/studio/settings", name: "settings", short: "settings", icon: "settings" },
-] as const satisfies readonly { href: string; name: Text; short: Text; icon: IconName; only?: "small" }[];
+] as const satisfies readonly { href: string; name: Text; short: Text; icon: IconName }[];
 /** The section a page is in. */
 export type At = "/studio" | "/studio/family" | "/studio/settings";
 
@@ -72,12 +72,12 @@ function Menu({ frame, at }: { frame: Frame; at: At }) {
 				{appName}
 			</a>
 			<nav aria-label={t(language, "menu")}>
-				{SECTIONS.map(({ href, name, short, icon, ...more }) => (
+				{SECTIONS.map(({ href, name, short, icon }) => (
 					<a
 						href={href}
 						aria-current={href === at ? "page" : undefined}
 						data-main={href === "/live" ? "true" : undefined}
-						data-only={"only" in more ? more.only : undefined}
+						data-only={href === "/studio/new" ? "small" : undefined}
 					>
 						<Icon name={icon} />
 						<span class="menu-long">{t(language, name)}</span>
@@ -538,22 +538,17 @@ export function Warning({ children }: { children: Child }) {
 export function FilePick({
 	name,
 	label,
-	required = false,
-	small = false,
 	language,
 }: {
 	/** The field's id too. */
 	name: string;
 	label: string;
-	required?: boolean;
-	/** One field among others, rather than what the page is about. */
-	small?: boolean;
 	language: Language;
 }) {
 	return (
-		<div class="file-pick" data-small={small ? "true" : undefined}>
+		<div class="file-pick">
 			<label>
-				<input id={name} class="sr-only" type="file" name={name} accept="image/*" data-shrink required={required} />
+				<input id={name} class="sr-only" type="file" name={name} accept="image/*" data-shrink />
 				<Icon name="picture" class="size-6" />
 				<span>{label}</span>
 				<img alt="" hidden />
@@ -591,26 +586,24 @@ export function CropInputs() {
 export function CropDialog({
 	id,
 	shown,
-	form,
 	path,
 	language,
 }: {
 	id: string;
-	shown: Shown;
-	/** The form that takes the square, when it is not sent at once. */
-	form?: string;
+	/** The picture to frame. Without one, the page's script says which as the dialog opens, and keeps its square. */
+	shown?: Shown;
 	/** Where the square is sent at once. */
 	path?: string;
 	language: Language;
 }) {
-	const { width, height, pictureId } = shown;
+	const { width, height } = shown ?? { width: 1, height: 1 };
 	const side = Math.min(width, height);
-	const { x, y, size } = shown.crop ?? { x: (width / side - 1) / 2, y: (height / side - 1) / 2, size: 1 };
+	const { x, y, size } = shown?.crop ?? { x: (width / side - 1) / 2, y: (height / side - 1) / 2, size: 1 };
 	return (
 		<Dialog id={id} title={t(language, "crop")} text={t(language, "cropHow")} class="sm:max-w-md">
 			<form
 				class="cropper"
-				data-cropper={form ?? ""}
+				data-cropper=""
 				data-width={width}
 				data-height={height}
 				data-min={CROP_MIN}
@@ -627,7 +620,7 @@ export function CropDialog({
 					role="application"
 					aria-label={t(language, "cropHow")}
 				>
-					<image href={`/studio/pictures/${pictureId}`} width={width} height={height} />
+					{shown !== undefined && <image href={`/studio/pictures/${shown.pictureId}`} width={width} height={height} />}
 				</svg>
 				<div class="flex items-center gap-2">
 					<button

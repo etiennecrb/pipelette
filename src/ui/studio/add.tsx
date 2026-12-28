@@ -11,6 +11,7 @@ import { about, dollars, type Language } from "../../shared/language.ts";
 import type { Line } from "../../shared/speech/language.ts";
 import { Icon } from "../icons.tsx";
 import { ListedPicture, type Shown, StarterPicture } from "../picture.tsx";
+import { ImportButtons } from "./import.tsx";
 import { SPEAK_SCRIPT, SpeakButton, speakable } from "./speak.tsx";
 
 /** What a page with this dialog needs. */
@@ -204,8 +205,9 @@ function Heard({ heard, language }: { heard: WantedView["heard"]; language: Lang
 /** What is under the words: the cards they make, or what one can begin with when there are none yet. */
 export function WantedList({ view, language }: { view: WantedView; language: Language }) {
 	const { rows, text, lost, heard } = view;
+	const empty = rows.length + heard.length === 0 && !lost;
 	return (
-		<div class="wanted" data-text={text} data-rows={rows.length}>
+		<div class="wanted" data-text={text} data-rows={rows.length} data-empty={empty ? "true" : undefined}>
 			<input type="hidden" name="read" value={text} />
 			{lost && <p class="want-lost">{t(language, "wantLost")}</p>}
 			{rows.length > 0 && (
@@ -219,14 +221,6 @@ export function WantedList({ view, language }: { view: WantedView; language: Lan
 				</section>
 			)}
 			{heard.length > 0 && <Heard heard={heard} language={language} />}
-			{rows.length === 0 && (
-				<div class="want-have">
-					<a class="btn" data-variant="outline" href="/studio/upload">
-						<Icon name="picture" class="size-5" />
-						{t(language, "uploadOpen")}
-					</a>
-				</div>
-			)}
 			<Send view={view} language={language} />
 		</div>
 	);
@@ -302,6 +296,8 @@ export function AddDialog({
 						>
 							<WantedList view={view} language={language} />
 						</div>
+						{/* Beside the list, which is drawn again as the dialog opens: a picture may be being picked by then. */}
+						<ImportButtons language={language} />
 						<div class="want-wait">
 							<h3>{t(language, "wantReading")}</h3>
 							<i />

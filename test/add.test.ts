@@ -162,7 +162,7 @@ test("a card left out takes its words with it, and the others stay as they are",
 	assert.deepEqual(left.fields.label, ["zoo", "cirque"]);
 	const none = await read({ ...(await read({ ...left.fields, drop: "0" })).fields, drop: "0" });
 	assert.equal(none.fields.text, "");
-	assert.deepEqual([none.rows.length, none.text], [0, "Upload a picture"], "one can begin again");
+	assert.deepEqual([none.rows.length, none.text], [0, ""], "one can begin again");
 });
 
 test("what is refused says why on its card, and the others are drawn all the same", async () => {

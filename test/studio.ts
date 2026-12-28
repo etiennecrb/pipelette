@@ -1,7 +1,8 @@
 // The studio as a browser meets it, on made-up providers: what the tests of its pages ask with.
 import assert from "node:assert/strict";
 import type { Providers } from "../src/config.ts";
-import { batchesOf, candidatesOf } from "../src/generate/batches.ts";
+import { batchOf, candidatesOf } from "../src/generate/batches.ts";
+import type { Order } from "../src/generate/harness.ts";
 import { useStarterRecipe } from "../src/recipe/recipes.ts";
 import { createApp } from "../src/server/app.tsx";
 import type { Events } from "../src/server/http.ts";
@@ -41,14 +42,14 @@ export function start({ recipe = true, person = BY, adults = ADULTS, providers =
 		return { status: response.status, text: await response.text(), response };
 	};
 	/** Orders `label` and waits for its pictures. */
-	const make = async (label: string, fields: Record<string, string | string[] | Blob> = {}) => {
-		const response = await post("/studio/upload/order", { label, ...fields });
-		const path = response.headers.get("hx-redirect") ?? "";
-		await services.harness.idle();
-		const conceptId = Number(path.split("/").at(-1));
-		const [batch] = batchesOf(services.db, conceptId);
-		assert.ok(batch !== undefined, await response.text());
-		return { path, conceptId, batch, candidates: candidatesOf(services.db, batch.id) };
+	const make = async (label: string, order: Pick<Order, "wish" | "photo" | "company"> = {}) => {
+		const { db, harness } = services;
+		const id = harness.order({ label, by: BY, ...order });
+		await harness.idle();
+		const batch = batchOf(db, id);
+		const conceptId = batch?.conceptId;
+		assert.ok(batch !== undefined && conceptId != null);
+		return { path: `/studio/concepts/${conceptId}`, conceptId, batch, candidates: candidatesOf(db, batch.id) };
 	};
 	return { ...services, app, post, get, make };
 }

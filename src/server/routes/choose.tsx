@@ -29,9 +29,10 @@ import {
 } from "../../ui/studio/choose.tsx";
 import { type Context, type Env, type Events, field, goTo, idOf, page, pathId, reload } from "../http.ts";
 import type { Services } from "../services.ts";
+import type { Importing } from "./import.tsx";
 import { formOf, listOf, pagesOf } from "./pages.ts";
 
-export function chooseRoutes(app: Hono<Env>, services: Services): void {
+export function chooseRoutes(app: Hono<Env>, services: Services, importing: Importing): void {
 	const { db, harness, spending, providers } = services;
 	const { spoken, frameOf, batchView, recipeNow, companyIn } = pagesOf(services);
 
@@ -73,6 +74,7 @@ export function chooseRoutes(app: Hono<Env>, services: Services): void {
 				view={view}
 				closest={closestCards(db, concept, spoken(c))}
 				family={recipeNow().character}
+				importing={importing(c, { many: false })}
 			/>,
 		);
 	});

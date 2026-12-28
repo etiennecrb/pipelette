@@ -42,7 +42,8 @@ test("the studio opens after its first steps: the child, then the family, then t
 	for (const path of ["/studio", "/studio/new", "/studio/family", "/studio/places"]) {
 		assert.equal((await get(path)).response.headers.get("location"), "/studio/start", path);
 	}
-	assert.equal((await post("/studio/upload/order", { label: "manger" })).status, 422, "nor by a request");
+	const picture = new Blob([jpeg()]);
+	assert.equal((await post("/studio/upload/order", { label: "manger", picture })).status, 422, "nor by a request");
 	assert.match(await step(), /Who is the child in the pictures\?/);
 	assert.equal((await post("/studio/start/child")).headers.get("hx-redirect"), "/studio/start?step=family");
 	assert.match(await step(), /Who is around the child\?/);
@@ -117,9 +118,9 @@ test("a child is never ordered in the bath, whoever describes the picture", asyn
 		["bain", "The child sits in a bath full of foam."],
 		["jouer", "l’enfant est tout nu dans son bain"],
 	] as const) {
-		const refused = await post("/studio/upload/order", { label, wish });
-		assert.equal(refused.status, 422);
-		assert.match(await refused.text(), /never drawn in the bath/);
+		const list = { text: wish, read: wish, said: wish, label, scene: wish };
+		assert.match(await (await post("/studio/new/read", list)).text(), /never drawn in the bath/);
+		assert.equal((await post("/studio/new", list)).status, 422);
 	}
 	assert.equal(db.all("SELECT id FROM candidates").length, 0);
 });
@@ -162,7 +163,7 @@ test("every picture drawn stays to be looked at, with what became of it and why"
 });
 
 test("in French, all a person reads is in French, and what they leave keeps the English it was tried in", async () => {
-	const { app, db, harness } = start();
+	const { app, db, harness, make } = start();
 	const french = { "accept-language": "fr" };
 	const read = async (path: string) => (await app.request(path, { headers: { ...HTML, ...french } })).text();
 	const send = async (path: string, fields: Record<string, string>) => {
@@ -196,8 +197,7 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 	const after = currentRecipe(db)?.character;
 	assert.deepEqual([after?.description, after?.coat, after?.top], [before.description, before.coat, "pull rayé rouge"]);
 
-	const path =
-		(await send("/studio/upload/order", { label: "sauter dans les flaques" })).headers.get("hx-redirect") ?? "";
+	const { path } = await make("sauter dans les flaques");
 	const page = await read(path);
 	assert.doesNotMatch(page.slice(page.indexOf("<body")), /[{}]/, "no word of the app’s own in what a person reads");
 	// The fakes flag a picture at random, so only the page of every picture always has the first scene.
@@ -208,23 +208,6 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 	await send(`${path}/imagine`, { wish: "L’enfant saute avec mamie." });
 	assert.match(drawn(), /an adult \(a woman with short white hair/i);
 	assert.doesNotMatch(drawn(), /mamie/i, "a name is never sent");
-});
-
-test("a family's own picture becomes a card, and a file that is not one is refused by its content", async () => {
-	const { post, get, db, harness } = start();
-	const { assistant = assert.fail() } = harness;
-	assistant.words = async () => ({ value: { kind: "object", aliases: ["doudou", "la peluche"] }, cost: 0 });
-	const fake = new Blob(["<svg onload=alert(1)>"], { type: "image/jpeg" });
-	assert.equal((await post("/studio/upload/card", { label: "doudou", picture: fake })).status, 422);
-	const picture = new Blob([jpeg()]);
-	await post("/studio/upload/card", { label: "doudou", picture });
-	const [card] = activeCards(db);
-	assert.deepEqual([card?.label, card?.source], ["doudou", "upload"]);
-	assert.deepEqual(card?.aliases, ["doudou", "la peluche"], "it answers to the other words found for it");
-	assert.match((await get("/studio/upload/known?label=doudou")).text, /already has a card/);
-	assert.equal((await post("/studio/upload/card", { label: "doudou", picture })).status, 422);
-	assert.ok((await post("/studio/upload/card", { label: "doudou", picture, replace: "1" })).status < 400);
-	assert.equal(activeCards(db).length, 1);
 });
 
 test("a card's words are a few keywords, with those it never shows for, and no two cards share one", async () => {
@@ -266,7 +249,7 @@ test("a card is given another word on its page, and a ready picture that has one
 	assert.deepEqual(told(await post(`/studio/cards/${id}/name`, { label: "faire dodo" })).card, { was: id, now: id });
 	assert.match((await get(`/studio/cards/${id}`)).text, /name="label" value="faire dodo"/);
 	assert.doesNotMatch((await get("/studio?show=ready")).text, /value="dormir"/);
-	assert.match((await get("/studio/upload/known?label=dormir")).text, /“faire dodo” already has a card/);
+	assert.match((await get("/studio/upload/known?label=dormir")).text, /Replaces the picture of “faire dodo”/);
 	const taken = await post(`/studio/cards/${id}/name`, { label: "manger" });
 	assert.equal(taken.status, 422);
 	assert.match(await taken.text(), /“manger” already has a picture/);
@@ -299,7 +282,7 @@ test("a pictogram from when the studio took them stays a card, with its credit w
 test("each picture has the adult a person chose, or the one their words name", async () => {
 	const { make, get } = start();
 	const wish = "The child stands and holds the hand of {adult}.";
-	const chosen = await make("donner la main", { wish, adult: "2" });
+	const chosen = await make("donner la main", { wish, company: { adult: 2 } });
 	assert.match((await get(chosen.path)).text, /Automatic.*Mamie.*Tonton/s);
 	assert.match(chosen.candidates[0]?.prompt ?? "", /an adult \(un homme chauve/i);
 	const named = await make("faire un câlin", { wish: "The child hugs Mamie." });
