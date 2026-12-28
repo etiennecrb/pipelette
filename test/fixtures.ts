@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Bytes } from "../src/bank/pictures.ts";
 import { Spending } from "../src/bank/spending.ts";
+import type { Providers } from "../src/config.ts";
 import { Database } from "../src/db/database.ts";
 import { type Checks, QUESTIONS, type Question } from "../src/generate/checks.ts";
 import { Harness, type HarnessOptions } from "../src/generate/harness.ts";
@@ -138,9 +139,9 @@ export function bench(options: Partial<HarnessOptions> & { limit?: number; recip
 }
 
 /** What the app runs on with no setting at all: every provider's fake, on a database of its own. */
-export const fakeServices = (): Services =>
+export const fakeServices = (providers: Partial<Providers> = {}): Services =>
 	services(
 		new Database(":memory:"),
-		{ images: "fake", writer: "fake", reviewer: "fake", transcription: "fake", matcher: "fake" },
+		{ images: "fake", writer: "fake", reviewer: "fake", transcription: "fake", matcher: "fake", ...providers },
 		"Europe/Paris",
 	);

@@ -22,22 +22,35 @@ import {
 } from "../../bank/bank.ts";
 import { pictureOf } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
-import { isSuggestion, openBatches, takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
+import { takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
 import { cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
 import { t } from "../../i18n.ts";
 import { compared } from "../../shared/speech/index.ts";
-import { BankPage, type BankView, isShow, type Show, type Waiting } from "../../ui/studio/bank.tsx";
+import { BankPage, type BankView, isEmpty, isShow, type Show, type Waiting } from "../../ui/studio/bank.tsx";
 import { CardPanel, type CardWays } from "../../ui/studio/card.tsx";
-import { type Context, type Env, field, goTo, idOf, page, pathId, sendPicture, tell, type Undo } from "../http.ts";
+import {
+	type Context,
+	type Env,
+	field,
+	goTo,
+	idOf,
+	page,
+	pathId,
+	reload,
+	sendPicture,
+	tell,
+	type Undo,
+} from "../http.ts";
 import type { Services } from "../services.ts";
+import type { Adding } from "./add.tsx";
 import { cropFrom, formOf, idsOf, listOf, pagesOf, short, versionOf } from "./pages.ts";
 
 /** How long a card is new: long enough to find it again at the top once it was added. */
 const FRESH_MS = 60 * 60 * 1000;
 
-export function bankRoutes(app: Hono<Env>, services: Services): void {
+export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): void {
 	const { db, harness } = services;
-	const { spoken, frameOf, recipeNow, openSlots, starterView } = pagesOf(services);
+	const { spoken, frameOf, recipeNow, openIdeas, starterView } = pagesOf(services);
 
 	function cardAt(c: Context): Card {
 		const card = cardOf(db, pathId(c));
@@ -51,16 +64,16 @@ export function bankRoutes(app: Hono<Env>, services: Services): void {
 	function waitingFor(c: Context): Waiting[] {
 		return toReview(db)
 			.map(({ id, label, drawing }) => {
-				const open = openSlots(c, id);
+				const { ideas, abstract } = openIdeas(c, id);
 				// A drawing that failed says nothing once another came.
-				const slots = open.filter(({ step, shot }) => step !== "done" || shot?.shown !== undefined);
+				const slots = ideas.filter(({ step, shot }) => step !== "done" || shot?.shown !== undefined);
 				return {
 					id,
 					label,
 					drawing,
 					card: activeCard(db, id),
-					slots: slots.length > 0 ? slots : open.slice(0, 1),
-					abstract: openBatches(db, id).some(isSuggestion),
+					slots: slots.length > 0 ? slots : ideas.slice(0, 1),
+					abstract,
 				};
 			})
 			.sort((a, b) => Number(a.drawing) - Number(b.drawing));
@@ -144,8 +157,11 @@ export function bankRoutes(app: Hono<Env>, services: Services): void {
 		};
 	}
 
-	/** The bank's page, with a card open beside it or not. While something is drawn it asks whether anything changed. */
-	function bankPage(c: Context, card?: Card): Response | Promise<Response> {
+	/**
+	 * The bank's page, with a `card` open beside it, or the dialog that adds some open over it with these `words`. While
+	 * something is drawn it asks whether anything changed.
+	 */
+	function bankPage(c: Context, { card, words }: { card?: Card; words?: string } = {}): Response | Promise<Response> {
 		const waiting = waitingFor(c);
 		const seen = waiting.map(({ id, drawing, slots }) => [
 			id,
@@ -157,15 +173,24 @@ export function bankRoutes(app: Hono<Env>, services: Services): void {
 			c.header("Cache-Control", "no-store");
 			return c.body(null, 204);
 		}
+		// A search, and what changes by itself, take the cards of the page and leave its dialogs.
+		const whole = c.req.header("hx-target") === undefined;
+		const view = bankOf(c, waiting, version);
+		if (!whole && isEmpty(view)) {
+			// The page of an empty bank is another one, with no place for cards.
+			return reload(c);
+		}
 		return page(
 			c,
-			<BankPage frame={frameOf(c)} view={bankOf(c, waiting, version)}>
+			<BankPage frame={frameOf(c)} view={view} adding={whole && adding(c, words)}>
 				{card !== undefined && panelOf(c, card)}
 			</BankPage>,
 		);
 	}
 
 	app.get("/studio", (c) => bankPage(c));
+
+	app.get("/studio/new", (c) => bankPage(c, { words: c.req.query("label") ?? "" }));
 
 	app.get("/studio/pictures/:id", (c) => {
 		const id = idOf(c.req.param("id"));
@@ -177,13 +202,14 @@ export function bankRoutes(app: Hono<Env>, services: Services): void {
 	/** What can be done about the picture of a card. */
 	function waysOf(c: Context, card: Card): CardWays {
 		const origin = originOf(db, card, spoken(c));
-		const undecided = openSlots(c, card.conceptId).filter(({ shot }) => shot?.shown !== undefined).length;
+		const undecided = openIdeas(c, card.conceptId).ideas.filter(({ shot }) => shot?.shown !== undefined).length;
 		return {
 			known: origin !== undefined,
 			outdated: !cardFits(db, card, spoken(c)),
 			waiting: toReview(db).some(({ id }) => id === card.conceptId) ? undecided : 0,
 			more: harness.moreFor(card.conceptId),
 			canDraw: harness.images !== undefined,
+			speaks: services.providers.transcription !== undefined,
 			family: recipeNow().character,
 		};
 	}
@@ -206,7 +232,7 @@ export function bankRoutes(app: Hono<Env>, services: Services): void {
 			c.header("Cache-Control", "no-store");
 			return c.html(panelOf(c, card));
 		}
-		return bankPage(c, card);
+		return bankPage(c, { card });
 	});
 
 	const saved = (c: Context) => ({ tell: { text: t(c.get("language"), "toldKept") } });

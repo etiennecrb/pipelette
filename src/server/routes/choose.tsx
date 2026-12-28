@@ -32,7 +32,7 @@ import type { Services } from "../services.ts";
 import { formOf, listOf, pagesOf } from "./pages.ts";
 
 export function chooseRoutes(app: Hono<Env>, services: Services): void {
-	const { db, harness, spending } = services;
+	const { db, harness, spending, providers } = services;
 	const { spoken, frameOf, batchView, recipeNow, companyIn } = pagesOf(services);
 
 	function conceptAt(c: Context): Concept {
@@ -51,6 +51,7 @@ export function chooseRoutes(app: Hono<Env>, services: Services): void {
 			left: toChoose(db).length,
 			more: harness.moreFor(concept.id),
 			canDraw: harness.images !== undefined,
+			speaks: providers.transcription !== undefined,
 			limit: spending.limit,
 		};
 	}

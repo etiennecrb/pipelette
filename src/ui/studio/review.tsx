@@ -12,6 +12,7 @@ import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
 import { Choice, Dialog, Field, Warning } from "./layout.tsx";
+import { SaidField } from "./speak.tsx";
 
 const DEFECT_TEXT = {
 	hands: "defectHands",
@@ -53,8 +54,6 @@ export type BatchView = {
 	candidates: readonly Shot[];
 	/** What a person asked for, with the names of the family in it. */
 	asked: string | undefined;
-	/** The picture an edit started from. */
-	before: Shown | undefined;
 };
 
 /** What the reviewer found wrong, or that it could not look. Nothing when it found nothing: it misses some. */
@@ -81,6 +80,7 @@ export function EditDialog({
 	path,
 	shown,
 	flagged,
+	speaks,
 	language,
 }: {
 	id: string;
@@ -88,6 +88,7 @@ export function EditDialog({
 	shown: Shown;
 	/** The faults to tick, those the reviewer found ticked already. None can be when nobody looked for them. */
 	flagged?: readonly Defect[];
+	speaks: boolean;
 	language: Language;
 }) {
 	return (
@@ -101,7 +102,9 @@ export function EditDialog({
 						class="aspect-square w-full rounded-lg max-sm:mx-auto max-sm:w-40"
 					/>
 					<Field id={`${id}-asked`} label={t(language, "editAsked")} example={t(language, "editExample")}>
-						<textarea id={`${id}-asked`} class="textarea" name="asked" rows={3} maxlength={ASKED_MAX} autofocus />
+						<SaidField speaks={speaks} language={language}>
+							<textarea id={`${id}-asked`} name="asked" rows={2} maxlength={ASKED_MAX} autofocus />
+						</SaidField>
 					</Field>
 				</div>
 				{flagged !== undefined && (
@@ -138,7 +141,7 @@ export function EditDialog({
 }
 
 /** Who may be with the child, as choices all in sight. `none` is when nobody was chosen in particular. */
-export function WhoChips({ who: role, family, language }: { who: Role; family: Family; language: Language }) {
+function WhoChips({ who: role, family, language }: { who: Role; family: Family; language: Language }) {
 	const people = family[`${role}s`];
 	return people.length === 0 ? null : (
 		<Choice
@@ -159,11 +162,14 @@ export function WishDialog({
 	conceptId,
 	label,
 	family,
+	speaks,
 	language,
 }: {
 	conceptId: number;
 	label: string;
 	family: Family;
+	/** Something can write down what one says. */
+	speaks: boolean;
 	language: Language;
 }) {
 	return (
@@ -174,16 +180,17 @@ export function WishDialog({
 				hx-disabled-elt="find button[type=submit]"
 			>
 				<Field id="wish-text" label={t(language, "wish")}>
-					<textarea
-						id="wish-text"
-						class="textarea"
-						name="wish"
-						rows={4}
-						maxlength={ASKED_MAX}
-						placeholder={t(language, "wishExample")}
-						required
-						autofocus
-					/>
+					<SaidField speaks={speaks} language={language}>
+						<textarea
+							id="wish-text"
+							name="wish"
+							rows={3}
+							maxlength={ASKED_MAX}
+							placeholder={t(language, "wishExample")}
+							required
+							autofocus
+						/>
+					</SaidField>
 				</Field>
 				<WhoChips who="adult" family={family} language={language} />
 				<WhoChips who="sibling" family={family} language={language} />

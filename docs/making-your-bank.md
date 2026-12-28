@@ -30,12 +30,20 @@ Give each the name the child uses. It stays on your machine. Then say what they 
 
 **When someone or a place changes**, the cards you have stay as they are, and the bank lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Redraw with my family of today**.
 
-## 2. Make a picture
+## 2. Add cards
 
-**Add a card**: write what you say to the child, such as "se brosser les dents", and press **Draw**. The scenes, the words that lead to the card and the checks are taken care of.
+**Add cards** opens over the bank. Type what you want to show, or press **Dictate** and say it. Ask for one card or for all those you need, in one go: "la boulangerie, le bus, et une carte où elle fait du toboggan au parc" makes three.
 
-- **The picture you have in mind** is optional. Leave it empty, and three pictures arrive, each a different idea of the same thing. Describe what you want, in your own words, and one picture is drawn from that.
-- For a place or a thing of your own, such as your swimming pool, add a photo of it. Nobody may be in it. One picture is then made. The photo goes to the picture provider and is deleted once you have chosen, or after a day.
+- **A word**, such as "se brosser les dents", gives three pictures to choose from, each a different idea of the same thing.
+- **A scene**, such as "elle fait du toboggan au parc", gives one picture, drawn from what you said. The names of your family are understood.
+
+The cards are listed as you go, and nothing is drawn before you have looked them over:
+
+- A new card shows **what you will say to the child**. Correct it there: "elle fait du toboggan au parc" is first the card "faire du toboggan".
+- What you have already is not drawn again: the card is there, with a button that opens it. A picture that comes with the app is added for nothing, and a card you took out comes back as it was.
+- The cross leaves a card out.
+
+One button does all of the list, with its estimated cost beside it. The scenes, the words that lead to each card and the checks are taken care of, and you can go on with something else.
 
 Each picture has its place on the page from the start, and says what is happening to it: a scene is thought of, it is drawn, it is checked. One that fails a check is drawn once more by itself, in the same place, and the first try stays under it, small, with the fault that was found: open it if you prefer it. You can leave the page: the word is the first one in the bank, and says when its pictures can be chosen from.
 
@@ -89,7 +97,7 @@ A scene that works says where each hand is and what it holds, at the start or th
 
 Pipelette is for what can be seen: actions above all, then places and objects. "Encore", "attends" or "fini" have no scene. Say them with a sign instead, such as those of the LSF, the French sign language: your hands are always there, and need no picture.
 
-**Upload a picture**, on **Add a card**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
+**Upload a picture**, in **Add cards**, takes a drawing or a photo of your own, which becomes a card as it is and is sent nowhere.
 
 When you ask for an abstract word, the studio stops before it draws anything and suggests a sign. From there:
 
@@ -111,7 +119,7 @@ An open card has two short lists:
 - **The words that show it**: a word or two of your family's own, such as the name you give a cuddly toy. One word leads to one card only.
 - **Never shows for**: words that would show the card at the wrong time, such as "voiture de police" on the card "voiture".
 
-What was said in front of the child without finding a card is listed on **Add a card**, until the app restarts. It is the best list of what to make next.
+What was said in front of the child without finding a card is proposed in **Add cards**, until the app restarts. It is the best list of what to make next, and one press takes one.
 
 ## 7. Use it
 

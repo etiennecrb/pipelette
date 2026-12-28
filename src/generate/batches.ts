@@ -191,6 +191,10 @@ export const CLOSED = `(batches.dropped_at IS NOT NULL
 	OR (batches.problem IS '${SUGGESTION}' AND EXISTS (SELECT 1 FROM cards
 		WHERE cards.concept_id = batches.concept_id AND cards.approved_at >= batches.created_at)))`;
 
+/** The batch that suggests a sign, while it is the last thing asked for a word: `batches` are the word's, the latest first. */
+export const suggestionOf = ([latest]: readonly Batch[]): Batch | undefined =>
+	latest !== undefined && isSuggestion(latest) ? latest : undefined;
+
 /** The batches of a concept that nobody is done with, the latest first. */
 export function openBatches(db: Database, conceptId: number): Batch[] {
 	return db.all<Batch>(`${BATCH} WHERE concept_id = :conceptId AND NOT ${CLOSED} ORDER BY id DESC`, { conceptId });

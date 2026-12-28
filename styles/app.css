@@ -215,6 +215,31 @@ input[type="range"].input {
 	@apply rounded-xl bg-[#fdf1f0] px-4 py-3 text-base font-medium text-destructive;
 }
 
+/*
+ * Adding cards: what one asks for, then the cards it makes, with the one button for them all at the bottom. The dialog
+ * keeps its top where it is, so that the words one types do not move as the list grows. On a phone it has the height of
+ * the screen, and the microphone is where the thumb is.
+ */
+.adding > * {
+	@apply top-[max(1rem,8vh)] max-h-[calc(100dvh-max(2rem,9vh))] max-w-[45rem] translate-y-0 gap-0 overflow-hidden p-0;
+
+	& > header {
+		@apply min-h-15 shrink-0 flex-row items-center justify-between gap-3 border-b px-4 sm:px-5;
+
+		& > .btn {
+			@apply h-11 rounded-[0.625rem] px-4 text-base;
+		}
+	}
+	& > form {
+		@apply flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain text-base;
+	}
+}
+@media (width < 40rem) {
+	.adding > * {
+		@apply top-auto h-[calc(94dvh-var(--keyboard,0px))] max-h-none max-w-none p-0;
+	}
+}
+
 /* The studio's own pieces. In this layer, a utility on one of them wins. */
 @layer components {
 	/* A picture on its own piece of paper, with its word. */
@@ -299,6 +324,228 @@ input[type="range"].input {
 			& > span {
 				animation: none;
 			}
+		}
+	}
+
+	/* What one asks for, and the cards that makes. */
+	.want-write {
+		@apply flex flex-col gap-2.5 px-4 pt-4 sm:px-5;
+
+		& > label {
+			@apply text-[1.0625rem] font-bold;
+		}
+		& h3 {
+			@apply text-[1.0625rem] font-bold;
+		}
+	}
+	/* A field that grows with what is written in it, and that a voice can fill. */
+	.said-field {
+		@apply grid rounded-[0.875rem] border border-field-edge bg-card has-[textarea:focus-visible]:border-primary has-[textarea:focus-visible]:ring-[3px] has-[textarea:focus-visible]:ring-ring/50;
+
+		& > textarea {
+			@apply w-full resize-none bg-transparent px-3.5 py-3 text-[1.0625rem] leading-[1.45] outline-none placeholder:text-muted-foreground;
+			field-sizing: content;
+			max-height: 14rem;
+		}
+	}
+	[data-while] {
+		display: none;
+	}
+	[data-ear="rest"] [data-while="rest"],
+	[data-ear="opening"] [data-while="opening"],
+	[data-ear="listening"] [data-while="listening"],
+	[data-ear="writing"] [data-while="writing"] {
+		@apply flex items-center gap-2;
+	}
+	/* The ring around the microphone follows the voice: one sees that one is heard. */
+	.speak {
+		@apply me-2 mb-2 h-11 cursor-pointer justify-self-end rounded-full bg-tint ps-3 pe-4 font-bold text-tint-foreground outline-none hover:bg-[#d3e5ee] focus-visible:ring-[3px] focus-visible:ring-ring;
+
+		[data-ear="listening"] & {
+			@apply bg-destructive text-white;
+			box-shadow: 0 0 0 calc(3px + var(--voice, 0) * 9px) color-mix(in srgb, var(--destructive) 25%, transparent);
+			transition: box-shadow 0.12s linear;
+		}
+	}
+	.speak-big {
+		@apply cursor-pointer text-lg font-bold outline-none;
+
+		& > span {
+			@apply flex-col;
+		}
+		& svg {
+			@apply rounded-full bg-primary p-[1.6875rem] text-white;
+		}
+		&:focus-visible svg {
+			@apply ring-[3px] ring-ring ring-offset-2;
+		}
+		& [data-while="listening"] > svg {
+			@apply bg-destructive;
+			box-shadow: 0 0 0 calc(5px + var(--voice, 0) * 14px) color-mix(in srgb, var(--destructive) 25%, transparent);
+			transition: box-shadow 0.12s linear;
+		}
+	}
+	/* The microphone alone, while there is nothing to read yet, and all of the dialog while it listens. */
+	.want-voice {
+		@apply hidden flex-1 flex-col items-center gap-1 px-4 pt-6 pb-8 text-center text-muted-foreground;
+		padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+
+		& > .speak-big {
+			@apply mt-auto text-foreground;
+		}
+	}
+	.want-listens {
+		@apply my-auto hidden max-w-sm justify-items-center gap-6 pb-6 text-[1.0625rem] leading-relaxed text-balance;
+
+		& > [data-while] {
+			@apply text-[1.75rem] leading-tight font-bold;
+		}
+		& > [data-while="listening"] {
+			@apply text-destructive;
+		}
+	}
+	.bars {
+		@apply flex h-16 items-center gap-1.5 text-destructive;
+
+		& > i {
+			@apply h-full w-1.5 rounded-full bg-current;
+			transform: scaleY(calc(0.12 + var(--voice, 0) * 0.88));
+			transition: transform 0.12s linear;
+		}
+		[data-ear="opening"] & {
+			@apply text-input;
+		}
+	}
+	@media (width < 64rem) {
+		.adding form[data-speaks]:has(.want-write textarea:placeholder-shown) {
+			& .speak {
+				display: none;
+			}
+			& > .want-voice {
+				display: flex;
+			}
+		}
+	}
+	.adding form:is([data-ear="opening"], [data-ear="listening"]) {
+		& > .want-write {
+			display: none;
+		}
+		& > .want-voice {
+			display: flex;
+		}
+		& .want-listens {
+			display: grid;
+		}
+	}
+	/* What was said is being written down, then read as cards: their places wait for them. */
+	.want-wait {
+		@apply hidden gap-2.5 pt-2 pb-5;
+
+		& > i {
+			@apply h-19 rounded-xl bg-place;
+			animation: breathe-place 1.4s ease-in-out infinite;
+		}
+		& > i + i {
+			animation-delay: 0.2s;
+		}
+	}
+	@keyframes breathe-place {
+		50% {
+			opacity: 0.45;
+		}
+	}
+	.adding form:is([data-ear="writing"], [data-ear="reading"]) {
+		& .want-wait {
+			display: grid;
+		}
+		& :is(#wanted, .speak),
+		& > .want-voice {
+			display: none;
+		}
+	}
+	/* It fills the dialog, so that the one button is at the bottom of a phone, however short the list is. */
+	.want-write:not(:has(textarea:placeholder-shown)),
+	#wanted,
+	.wanted {
+		@apply flex flex-1 flex-col;
+	}
+	.wanted {
+		@apply gap-5 pt-2 not-has-[.want-send]:pb-5;
+
+		& > section {
+			@apply grid gap-2.5;
+		}
+	}
+	.want-heard,
+	.want-have {
+		@apply flex flex-wrap items-center gap-2;
+
+		& > .btn {
+			@apply h-11 rounded-[0.625rem] px-3.5 text-base font-semibold;
+		}
+	}
+	.want-heard > button {
+		@apply flex min-h-11 cursor-pointer items-center gap-1.5 rounded-3xl border border-dashed border-field-edge ps-2.5 pe-3.5 text-start font-semibold text-tint-foreground outline-none hover:border-solid hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
+
+		&[data-plain] {
+			@apply border-0 px-2 font-medium text-muted-foreground underline-offset-4 hover:bg-transparent hover:underline;
+		}
+	}
+	.want-rows {
+		@apply rounded-2xl border;
+
+		& > li {
+			@apply flex items-center gap-3 border-t py-2.5 ps-3 pe-1.5 first:border-t-0;
+		}
+		& > li:has(.input) {
+			@apply items-start;
+		}
+		& > li > .btn {
+			@apply h-10 shrink-0 rounded-[0.625rem] px-3.5 text-[0.9375rem] text-tint-foreground;
+		}
+		& > li > .btn + .want-drop {
+			@apply -ms-2;
+		}
+	}
+	.want-picture {
+		@apply size-12 shrink-0 overflow-hidden rounded-[0.625rem] ring-1 ring-border min-[24rem]:size-16;
+	}
+	.want-words {
+		@apply grid min-w-0 flex-1 justify-items-start gap-1.5;
+
+		& > strong {
+			@apply text-[1.0625rem] leading-snug font-bold break-words;
+		}
+		& > strong ~ p {
+			@apply -mt-1;
+		}
+		& > p {
+			@apply text-[0.9375rem] leading-snug text-muted-foreground;
+		}
+		[data-fate="refused"] > & > p {
+			@apply font-medium text-attention;
+		}
+	}
+	.want-drop {
+		@apply grid size-11 shrink-0 cursor-pointer place-content-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring;
+	}
+	.want-lost {
+		@apply rounded-xl bg-attention-soft px-4 py-3 font-medium text-attention;
+	}
+	.want-send {
+		@apply sticky bottom-0 z-10 -mx-4 mt-auto flex flex-col gap-2.5 border-t bg-card px-4 pt-3 sm:-mx-5 sm:flex-row sm:items-center sm:justify-end sm:px-5;
+		padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+
+		& > p {
+			@apply me-auto text-[0.9375rem] text-muted-foreground;
+		}
+		& > .btn {
+			@apply h-13 rounded-xl px-6 text-[1.0625rem] font-semibold;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.want-wait > i {
+			animation: none;
 		}
 	}
 

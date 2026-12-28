@@ -46,22 +46,18 @@ export function locale(language: Language): string {
 	return language === "fr" ? "fr-FR" : "en-GB";
 }
 
-/** An amount in US dollars, to the cent, or to a tenth of a cent below ten cents, where a request's price is. */
-export function dollars(amount: number, language: Language): string {
-	const digits = amount > 0 && amount < 0.1 ? 3 : 2;
-	return new Intl.NumberFormat(locale(language), {
+const usd = (amount: number, digits: number, language: Language): string =>
+	new Intl.NumberFormat(locale(language), {
 		style: "currency",
 		currency: "USD",
 		currencyDisplay: "narrowSymbol",
 		minimumFractionDigits: digits,
 		maximumFractionDigits: digits,
 	}).format(amount);
-}
 
-/** About how much `amount` is, to the cent: what something will cost is never known better than that. */
-export const about = (amount: number, language: Language): string =>
-	new Intl.NumberFormat(locale(language), {
-		style: "currency",
-		currency: "USD",
-		currencyDisplay: "narrowSymbol",
-	}).format(Math.max(amount, 0.01));
+/** An amount in US dollars, to the cent, or to a tenth of a cent below ten cents, where a request's price is. */
+export const dollars = (amount: number, language: Language): string =>
+	usd(amount, amount > 0 && amount < 0.1 ? 3 : 2, language);
+
+/** About how much `cost` is, to the cent: what something will cost is never known better than that. */
+export const about = (cost: number, language: Language): string => usd(Math.max(cost, 0.01), 2, language);

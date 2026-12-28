@@ -48,9 +48,12 @@ page.setDefaultTimeout(10_000);
 page.on("pageerror", (error) => problems.push(`${page.url()}: ${error.message}`));
 /** The server is asked for what it refuses, which the browser logs as an error. */
 let refusing = false;
+/** A list that gives way to a newer one is not an error, though htmx logs it as two. */
+const givesWay = /^htmx:(afterRequest|sendAbort)/;
 page.on("console", (message) => {
-	if (message.type() === "error" && !(refusing && message.text().includes("422"))) {
-		problems.push(`${page.url()}: ${message.text()}`);
+	const text = message.text();
+	if (message.type() === "error" && !givesWay.test(text) && !(refusing && text.includes("422"))) {
+		problems.push(`${page.url()}: ${text}`);
 	}
 });
 page.on("dialog", (dialog) => dialog.accept());
@@ -59,8 +62,11 @@ page.on("dialog", (dialog) => dialog.accept());
 async function shoot(name, widths = WIDTHS) {
 	for (const [width, viewport] of Object.entries(widths)) {
 		await page.setViewportSize(viewport);
-		// What slides or fades has arrived.
-		await page.waitForFunction(() => !document.getAnimations().some((moving) => moving instanceof CSSTransition));
+		// What slides or fades has arrived, but for what follows a voice.
+		await page.waitForFunction(() => {
+			const follows = ({ effect }) => effect.target.closest(".bars, [data-speak]") !== null;
+			return !document.getAnimations().some((moving) => moving instanceof CSSTransition && !follows(moving));
+		});
 		const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		if (over > 0) {
 			problems.push(`${name} is ${over} px too wide at ${width}`);
@@ -165,6 +171,85 @@ async function firstSteps() {
 	await shoot("05-start-done");
 }
 
+const adding = page.locator("#add");
+const rows = adding.locator(".want-rows > li");
+/** Types `text` in the dialog that adds cards, and waits for the list it makes. */
+async function want(text, count) {
+	await adding.getByLabel("Mots ou descriptions").fill(text);
+	await adding.locator(`.wanted[data-text="${text}"][data-rows="${count}"]`).waitFor();
+}
+/** Has a card drawn for each of `words`, from the bank. */
+async function order(...words) {
+	await page.goto("/studio");
+	await link("Ajouter des cartes").click();
+	await want(words.join(", "), words.length);
+	await adding.locator("[data-send]").click();
+	await told("se dessine");
+}
+
+/** Cards asked for in one go: typed, looked over and corrected, then the same aloud. */
+async function severalCards(word) {
+	await page.goto("/studio");
+	await link("Ajouter des cartes").click();
+	await want(`dormir, ${word}, elle fait du toboggan au parc`, 3);
+	assert.deepEqual(await rows.evaluateAll((all) => all.map((one) => one.dataset.fate)), ["there", "drawn", "drawn"]);
+	await shoot("06-add");
+	// Another word is typed at the end, and a card is corrected: the list keeps both.
+	const field = adding.getByLabel("Mots ou descriptions");
+	await field.press("End");
+	await field.pressSequentially(", le cirque");
+	await rows.nth(3).waitFor();
+	assert.ok(await field.evaluate((one) => one === document.activeElement), "one goes on typing as the list changes");
+	const toboggan = rows.nth(2).getByLabel("Ce que tu dis à l’enfant");
+	assert.equal(await toboggan.inputValue(), "faire du toboggan");
+	await toboggan.fill("glisser sur le toboggan");
+	const corrected = page.waitForResponse("**/studio/new/read");
+	await toboggan.press("Enter");
+	await corrected;
+	assert.equal(await open.count(), 1, "a word one corrects does not send the list");
+	// A press takes a while, and ends the word one corrects: the button is still there for the click.
+	await toboggan.fill("glisser au parc");
+	for (const left of ["Retirer « cirque »", "Retirer « glisser au parc »", "Retirer « dormir »"]) {
+		await adding.getByRole("button", { name: left }).click({ delay: 200 });
+		await adding.getByRole("button", { name: left }).waitFor({ state: "detached" });
+	}
+	assert.equal(await field.inputValue(), word);
+
+	// One leaves, and finds what one had written.
+	await adding.getByRole("button", { name: "Fermer" }).click();
+	await link("Ajouter des cartes").click();
+	assert.equal(await field.inputValue(), word);
+	await adding.getByRole("button", { name: "Créer la carte" }).click();
+	await told("se dessine");
+}
+
+/** What one says aloud makes the same list. The microphone is open only while it says so, and Escape closes only that. */
+async function aloud() {
+	await page.setViewportSize(WIDTHS.phone);
+	await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Ajouter" }).click();
+	await shoot("36-add-empty", { phone: WIDTHS.phone });
+	await page.setViewportSize(WIDTHS.phone);
+	const listening = adding.locator('form[data-ear="listening"]');
+	const talk = (name) => adding.getByRole("button", { name }).filter({ visible: true });
+	await talk("Dicter").click();
+	await listening.waitFor();
+	await page.keyboard.press("Escape");
+	await listening.waitFor({ state: "detached" });
+	assert.equal(await open.count(), 1);
+	await talk("Dicter").click();
+	await listening.waitFor();
+	await page.waitForTimeout(800);
+	await shoot("37-listening");
+	await page.setViewportSize(WIDTHS.phone);
+	await talk("Terminer").click();
+	await adding.getByRole("heading", { name: "3 cartes" }).waitFor();
+	await shoot("38-understood");
+	await page.setViewportSize(WIDTHS.phone);
+	assert.ok(await adding.locator("[data-send]").isVisible());
+	await adding.getByRole("button", { name: "Fermer" }).click();
+	await page.setViewportSize(WIDTHS.desktop);
+}
+
 /** Opens the page where one chooses among the pictures of `word`, from the bank, once they are there. */
 async function choose(word) {
 	await page.waitForURL("**/studio");
@@ -176,15 +261,9 @@ async function choose(word) {
 /** One word after another: typed, drawn, changed, described, kept, taken back, then cropped on its card. */
 async function pictures() {
 	const word = "sauter dans les flaques";
-	await page.goto("/studio/new");
-	await page.getByLabel("Ce que tu dis à l’enfant").fill("dormir");
-	await page.locator("#known a").first().waitFor();
-	await page.getByLabel("Ce que tu dis à l’enfant").fill(word);
-	await page.locator("#known a").waitFor({ state: "detached" });
-	await shoot("06-new");
-	await button("Dessiner").click();
-	await page.waitForURL("**/studio/concepts/*");
-	await drawn();
+	await severalCards(word);
+	await aloud();
+	await choose(word);
 	const ideas = page.locator(".idea");
 	const keep = page.getByRole("button", { name: "Garder celle-ci" });
 	assert.deepEqual([await ideas.count(), await keep.count()], [3, 3]);
@@ -202,6 +281,12 @@ async function pictures() {
 	assert.equal(await ideas.count(), 4, "those from before are still there");
 	await button("Décrire l’image que je veux").click();
 	await shoot("09-describe");
+	// It can be said too, and is then read over, and changed.
+	await open.getByRole("button", { name: "Dicter" }).click();
+	await open.locator('[data-ear="listening"]').waitFor();
+	await page.waitForTimeout(800);
+	await open.getByRole("button", { name: "Terminer" }).click();
+	await page.waitForFunction(() => document.querySelector("dialog[open] textarea").value !== "");
 	// What is refused says why in the dialog, over which nothing shows, until one changes it.
 	const problem = open.locator(".dialog-problem");
 	refusing = true;
@@ -334,11 +419,8 @@ async function crop() {
 
 /** A page that goes on asking for itself, as it does while a picture is drawn, leaves an open dialog where it is. */
 async function dialogStays() {
-	await page.goto("/studio/new");
-	await page.getByLabel("Ce que tu dis à l’enfant").fill("faire une cabane");
-	await button("Dessiner").click();
-	await page.waitForURL("**/studio/concepts/*");
-	await drawn();
+	await order("faire une cabane");
+	await choose("faire une cabane");
 	const path = new URL(page.url()).pathname;
 	await page.route(`**${path}`, async (route) => {
 		const response = await route.fetch();
@@ -501,12 +583,15 @@ async function rest() {
 	await page.setViewportSize(WIDTHS.phone);
 	await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Ajouter" }).click();
 	await page.waitForURL("**/studio/new");
+	await adding.getByRole("button", { name: "Fermer" }).click();
+	// It is over the bank, which stays.
+	await page.waitForURL("**/studio");
+	assert.equal(await open.count(), 0);
 	await page.setViewportSize(WIDTHS.desktop);
 
 	// An abstract word is not drawn: a sign is suggested, or a picture of one's own.
-	await page.goto("/studio/new");
-	await page.getByLabel("Ce que tu dis à l’enfant").fill("encore");
-	await button("Dessiner").click();
+	await order("encore");
+	await page.locator("#waiting a", { hasText: "encore" }).click();
 	await page.waitForURL("**/studio/concepts/*");
 	await page.getByText("C’est un mot abstrait").waitFor();
 	assert.equal(await page.locator(".idea").count(), 0);

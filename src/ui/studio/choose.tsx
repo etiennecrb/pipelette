@@ -4,7 +4,7 @@
 
 import type { Child } from "hono/jsx";
 import type { Card, Concept, closestCards } from "../../bank/bank.ts";
-import { isEdit, isSuggestion, SUGGESTION } from "../../generate/batches.ts";
+import { isEdit, SUGGESTION, suggestionOf } from "../../generate/batches.ts";
 import { defectsOf } from "../../generate/checks.ts";
 import { isBusy, slotsOf } from "../../generate/slots.ts";
 import { type Text, t } from "../../i18n.ts";
@@ -27,6 +27,7 @@ import {
 	WishDialog,
 	withFaults,
 } from "./review.tsx";
+import { SPEAK_SCRIPT } from "./speak.tsx";
 
 export type ChooseView = {
 	concept: Concept;
@@ -39,6 +40,8 @@ export type ChooseView = {
 	/** How many pictures another try brings: one is the same scene again. */
 	more: number;
 	canDraw: boolean;
+	/** Something can write down what one says. */
+	speaks: boolean;
 	/** The daily limit, which a paused batch may name. */
 	limit: number;
 };
@@ -66,8 +69,6 @@ export const proposalsOf = ({ batches }: ChooseView, language: Language): Propos
 	);
 
 const isDrawing = ({ batches }: ChooseView): boolean => batches.some(({ batch }) => batch.state === "running");
-const suggestion = ({ batches: [latest] }: ChooseView) =>
-	latest !== undefined && isSuggestion(latest.batch) ? latest.batch : undefined;
 
 /** What each part of the page was drawn from, by its id: a poll names it, and brings only what is no longer so. */
 export const versionsOf = (view: ChooseView, language: Language): Map<string, string> =>
@@ -225,6 +226,7 @@ export function IdeaView({
 						path={`/studio/candidates/${front.id}/fix`}
 						shown={shown}
 						flagged={defectsOf(front.checks)}
+						speaks={view.speaks}
 						language={language}
 					/>
 				</>
@@ -284,7 +286,7 @@ export function Thumbs({ view, oob = false, language }: { view: ChooseView; oob?
 }
 
 function leadOf(view: ChooseView, language: Language): Text | undefined {
-	if (suggestion(view) !== undefined) {
+	if (suggestionOf(view.batches.map(({ batch }) => batch)) !== undefined) {
 		return undefined;
 	}
 	if (isDrawing(view)) {
@@ -316,7 +318,7 @@ export function Top({ view, oob = false, language }: { view: ChooseView; oob?: b
 /** What one can ask for when no picture will do, once nothing is being drawn, and why the drawing stopped if it did. */
 export function Ways({ view, oob = false, language }: { view: ChooseView; oob?: boolean; language: Language }) {
 	const { concept, card, batches, canDraw, more, limit } = view;
-	const suggested = suggestion(view);
+	const suggested = suggestionOf(batches.map(({ batch }) => batch));
 	return (
 		<section id="ways" class="ways" hx-swap-oob={swapped(oob)}>
 			{suggested === undefined ? (
@@ -393,7 +395,7 @@ export function ChoosePage({
 	const proposals = proposalsOf(view, language);
 	const all = proposals.length + (card === undefined ? 0 : 1);
 	return (
-		<Whole frame={frame} title={concept.label} scripts={["/app/choose.js"]}>
+		<Whole frame={frame} title={concept.label} scripts={["/app/choose.js", SPEAK_SCRIPT]}>
 			<main class="choose" data-wide hx-include="#onward">
 				<input type="hidden" id="onward" name="onward" value="1" />
 				<Top view={view} language={language} />
@@ -434,7 +436,15 @@ export function ChoosePage({
 					</section>
 				)}
 				<Credits cards={[...(card === undefined ? [] : [card]), ...closest]} />
-				{canDraw && <WishDialog conceptId={concept.id} label={concept.label} family={family} language={language} />}
+				{canDraw && (
+					<WishDialog
+						conceptId={concept.id}
+						label={concept.label}
+						family={family}
+						speaks={view.speaks}
+						language={language}
+					/>
+				)}
 				<Poller view={view} language={language} />
 			</main>
 		</Whole>

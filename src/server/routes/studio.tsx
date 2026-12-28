@@ -16,12 +16,14 @@ import type { Unmatched } from "../../live/unmatched.ts";
 import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
 import { sceneRead } from "../../recipe/wording.ts";
 import { isLanguage } from "../../shared/language.ts";
+import type { Send } from "../../shared/request.ts";
 import { isSpokenLanguage } from "../../shared/speech/index.ts";
 import { HistoryPage, PastPage } from "../../ui/studio/history.tsx";
-import { Known, NewPage, UploadPage } from "../../ui/studio/new.tsx";
+import { Known, UploadPage } from "../../ui/studio/new.tsx";
 import { PrintSheet, type ProviderLine, SettingsPage } from "../../ui/studio/others.tsx";
-import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, pathId, reload } from "../http.ts";
+import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, reload } from "../http.ts";
 import type { Services } from "../services.ts";
+import { addRoutes } from "./add.tsx";
 import { bankRoutes } from "./bank.tsx";
 import { chooseRoutes } from "./choose.tsx";
 import { familyRoutes } from "./family.tsx";
@@ -34,8 +36,6 @@ const imagesHost = (images: Provider<ImagesSetting>) => (typeof images === "obje
 /** The pictures ever drawn that their page shows before someone asks for the rest, each with what was said of it. */
 const HISTORY_FIRST = 30;
 
-const NOBODY = { adults: [], siblings: [] };
-
 /** Where the bank shows what had a page of its own. */
 const MOVED = {
 	"/studio/review": "/studio?show=waiting",
@@ -44,7 +44,11 @@ const MOVED = {
 	"/studio/family/pictures": "/studio?show=outdated",
 };
 
-export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unmatched): void {
+export function studioRoutes(
+	app: Hono<Env>,
+	services: Services,
+	said: { unmatched: Unmatched; send?: Send | undefined },
+): void {
 	const { db, harness, spending, providers } = services;
 	const { spoken, shown, kept, frameOf, shownPicture, companyIn } = pagesOf(services);
 
@@ -53,44 +57,27 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 	for (const [before, now] of Object.entries(MOVED)) {
 		app.get(before, (c) => c.redirect(now));
 	}
-	bankRoutes(app, services);
+	bankRoutes(app, services, addRoutes(app, services, said));
 	chooseRoutes(app, services);
 
-	// A new picture.
+	// A picture the family has.
 
 	/** What is said under the words someone types, when they are those of a card or of pictures that wait. */
-	function knownAt(c: Context, label: string, replace: boolean) {
+	function knownAt(c: Context, label: string) {
 		const concept = label === "" ? undefined : findConcept(db, label, spoken(c));
 		const waits = concept !== undefined && toReview(db).some(({ id }) => id === concept.id);
 		return (
 			<Known
 				card={concept === undefined ? undefined : activeCard(db, concept.id)}
 				waitingAt={waits ? concept.id : undefined}
-				replace={replace}
 				language={c.get("language")}
 			/>
 		);
 	}
 
-	app.get("/studio/new", (c) => {
-		const label = (c.req.query("label") ?? "").trim();
-		return page(
-			c,
-			<NewPage
-				frame={frameOf(c)}
-				label={label}
-				known={knownAt(c, label, false)}
-				canDraw={harness.images !== undefined}
-				imagesHost={imagesHost(providers.images)}
-				family={currentRecipe(db)?.character ?? NOBODY}
-				unmatched={unmatched.all()}
-			/>,
-		);
-	});
-
-	app.get("/studio/new/known", (c) => {
+	app.get("/studio/upload/known", (c) => {
 		c.header("Cache-Control", "no-store");
-		return c.html(knownAt(c, (c.req.query("label") ?? "").trim(), c.req.query("replace") === "1"));
+		return c.html(knownAt(c, (c.req.query("label") ?? "").trim()));
 	});
 
 	app.post("/studio/upload/order", async (c) => {
@@ -106,14 +93,9 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 		return goTo(c, `/studio/concepts/${batchOf(db, id)?.conceptId}`);
 	});
 
-	app.post("/studio/unmatched/:id/forget", (c) => {
-		unmatched.forget(pathId(c));
-		return c.body("", 200);
-	});
-
 	app.get("/studio/upload", (c) => {
 		const label = (c.req.query("label") ?? "").trim();
-		return page(c, <UploadPage frame={frameOf(c)} label={label} known={knownAt(c, label, true)} />);
+		return page(c, <UploadPage frame={frameOf(c)} label={label} known={knownAt(c, label)} />);
 	});
 
 	// A family's own picture becomes a card as it is. `modelPicture` refuses to send one to any provider: only its words
