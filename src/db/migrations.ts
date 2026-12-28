@@ -216,4 +216,10 @@ export const MIGRATIONS: readonly string[] = [
 		english TEXT NOT NULL
 	) STRICT;
 	`,
+	`
+	-- When a person left a batch's pictures aside: they wait for nobody any more. NULL: they never did.
+	ALTER TABLE batches ADD COLUMN dropped_at TEXT;
+	-- A word they were told to sign waits until they drop it from now on. Those from before were left there, and stay so.
+	UPDATE batches SET dropped_at = created_at WHERE problem = 'abstractWord';
+	`,
 ];

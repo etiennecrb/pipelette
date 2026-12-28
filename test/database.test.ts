@@ -99,6 +99,29 @@ test("migration 6 keeps every batch and concept from before, with nothing asked 
 	db.close();
 });
 
+test("migration 7 leaves what waited waiting, and an abstract word where a person was told to leave it", () => {
+	const path = join(dir, "aside.sqlite");
+	const old = new Database(path, 6);
+	old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES ('sauter', 'sauter', 'action', :NOW)", {
+		NOW,
+	});
+	for (const problem of [null, "costReached", "abstractWord"]) {
+		old.run(
+			`INSERT INTO batches (concept_id, wanted, state, problem, created_by, created_at)
+			 VALUES (1, 3, 'paused', :problem, 'a@example.org', :NOW)`,
+			{ problem, NOW },
+		);
+	}
+	old.close();
+	const db = new Database(path);
+	const dropped = db.all<{ at: string | null }>("SELECT dropped_at AS at FROM batches ORDER BY id");
+	assert.deepEqual(
+		dropped.map(({ at }) => at),
+		[null, null, NOW],
+	);
+	db.close();
+});
+
 test("a database from a newer Pipelette is refused and left as it is", () => {
 	const path = join(dir, "newer.sqlite");
 	const db = new Database(path);

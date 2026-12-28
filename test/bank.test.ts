@@ -7,6 +7,7 @@ import {
 	addCard,
 	archiveCard,
 	cardOf,
+	cardsTakenOut,
 	changeAliases,
 	changeAvoid,
 	changeCrop,
@@ -17,6 +18,7 @@ import {
 	keepConcept,
 	renameCard,
 	restoreCard,
+	takeBackCard,
 } from "../src/bank/bank.ts";
 import {
 	keepPicture,
@@ -72,13 +74,47 @@ test("a concept that has a card keeps it until a person says to replace it, and 
 		"the new card answers to the same words",
 	);
 	assert.deepEqual(
-		earlierCards(db, 1).map(({ id }) => id),
-		[first],
+		earlierCards(db, 1).map(({ id, archivedAt }) => ({ id, archivedAt })),
+		[{ id: first, archivedAt: activeCards(db)[0]?.approvedAt }],
+		"one went as the other came: it is how the bank knows it was replaced",
 	);
 	assert.throws(() => restoreCard(db, first, "fr"), refusal("alreadyInBank"));
+	restoreCard(db, first, "fr", { replace: true });
+	assert.deepEqual(
+		activeCards(db).map(({ id }) => id),
+		[first],
+		"a person may go back to it at once",
+	);
+	archiveCard(db, first);
+	restoreCard(db, second, "fr");
+	assert.equal(activeCards(db)[0]?.id, second);
+});
+
+test("a card taken out is listed until its concept has one again, by its last picture", async () => {
+	const db = new Database(":memory:");
+	const first = await card(db, "vélo");
+	const second = await card(db, "vélo", [], true);
+	const train = await card(db, "train");
+	const names = () => cardsTakenOut(db).map(({ id }) => id);
+	assert.deepEqual(names(), [], "a card that was only replaced is not one that was taken out");
 	archiveCard(db, second);
+	archiveCard(db, train);
+	assert.deepEqual(names(), [train, second]);
 	restoreCard(db, first, "fr");
-	assert.equal(activeCards(db)[0]?.id, first);
+	assert.deepEqual(names(), [train]);
+});
+
+test("a card just added is taken back as if nobody had added it, with the picture brought for it", async () => {
+	const db = new Database(":memory:");
+	const first = await card(db, "vélo", ["bicyclette"]);
+	const second = await card(db, "vélo", [], true);
+	const { pictureId } = takeBackCard(db, second);
+	assert.equal(cardOf(db, second), undefined);
+	assert.equal(pictureOf(db, pictureId), undefined, "nothing of the family's stays behind");
+	restoreCard(db, first, "fr");
+	assert.deepEqual(activeCards(db)[0]?.aliases, ["bicyclette", "vélo"]);
+	const later = Date.now() + 2 * 60 * 60 * 1000;
+	assert.throws(() => takeBackCard(db, first, later), refusal("gone"), "a card that has been there a while stays");
 });
 
 test("the words last given to a concept are those its next card answers to", async () => {
@@ -95,7 +131,8 @@ test("the words last given to a concept are those its next card answers to", asy
 	assert.deepEqual(cardOf(db, third)?.aliases, ["dodo", "dormir"]);
 	archiveCard(db, third);
 	restoreCard(db, first, "fr");
-	assert.deepEqual(conceptOf(db, conceptId)?.aliases.toSorted(), ["au lit", "dormir"]);
+	assert.deepEqual(cardOf(db, first)?.aliases, ["dodo", "dormir"], "it is a picture one goes back to, not its words");
+	assert.deepEqual(conceptOf(db, conceptId)?.aliases.toSorted(), ["dodo", "dormir"]);
 });
 
 test("one word leads to one card: a second is refused with the name of the first", async () => {

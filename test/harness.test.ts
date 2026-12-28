@@ -17,8 +17,12 @@ import {
 	candidatesOf,
 	chooseCharacter,
 	dropOldLoans,
+	leaveAside,
+	openBatches,
 	reject,
 	scenesOf,
+	takeBack,
+	takeUpAgain,
 	toReview,
 } from "../src/generate/batches.ts";
 import type { Company } from "../src/generate/harness.ts";
@@ -82,7 +86,7 @@ test("an abstract word stops before anything is drawn, for a person to sign it, 
 	assert.equal(batchOf(db, id)?.state, "done");
 	assert.equal(states(candidatesOf(db, id)), "ready ready ready");
 	assert.equal(write.asked.length, 1, "the scene it had is the one drawn");
-	assert.deepEqual(toReview(db), [{ id: 1, label: "encore" }]);
+	assert.deepEqual(toReview(db), [{ id: 1, label: "encore", drawing: false }]);
 });
 
 test("an abstract word is drawn at once when a person said what to draw, gave a photo, or says it is something else", async () => {
@@ -574,7 +578,7 @@ test("a person approves a picture, in their name, and one the child knows is not
 	const { db, harness } = bench({ images: images().provider, writer: writer().provider });
 	const id = harness.order({ label: "manger", by: BY });
 	await harness.settled(id);
-	assert.deepEqual(toReview(db), [{ id: 1, label: "manger" }]);
+	assert.deepEqual(toReview(db), [{ id: 1, label: "manger", drawing: false }]);
 	const [first, second, third] = candidatesOf(db, id).map((candidate) => candidate.id);
 	approve(db, first ?? 0, { by: BY, replace: false, crop: { x: 0, y: 0, size: 0.8 } }, "fr");
 	const card = activeCard(db, 1);
@@ -589,6 +593,40 @@ test("a person approves a picture, in their name, and one the child knows is not
 		refusal("gone"),
 		"an approved one is archived, not rejected",
 	);
+});
+
+test("a choice is taken back at once: the card goes, and the pictures wait again", async () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer().provider });
+	const id = harness.order({ label: "manger", by: BY });
+	await harness.settled(id);
+	const [first] = candidatesOf(db, id);
+	takeBack(db, approve(db, first?.id ?? 0, { by: BY, replace: false }, "fr"));
+	assert.deepEqual(activeCards(db), []);
+	assert.equal(candidateOf(db, first?.id ?? 0)?.decision, null);
+	assert.deepEqual(toReview(db), [{ id: 1, label: "manger", drawing: false }]);
+	assert.equal(activeCard(db, 1)?.id, undefined);
+	approve(db, first?.id ?? 0, { by: BY, replace: false }, "fr");
+	assert.equal(activeCard(db, 1)?.candidateId, first?.id, "and can be chosen again");
+});
+
+test("pictures left aside wait for nobody, are never lost, and wait again when a person changes their mind", async () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer().provider });
+	const id = harness.order({ label: "manger", by: BY });
+	assert.deepEqual(toReview(db), [{ id: 1, label: "manger", drawing: true }]);
+	assert.throws(() => leaveAside(db, 1), refusal("gone"), "nobody has seen them yet");
+	await harness.settled(id);
+	leaveAside(db, 1);
+	assert.deepEqual(toReview(db), []);
+	assert.deepEqual(
+		pastPictures(db).map(({ outcome }) => outcome),
+		["passed", "passed", "passed"],
+	);
+	await harness.settled(harness.retry(1, BY));
+	assert.equal(openBatches(db, 1).length, 1, "a new try starts afresh");
+	leaveAside(db, 1);
+	takeUpAgain(db, 1);
+	assert.deepEqual(toReview(db), [{ id: 1, label: "manger", drawing: false }]);
+	assert.equal(openBatches(db, 1).length, 1, "only what was left aside last comes back");
 });
 
 test("a photo of a real place goes with the request, and is deleted once a picture is chosen or a day has passed", async () => {
@@ -744,12 +782,16 @@ test("a try that stopped, or that gave no picture, waits for a person too, but n
 	const { db, harness } = bench({ images: down.provider });
 	await harness.settled(harness.order({ label: "manger", by: BY }));
 	assert.equal(states(candidatesOf(db, 1)), "failed");
-	assert.deepEqual(toReview(db), [{ id: 1, label: "manger" }]);
+	assert.deepEqual(toReview(db), [{ id: 1, label: "manger", drawing: false }]);
 	assert.deepEqual(toReview(db, Date.now() + 8 * DAY_MS), [], "nobody can do more about it");
 	const poor = bench({ images: images().provider, limit: 0.001 });
 	await poor.harness.settled(poor.harness.order({ label: "manger", by: BY }));
 	assert.equal(batchOf(poor.db, 1)?.state, "paused");
-	assert.deepEqual(toReview(poor.db, Date.now() + 8 * DAY_MS), [{ id: 1, label: "manger" }], "it can go on");
+	assert.deepEqual(
+		toReview(poor.db, Date.now() + 8 * DAY_MS),
+		[{ id: 1, label: "manger", drawing: false }],
+		"it can go on",
+	);
 });
 
 test("a photo of a place already drawn with the child is drawn as that place, with nobody", async () => {

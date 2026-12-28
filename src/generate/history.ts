@@ -2,12 +2,12 @@
 // for better. Nothing here is deleted by the app, but a child who was not fully dressed, whose place stays.
 
 import type { Database } from "../db/database.ts";
-import { type Candidate, drawnCandidate, drawnCandidates } from "./batches.ts";
+import { type Candidate, CLOSED, drawnCandidate, drawnCandidates } from "./batches.ts";
 import { type Defect, defectsOf } from "./checks.ts";
 
 /**
  * What became of a picture. `kept` was approved, `rejected` by a person, `aside` drawn again after the check flagged
- * it, `passed` left when another one was chosen, `waiting` is still to decide, and `deleted` was not fully dressed.
+ * it, `passed` left for another one or left aside, `waiting` is still to decide, and `deleted` was not fully dressed.
  */
 export const OUTCOMES = ["kept", "waiting", "rejected", "aside", "passed", "deleted"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
@@ -24,11 +24,8 @@ export type Past = Candidate & {
 
 type Origin = { conceptId: number | null; label: string | null; draftId: number | null; settled: number };
 
-/** Where the pictures of a batch come from. It is settled once one of them, or a later one of the same, was approved. */
-const ORIGIN = `SELECT batches.id, concept_id AS conceptId, concepts.label, draft_id AS draftId,
-	EXISTS (SELECT 1 FROM candidates JOIN batches AS later ON later.id = candidates.batch_id
-		WHERE candidates.decision = 'approved' AND later.id >= batches.id
-			AND (later.concept_id = batches.concept_id OR later.draft_id = batches.draft_id)) AS settled
+/** Where the pictures of a batch come from. It is settled once a person is done with it. */
+const ORIGIN = `SELECT batches.id, concept_id AS conceptId, concepts.label, draft_id AS draftId, ${CLOSED} AS settled
 	FROM batches LEFT JOIN concepts ON concepts.id = batches.concept_id`;
 
 function outcomeOf({ state, decision, replaced }: Candidate, settled: boolean): Outcome {
