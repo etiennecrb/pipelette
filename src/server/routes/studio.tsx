@@ -77,9 +77,7 @@ import { formOf, listOf, pagesOf, short, versionOf } from "./pages.ts";
 const hostOf = (provider: { baseUrl: string }) => new URL(provider.baseUrl).host;
 const imagesHost = (images: Provider<ImagesSetting>) => (typeof images === "object" ? hostOf(images) : "localhost");
 
-/** The cards the bank shows before someone asks for the rest. */
-const CARDS_FIRST = 60;
-/** The same for every picture drawn, each with what was said of it. */
+/** The pictures ever drawn that their page shows before someone asks for the rest, each with what was said of it. */
 const HISTORY_FIRST = 30;
 
 const NOBODY = { adults: [], siblings: [] };
@@ -138,15 +136,12 @@ export function studioRoutes(app: Hono<Env>, services: Services, unmatched: Unma
 				(kind === undefined || card.kind === kind) &&
 				(words === "" || card.aliases.some((alias) => compared(alias, spoken(c)).includes(words))),
 		);
-		const all = c.req.query("all") === "1" || found.length <= CARDS_FIRST;
-		const address = new URLSearchParams({ q: query, kind: kind ?? "", all: "1" });
 		return page(
 			c,
 			<BankPage
 				frame={frameOf(c)}
-				cards={all ? found : found.slice(0, CARDS_FIRST)}
+				cards={found}
 				total={cards.length}
-				more={all ? undefined : { count: found.length - CARDS_FIRST, href: `/studio?${address}` }}
 				query={query}
 				kind={kind}
 				// A search takes only the cards from this answer.

@@ -2,7 +2,7 @@ import { DEFECTS, type Defect } from "../../generate/checks.ts";
 import { OUTCOMES, type Outcome, type Past } from "../../generate/history.ts";
 import { type Text, t } from "../../i18n.ts";
 import { type Language, locale } from "../../shared/language.ts";
-import { PictureView, type Shown } from "../picture.tsx";
+import { ListedPicture, PictureView, type Shown } from "../picture.tsx";
 import { Empty, GRID } from "./bank.tsx";
 import { type Frame, Heading, Studio } from "./layout.tsx";
 import { defectName, Flags, NoPicture, withFaults } from "./review.tsx";
@@ -25,20 +25,16 @@ function outcomeOf({ outcome, defects }: Past, language: Language): string {
 	return withFaults(OUTCOME_TEXT[outcome], outcome === "rejected" || outcome === "aside" ? defects : [], language);
 }
 
-function PastPicture({ past, language }: { past: PastView; language: Language }) {
-	return past.shown === undefined ? (
-		<NoPicture candidate={past} language={language} />
-	) : (
-		<PictureView shown={past.shown} label={labelOf(past, language)} from="/studio" />
-	);
-}
-
 /** One picture among all of them: what it is, what became of it, and the way to the rest. */
 function PastTile({ past, language }: { past: PastView; language: Language }) {
-	const { id, outcome } = past;
+	const { id, outcome, shown } = past;
 	return (
 		<a class="tile" href={`/studio/history/${id}`} data-outcome={outcome}>
-			<PastPicture past={past} language={language} />
+			{shown === undefined ? (
+				<NoPicture candidate={past} language={language} />
+			) : (
+				<ListedPicture shown={shown} label={labelOf(past, language)} />
+			)}
 			<span class="tile-word">{labelOf(past, language)}</span>
 			<span class="block px-1 pb-1 text-center text-xs text-muted-foreground">{outcomeOf(past, language)}</span>
 		</a>
@@ -48,7 +44,7 @@ function PastTile({ past, language }: { past: PastView; language: Language }) {
 /** One picture of all of them: what was found in it, what was asked for, and the whole request. */
 export function PastPage({ frame, past, scene }: { frame: Frame; past: PastView; scene: string | undefined }) {
 	const { language } = frame;
-	const { model, drawnAt, prompt, concept, draftId } = past;
+	const { model, drawnAt, prompt, concept, draftId, shown } = past;
 	const label = labelOf(past, language);
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long", timeStyle: "short" });
 	return (
@@ -60,7 +56,11 @@ export function PastPage({ frame, past, scene }: { frame: Frame; past: PastView;
 			/>
 			<div class="grid items-start gap-8 md:grid-cols-2 lg:gap-12">
 				<div class="tile">
-					<PastPicture past={past} language={language} />
+					{shown === undefined ? (
+						<NoPicture candidate={past} language={language} />
+					) : (
+						<PictureView shown={shown} label={label} from="/studio" />
+					)}
 				</div>
 				<div class="grid gap-6">
 					<Flags candidate={past} language={language} />
@@ -167,7 +167,7 @@ export function HistoryPage({
 					{more !== undefined && (
 						<p class="mt-6 text-center">
 							<a class="btn" data-variant="outline" href={more.href}>
-								{t(language, "bankMore", { count: more.count })}
+								{t(language, "historyMore", { count: more.count })}
 							</a>
 						</p>
 					)}
