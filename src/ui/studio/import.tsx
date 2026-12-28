@@ -7,7 +7,7 @@ import { t } from "../../i18n.ts";
 import { about, type Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { ListedPicture } from "../picture.tsx";
-import { CropDialog, CropInputs } from "./layout.tsx";
+import { CropDialog, CropInputs, DialogHead } from "./layout.tsx";
 
 export const IMPORT_SCRIPT = "/app/import.js";
 
@@ -100,14 +100,17 @@ export function ImportDialog({
 				data-unreadable={t(language, "notAPicture")}
 			>
 				<div>
-					<header>
-						<h2 id="import-title" data-one={t(language, "uploadOpen")} data-many={t(language, "importTitle")}>
-							{t(language, many ? "importTitle" : "uploadOpen")}
-						</h2>
+					<DialogHead
+						id="import"
+						title={t(language, many ? "importTitle" : "uploadOpen")}
+						language={language}
+						data-one={t(language, "uploadOpen")}
+						data-many={t(language, "importTitle")}
+					>
 						<button class="btn" data-variant="outline" type="button" data-close>
 							{t(language, "cancel")}
 						</button>
-					</header>
+					</DialogHead>
 					<form class="importing">
 						<ul />
 						{many && <ImportButtons language={language} />}

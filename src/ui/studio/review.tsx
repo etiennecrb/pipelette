@@ -92,7 +92,7 @@ export function EditDialog({
 	language: Language;
 }) {
 	return (
-		<Dialog id={id} title={t(language, "edit")} class="sm:max-w-xl">
+		<Dialog id={id} title={t(language, "edit")} class="sm:max-w-xl" language={language}>
 			<form class="grid gap-4" hx-post={path} hx-disabled-elt="find button[type=submit]">
 				<div class="grid gap-4 sm:grid-cols-[10rem_1fr]">
 					<PictureView
@@ -177,7 +177,7 @@ export function WishDialog({
 	language: Language;
 }) {
 	return (
-		<Dialog id="wish" title={t(language, "wishOpen")} class="sm:max-w-xl">
+		<Dialog id="wish" title={t(language, "wishOpen")} class="sm:max-w-xl" language={language}>
 			<form
 				class="grid gap-5"
 				hx-post={`/studio/concepts/${conceptId}/imagine`}

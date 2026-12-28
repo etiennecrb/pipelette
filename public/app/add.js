@@ -1,6 +1,8 @@
 // The dialog that adds cards. The server reads what is typed or said as a list of cards, and draws it: this only opens the
 // dialog, tells the server what was said aloud, and puts back in the field the words of the list.
 
+import { hasKeyboard, isPlain, openDialog } from "./dialog.js";
+
 const dialog = document.getElementById("add");
 const form = dialog.querySelector("form");
 const field = document.getElementById("want");
@@ -10,14 +12,12 @@ const ADD = "/studio/new";
 let asked = "";
 
 const read = () => window.htmx.trigger(wanted, "read");
-/** With a mouse there is a keyboard, and nothing of a phone's that would come over the microphone. */
-const hasKeyboard = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-function open(words = "") {
+function open(words, how) {
 	if (words !== "" && !field.value.includes(words)) {
 		field.value = field.value.trim() === "" ? words : `${field.value.trim()}, ${words}`;
 	}
-	dialog.showModal();
+	openDialog(dialog, how);
 	if (hasKeyboard || form.dataset.speaks === undefined) {
 		field.focus();
 		field.setSelectionRange(field.value.length, field.value.length);
@@ -28,14 +28,13 @@ function open(words = "") {
 
 document.addEventListener("click", (event) => {
 	const link = event.target.closest(`a[href^="${ADD}"]`);
-	if (link === null || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-		return;
+	if (link !== null && isPlain(event)) {
+		event.preventDefault();
+		open(new URL(link.href).searchParams.get("label") ?? "");
 	}
-	event.preventDefault();
-	open(new URL(link.href).searchParams.get("label") ?? "");
 });
 if (dialog.dataset.now !== undefined) {
-	open();
+	open("", { own: true });
 }
 dialog.addEventListener("close", () => {
 	if (location.pathname === ADD) {

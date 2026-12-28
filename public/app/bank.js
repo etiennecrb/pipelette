@@ -1,6 +1,8 @@
 // The bank's page. A card opens beside the others, or over them on a phone, and leaves them where they were: the address
 // follows what one sees, and Back closes the card. What is shown always comes from the server.
 
+import { isPlain, leave } from "./dialog.js";
+
 const panel = document.getElementById("panel");
 const CARD = "/studio/cards/";
 const isCard = () => location.pathname.startsWith(CARD);
@@ -132,7 +134,7 @@ if (panel !== null) {
 	});
 	document.addEventListener("click", (event) => {
 		const link = event.target.closest("a");
-		if (link === null || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+		if (link === null || !isPlain(event)) {
 			return;
 		}
 		if (link.matches("[data-shut]")) {
@@ -160,12 +162,15 @@ if (panel !== null) {
 		if (location.pathname !== CARD + was) {
 			return;
 		}
-		if (now === null) {
-			shut();
-		} else {
-			history.replaceState(history.state, "", CARD + now);
-			draw({ again: now === was });
-		}
+		// What is open is a part of the card, and goes with it.
+		leave(() => {
+			if (now === null) {
+				shut();
+			} else {
+				history.replaceState(history.state, "", CARD + now);
+				draw({ again: now === was });
+			}
+		});
 	});
 	// What the server refused to keep is shown again as it has it.
 	document.addEventListener("htmx:responseError", ({ detail }) => {

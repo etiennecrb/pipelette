@@ -109,6 +109,32 @@ test("no page folds anything away, or keeps it for whoever hovers a mark", () =>
 	}
 });
 
+test("what opens over a page has a title and one way back, but for what asks to confirm", async () => {
+	const { get, make, post, db } = start();
+	const { path, candidates } = await make("se brosser les dents");
+	// The last one becomes what was drawn again in place of the first, which one can still look at.
+	db.run("UPDATE candidates SET place = 1, round = 9 WHERE id = :id", { id: candidates.at(-1)?.id ?? 0 });
+	const pages = [await get(path)];
+	await post(`/studio/candidates/${candidates[0]?.id}/approve`);
+	const [card] = activeCards(db);
+	for (const path of ["/studio", `/studio/cards/${card?.id}`, "/studio/family/adults/2"]) {
+		pages.push(await get(path));
+	}
+	const found = { opened: new Set<string>(), asked: new Set<string>() };
+	for (const dialog of pages.flatMap(({ text }) => text.match(/<dialog.*?<\/dialog>/gs) ?? [])) {
+		const [head = "", id = ""] = dialog.match(/^<dialog id="([^"]+)".*?>/) ?? [];
+		assert.match(head, new RegExp(` aria-labelledby="${id}-title"`));
+		assert.match(dialog, new RegExp(`<h2 id="${id}-title"`));
+		const asks = head.includes(' role="alertdialog"');
+		// A phone gives the others the whole screen, with this arrow before the title.
+		const back = dialog.match(/<button class="dialog-back"[^>]* aria-label="Back"/g) ?? [];
+		assert.equal(back.length, asks ? 0 : 1, id);
+		found[asks ? "asked" : "opened"].add(id.replace(/-\d+$/, ""));
+	}
+	const opened = ["add", "crop", "edit", "first", "import", "import-crop", "wish"];
+	assert.deepEqual(found, { opened: new Set(opened), asked: new Set(["remove"]) });
+});
+
 test("a child is never ordered in the bath, whoever describes the picture", async () => {
 	const { post, db } = start();
 	for (const [label, wish] of [
