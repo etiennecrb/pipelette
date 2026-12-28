@@ -127,6 +127,7 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 			redraw: left.filter((concept) => concept.picture !== undefined && !fits.has(concept)),
 			draw: left.filter(({ picture }) => picture === undefined),
 			canDraw: harness.images !== undefined,
+			costs: { redraw: harness.usualCost(1), draw: harness.usualCost(harness.ideas) },
 		};
 	}
 

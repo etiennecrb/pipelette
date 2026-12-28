@@ -176,7 +176,7 @@ export class FakeReviewer implements Reviewer {
 			QUESTIONS.map((question) => [
 				question,
 				question === flagged
-					? { ok: false, reason: "Une remarque inventée, pour essayer le studio." }
+					? { ok: false, reason: "Remarque fictive (mode démonstration)." }
 					: { ok: true, reason: "" },
 			]),
 		) as Checks;

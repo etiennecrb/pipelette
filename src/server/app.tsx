@@ -169,7 +169,7 @@ export function createApp(services: Services, options: AppOptions = {}): Hono<En
 		}
 		console.error("a request failed", error);
 		return isNavigation(c)
-			? page(c, <MessagePage language={languageOf(c)} title="errorTitle" text="error" home />, 500)
+			? page(c, <MessagePage language={languageOf(c)} title="errorTitle" text="errorText" home />, 500)
 			: c.text(t(languageOf(c), "error"), 500);
 	});
 	return app;

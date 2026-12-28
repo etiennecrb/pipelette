@@ -6,6 +6,7 @@ import type { JSX } from "hono/jsx/jsx-runtime";
 import type { Bytes, Picture } from "../bank/pictures.ts";
 import { Refused } from "../bank/refused.ts";
 import type { Settings } from "../bank/settings.ts";
+import { t } from "../i18n.ts";
 import type { Language } from "../shared/language.ts";
 
 /**
@@ -83,11 +84,14 @@ export async function page(c: Context, content: JSX.Element, status: 200 | 403 |
 	return c.html(`<!doctype html>${await content.toString()}`, status);
 }
 
-/** Tells htmx to draw the page again. */
-export function reload(c: Context): Response {
+/** Tells htmx to draw the page again. What it is to say is said then. */
+export function reload(c: Context, events: Events = {}): Response {
 	c.header("HX-Refresh", "true");
-	return c.body(null, 204);
+	return tell(c, events);
 }
+
+/** What a page says once what someone changed is kept. */
+export const saved = (c: Context): Events => ({ tell: { text: t(c.get("language"), "toldKept") } });
 
 /** A picture's bytes. An id's picture never changes, so the browser keeps it. */
 export function sendPicture(c: Context, picture: Picture | undefined): Response {

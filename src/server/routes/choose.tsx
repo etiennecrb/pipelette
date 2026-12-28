@@ -124,13 +124,19 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 	}
 
 	/**
-	 * Asks for pictures of a concept, which take a while. Someone who is choosing goes on with the next word, and anyone
-	 * else is in the bank, where the pictures will show.
+	 * Asks for pictures of a concept, which take a while, and says so with `told`, or that they are new ones. Someone who
+	 * is choosing goes on with the next word, and anyone else is in the bank, where the pictures will show.
 	 */
-	function ask(c: Context, form: Record<string, unknown>, concept: Concept, order: () => void): Response {
+	function ask(
+		c: Context,
+		form: Record<string, unknown>,
+		concept: Concept,
+		order: () => void,
+		told?: "toldRedrawing" | "toldEditing",
+	): Response {
 		const act = () => {
 			order();
-			const text = activeCard(db, concept.id) === undefined ? "toldDrawing" : "toldRedrawing";
+			const text = told ?? (activeCard(db, concept.id) === undefined ? "toldDrawing" : "toldPictures");
 			return { tell: { text: t(c.get("language"), text, { label: concept.label }) } };
 		};
 		return field(form, "onward") === "1" ? onward(c, concept.id, act) : goTo(c, "/studio", act());
@@ -157,16 +163,18 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 
 	app.post("/studio/concepts/:id/restage", async (c) => {
 		const concept = conceptAt(c);
-		return ask(c, await formOf(c), concept, () => {
+		const again = () => {
 			harness.restage(concept.id, c.get("person"));
-		});
+		};
+		return ask(c, await formOf(c), concept, again, "toldRedrawing");
 	});
 
 	app.post("/studio/concepts/:id/change", async (c) => {
 		const [concept, form] = [conceptAt(c), await formOf(c)];
-		return ask(c, form, concept, () => {
+		const change = () => {
 			harness.changeCard(concept.id, c.get("person"), field(form, "asked"));
-		});
+		};
+		return ask(c, form, concept, change, "toldEditing");
 	});
 
 	/** The concept a batch or a candidate is for. A new character's portraits are for none. */
@@ -185,9 +193,10 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 	app.post("/studio/candidates/:id/fix", async (c) => {
 		const [id, form] = [pathId(c), await formOf(c)];
 		const concept = conceptOfCandidate(id);
-		return ask(c, form, concept, () => {
+		const fix = () => {
 			harness.fix(id, c.get("person"), listOf(form, "defect").filter(isDefect), field(form, "asked"));
-		});
+		};
+		return ask(c, form, concept, fix, "toldEditing");
 	});
 
 	app.post("/studio/batches/:id/continue", async (c) => {

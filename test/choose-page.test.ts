@@ -26,17 +26,20 @@ test("a word typed gives pictures side by side, and one click makes one of them 
 	const { text } = await app.get(path);
 	assert.match(text, /<h1>sauter dans les flaques<\/h1>/);
 	assert.equal(text.match(/class="idea"/g)?.length, 3);
-	assert.equal(text.match(/class="idea-keep".*?Keep this one/gs)?.length, 3);
-	assert.doesNotMatch(text, /class="menu"|every 1500ms|cards to choose/, "one thing to do, and nothing to wait for");
+	assert.equal(text.match(/class="idea-keep".*?Choose this picture/gs)?.length, 3);
+	assert.doesNotMatch(text, /class="menu"|every 1500ms|cards to review/, "one thing to do, and nothing to wait for");
 	const kept = await app.post(`/studio/candidates/${choices[1]}/approve`, ONWARD);
 	const [card] = activeCards(app.db);
 	assert.deepEqual([led(kept), card?.candidateId, card?.approvedBy], ["/studio", choices[1], "parent@example.org"]);
 	const { tell } = told(kept);
-	assert.deepEqual(tell, { text: "“sauter dans les flaques” is in the bank.", undo: { added: [card?.id] } });
+	assert.deepEqual(tell, { text: "Card “sauter dans les flaques” added", undo: { added: [card?.id] } });
 	const after = await app.get(path);
 	assert.equal(after.response.headers.get("location"), `/studio/cards/${card?.id}`, "its card is what is left of it");
 	assert.equal(led(await app.post("/studio/undo", { added: String(card?.id) })), path, "and it is chosen again there");
-	assert.equal((await app.get(path)).text.match(/Keep this one/g)?.length, text.match(/Keep this one/g)?.length);
+	assert.equal(
+		(await app.get(path)).text.match(/Choose this picture/g)?.length,
+		text.match(/Choose this picture/g)?.length,
+	);
 });
 
 test("each decision leads to the word that waits after it, in the order of the bank, and at last to the bank", async () => {
@@ -46,13 +49,13 @@ test("each decision leads to the word that waits after it, in the order of the b
 		await choicesOf(app, "manger"),
 		await choicesOf(app, "jouer"),
 	];
-	assert.match((await app.get(eat.path)).text, /3 cards to choose/);
+	assert.match((await app.get(eat.path)).text, /3 cards to review/);
 	const keep = async (id?: number) => led(await app.post(`/studio/candidates/${id}/approve`, ONWARD));
 	assert.equal(await keep(eat.choices[0]), walk.path, "the latest come first, as in the bank");
 	const dropped = await app.post(`${walk.path}/drop`);
 	assert.equal(led(dropped), play.path);
 	const { tell } = told(dropped);
-	assert.equal(tell?.text, "“marcher” is dropped.");
+	assert.equal(tell?.text, "Card “marcher” discarded");
 	assert.equal(await keep(play.choices[0]), "/studio");
 	const [id] = tell?.undo?.dropped ?? [];
 	assert.equal(led(await app.post("/studio/undo", { dropped: String(id) })), walk.path);
@@ -66,20 +69,19 @@ test("the picture a child knows is there to compare, and is replaced or kept in 
 	await app.post(`${path}/retry`);
 	await app.harness.idle();
 	const { text } = await app.get(path);
-	assert.match(text, /Your child knows the current picture\./);
-	assert.match(text, /Current picture.*Keep the current picture.*New picture.*Replace with this one/s);
+	assert.match(text, /Current picture.*Keep the current picture.*New picture.*Replace with this picture/s);
 	const latest = batchesOf(app.db, Number(path.split("/").at(-1)))[0]?.id ?? 0;
 	const fresh = candidatesOf(app.db, latest).find(({ replaced }) => !replaced)?.id;
 	const refused = await app.post(`/studio/candidates/${fresh}/approve`, ONWARD);
 	assert.equal(refused.status, 422, "never without a word about it");
-	assert.match(await refused.text(), /already has a picture/);
+	assert.match(await refused.text(), /already exists/);
 
 	const stays = told(await app.post(`${path}/drop`));
-	assert.equal(stays.tell?.text, "“manger” keeps its picture.");
+	assert.equal(stays.tell?.text, "Current picture kept");
 	assert.equal(activeCards(app.db)[0]?.candidateId, choices[0]);
 	await app.post("/studio/undo", { dropped: String(stays.tell?.undo?.dropped?.[0]) });
 	const replaced = told(await app.post(`/studio/candidates/${fresh}/approve`, { ...ONWARD, replace: "1" }));
-	assert.equal(replaced.tell?.text, "“manger” has its new picture.");
+	assert.equal(replaced.tell?.text, "Picture of “manger” replaced");
 	assert.deepEqual(
 		activeCards(app.db).map(({ candidateId }) => candidateId),
 		[fresh],
@@ -99,7 +101,7 @@ test("what is asked for there leads on as well, since it takes a while, and show
 	images.draw = (asked) => ready.then(() => draw(asked));
 	const retried = await app.post(`${path}/retry`, ONWARD);
 	assert.equal(led(retried), other.path);
-	assert.equal(told(retried).tell?.text, "“boire” is being drawn. You can go on.");
+	assert.equal(told(retried).tell?.text, "Creating “boire”…");
 	assert.equal(
 		led(await app.post(`${other.path}/drop`)),
 		"/studio",
@@ -116,7 +118,10 @@ test("what is asked for there leads on as well, since it takes a while, and show
 	assert.match(candidatesOf(app.db, edited?.id ?? 0)[0]?.prompt ?? "", /"the cup is blue".*hand/s);
 	assert.deepEqual([edited?.wanted, wished?.wanted, again?.wanted], [1, 1, 3]);
 	const { text } = await app.get(path);
-	assert.match(text, /New picture.*Changed: “the cup is blue”.*Offered before.*You asked: “The child sits at a table/s);
+	assert.match(
+		text,
+		/New picture.*Change: “the cup is blue”.*Previous picture.*Description: “The child sits at a table/s,
+	);
 	assert.equal((await app.post(`${path}/imagine`, { wish: " " })).status, 422);
 	assert.equal((await app.post(`/studio/candidates/${choices[0]}/fix`, { asked: " " })).status, 422);
 });
@@ -131,9 +136,8 @@ test("a place is there for each picture to come, and the page asks again only un
 	app.db.run("UPDATE candidates SET checks = NULL");
 	app.db.run("UPDATE candidates SET state = 'waiting', picture_id = NULL WHERE place > 1");
 	const { text } = await app.get(path);
-	assert.match(text, /The pictures are on their way\./);
 	assert.equal(text.match(/class="idea"[^>]*aria-busy="true"/g)?.length, 2);
-	assert.doesNotMatch(text, /Draw 3 new pictures/, "not while some are on their way");
+	assert.doesNotMatch(text, /Create 3 new pictures/, "not while some are on their way");
 	const [, asks = ""] = /hx-get="([^"]*changes[^"]*)" hx-trigger="every 1500ms"/.exec(text) ?? [];
 	assert.equal((await app.get(asks)).status, 204, "nothing changed");
 	const changed = await app.get(asks.replace(/slot-1-2\.[\w-]+/, "slot-1-2.checking-2-"));
@@ -157,7 +161,7 @@ test("the first drawing of an idea can still be kept, and one that was kept is n
 		round: (place?.round ?? 0) + 1,
 	});
 	const { text } = await app.get(path);
-	assert.match(text, /See the first try, set aside/);
+	assert.match(text, /View the discarded try/);
 	assert.ok(text.includes(`/studio/candidates/${first}/approve`), "it may be the one they prefer");
 	const added = await app.post(`/studio/candidates/${first}/approve`, ONWARD);
 	assert.ok(added.status < 400, await added.text());
@@ -168,10 +172,10 @@ test("the first drawing of an idea can still be kept, and one that was kept is n
 test("what a picture could be taken for is in sight where it is chosen", async () => {
 	const app = start();
 	const teeth = await choicesOf(app, "se laver les dents");
-	assert.doesNotMatch((await app.get(teeth.path)).text, /Not to be mistaken for/);
+	assert.doesNotMatch((await app.get(teeth.path)).text, /Similar cards/);
 	await app.post(`/studio/candidates/${teeth.choices[0]}/approve`, ONWARD);
 	const hands = await choicesOf(app, "se laver les mains");
-	assert.match((await app.get(hands.path)).text, /Not to be mistaken for.*se laver les dents/s);
+	assert.match((await app.get(hands.path)).text, /Similar cards.*se laver les dents/s);
 });
 
 test("an abstract word waits in the bank to be told of: sign it, bring a picture, draw it, or drop it", async () => {
@@ -179,11 +183,11 @@ test("an abstract word waits in the bank to be told of: sign it, bring a picture
 	const { path, conceptId, batch, candidates } = await make("Encore");
 	assert.equal(candidates.length, 0);
 	const { text } = await get(path);
-	assert.match(text, /This is an abstract word.*French sign language/);
+	assert.match(text, /Abstract word, hard to illustrate/);
 	assert.match(text, /<input[^>]*type="file"[^>]*data-import="Encore"/);
-	assert.doesNotMatch(text, /Draw 3 new pictures|class="ideas"/);
-	assert.match((await get("/studio")).text, /Look.*Abstract word.*class="tile-word">Encore/s);
-	assert.equal(told(await post(`${path}/drop`)).tell?.text, "“Encore” is dropped.");
+	assert.doesNotMatch(text, /Create 3 new pictures|class="ideas"/);
+	assert.match((await get("/studio")).text, /View.*Abstract word.*class="tile-word">Encore/s);
+	assert.equal(told(await post(`${path}/drop`)).tell?.text, "Card “Encore” discarded");
 	assert.doesNotMatch((await get("/studio")).text, /Encore/);
 
 	await post("/studio/undo", { dropped: String(conceptId) });
@@ -195,8 +199,8 @@ test("an abstract word waits in the bank to be told of: sign it, bring a picture
 	await harness.idle();
 	assert.equal(candidatesOf(db, batch.id).filter(({ replaced }) => !replaced).length, 3);
 	const drawn = (await get(path)).text;
-	assert.doesNotMatch(drawn, /This is an abstract word/);
-	assert.match(drawn, /Draw 3 new pictures/);
+	assert.doesNotMatch(drawn, /hard to illustrate/);
+	assert.match(drawn, /Create 3 new pictures/);
 });
 
 test("a photo lent to draw from is deleted once a picture is kept, or before if asked", async () => {
@@ -205,14 +209,14 @@ test("a photo lent to draw from is deleted once a picture is kept, or before if 
 	const photos = () => app.db.all("SELECT id FROM photos").length;
 	const pool = await app.make("notre piscine", { photo });
 	assert.equal(photos(), 1);
-	assert.match((await app.get(pool.path)).text, /Delete the photo now/);
+	assert.match((await app.get(pool.path)).text, /Delete now/);
 	const added = await app.post(`/studio/candidates/${pool.candidates[0]?.id}/approve`, ONWARD);
 	assert.ok(added.status < 400, await added.text());
 	assert.equal(photos(), 0);
 	const car = await app.make("notre voiture", { photo });
 	await app.post(`${car.path}/forget-photo`);
 	assert.equal(photos(), 0);
-	assert.doesNotMatch((await app.get(car.path)).text, /Delete the photo now/);
+	assert.doesNotMatch((await app.get(car.path)).text, /Delete now/);
 });
 
 test("a picture nobody chose is found again among all of them, and goes on the card from there", async () => {
@@ -222,9 +226,9 @@ test("a picture nobody chose is found again among all of them, and goes on the c
 	await choicesOf(app, "manger");
 	await app.post(`/studio/candidates/${kept}/approve`);
 	const own = (await app.get(`/studio/history/${passed}`)).text;
-	assert.match(own, /name="replace" value="1".*Put this picture on the card/s);
-	assert.doesNotMatch((await app.get(`/studio/history/${kept}`)).text, /Put this picture on the card/, "it is there");
-	const [, all = ""] = /href="(\/studio\/history\?concept=\d+)">[^<]*Every picture of “sauter”/.exec(own) ?? [];
+	assert.match(own, /name="replace" value="1".*Use this picture for the card/s);
+	assert.doesNotMatch((await app.get(`/studio/history/${kept}`)).text, /Use this picture for the card/, "it is there");
+	const [, all = ""] = /href="(\/studio\/history\?concept=\d+)">[^<]*View all pictures of “sauter”/.exec(own) ?? [];
 	assert.doesNotMatch((await app.get(all)).text, /manger/);
 	const put = await app.post(`/studio/candidates/${passed}/approve`, { replace: "1" });
 	const [card] = activeCards(app.db);

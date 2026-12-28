@@ -263,13 +263,9 @@ export function addRoutes(
 		const language = spoken(c);
 		const bytes = new Uint8Array(await c.req.arrayBuffer());
 		const made = () => speech(language).asked(recipeNow().character.pronoun);
-		try {
-			const heard = await hear({ spending, transcription: providers.transcription, send }, bytes, { language, made });
-			c.header("Cache-Control", "no-store");
-			return c.json({ heard: onOneLine(heard) });
-		} catch (error) {
-			throw error instanceof Refused && error.text === "hearFailed" ? new Refused("speakFailed") : error;
-		}
+		const heard = await hear({ spending, transcription: providers.transcription, send }, bytes, { language, made });
+		c.header("Cache-Control", "no-store");
+		return c.json({ heard: onOneLine(heard) });
 	});
 
 	return (c, words) => {

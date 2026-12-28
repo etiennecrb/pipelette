@@ -1,15 +1,15 @@
 // The studio's smaller pages: the pictures that come with the app, printing and the settings.
 
 import type { Card } from "../../bank/bank.ts";
-import { APP_NAME_MAX, DAILY_LIMIT_MAX, type Settings } from "../../bank/settings.ts";
+import { APP_NAME_MAX, DAILY_LIMIT_MAX, QUICK_BUTTONS_MAX, type Settings } from "../../bank/settings.ts";
 import { type Text, t } from "../../i18n.ts";
 import { STYLE_MAX, type StarterConcept } from "../../recipe/recipes.ts";
-import { dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
+import { about, dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Page } from "../page.tsx";
 import { PictureView, StarterPicture } from "../picture.tsx";
 import { bankAddress, PickTile, TickAll } from "./bank.tsx";
-import { Check, type Frame, Heading, SectionHead, STUDIO_SCRIPTS, Studio, WordChips, Words } from "./layout.tsx";
+import { Check, type Frame, Heading, STUDIO_SCRIPTS, Studio, WordChips, Words } from "./layout.tsx";
 
 /** The concepts that come with the app and have no card yet, by what there is to do for each. */
 export type StarterView = {
@@ -20,20 +20,27 @@ export type StarterView = {
 	/** They have no picture yet. */
 	draw: readonly StarterConcept[];
 	canDraw: boolean;
+	/** What one card of each of these two groups usually costs. */
+	costs: { redraw: number; draw: number };
 };
 
 /** The three groups in one form, with one button: the last of the first steps, which goes on from there. */
 export function Ready({ view, language }: { view: StarterView; language: Language }) {
-	const { ready, redraw, draw, canDraw } = view;
-	const drawn = canDraw && redraw.length + draw.length > 0;
-	const take = drawn ? "starterTakeOrDraw" : "starterTake";
-	const send = ready.length > 0 ? take : "starterDrawTicked";
-	const group = (concepts: readonly StarterConcept[], title: Text, text: Text, ticked: boolean, disabled = false) =>
-		concepts.length === 0 ? null : (
+	const { ready, redraw, draw, canDraw, costs } = view;
+	const send = ready.length > 0 ? "starterTake" : "starterDrawTicked";
+	const paid = (cost: number) => cost > 0 && t(language, "costEach", { cost: about(cost, language) });
+	const group = (concepts: readonly StarterConcept[], title: Text, price: string | false) => {
+		const disabled = concepts !== ready && !canDraw;
+		return concepts.length === 0 ? null : (
 			<fieldset class="grid gap-4" data-ticks>
 				<legend class="sr-only">{t(language, title)}</legend>
-				<div class="flex flex-wrap items-end justify-between gap-2">
-					<SectionHead title={t(language, title)} text={t(language, text)} />
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div class="flex flex-wrap items-baseline gap-x-3">
+						<h2 class="text-lg font-semibold">{t(language, title)}</h2>
+						{(disabled || price !== false) && (
+							<p class="text-sm text-muted-foreground">{disabled ? t(language, "noImages") : price}</p>
+						)}
+					</div>
 					{!disabled && <TickAll class="btn w-fit" data-variant="ghost" data-size="sm" language={language} />}
 				</div>
 				<div class={concepts === draw ? "flex flex-wrap gap-2" : "card-grid"}>
@@ -44,7 +51,7 @@ export function Ready({ view, language }: { view: StarterView; language: Languag
 								{label}
 							</label>
 						) : (
-							<PickTile name="label" value={label} label={label} checked={ticked} disabled={disabled}>
+							<PickTile name="label" value={label} label={label} checked={concepts === ready} disabled={disabled}>
 								{picture !== undefined && <StarterPicture name={picture} label="" />}
 							</PickTile>
 						),
@@ -52,12 +59,13 @@ export function Ready({ view, language }: { view: StarterView; language: Languag
 				</div>
 			</fieldset>
 		);
+	};
 	return (
 		<form class="grid gap-12" hx-post="/studio/starter" hx-disabled-elt="find .send-ticked button" data-ticks>
 			<input type="hidden" name="first" value="1" />
-			{group(ready, "starterReady", "starterReadyText", true)}
-			{group(redraw, "starterRedraw", canDraw ? "starterRedrawText" : "starterCannot", false, !canDraw)}
-			{group(draw, "starterDraw", canDraw ? "starterDrawText" : "starterCannot", false, !canDraw)}
+			{group(ready, "starterReady", t(language, "costNone"))}
+			{group(redraw, "starterRedraw", paid(costs.redraw))}
+			{group(draw, "starterRest", paid(costs.draw))}
 			{/* The button says how many are ticked, and waits for one at least. */}
 			<div class="send-ticked">
 				<button class="btn" type="submit" data-count={t(language, send)}>
@@ -85,7 +93,7 @@ export function PrintSheet({ frame, cards, word }: { frame: Frame; cards: readon
 		<Page title={t(language, "print")} language={language} scripts={STUDIO_SCRIPTS}>
 			<div class="flex flex-wrap items-center gap-3 p-4 print:hidden">
 				<button class="btn" type="button" data-print>
-					{t(language, "printNow")}
+					{t(language, "print")}
 				</button>
 				<a class="btn" data-variant="outline" href={sheet(!word)}>
 					{t(language, word ? "printWordless" : "printWord")}
@@ -119,16 +127,29 @@ const LANGUAGE_TEXT = { en: "languageEnglish", fr: "languageFrench" } as const s
 export type ProviderLine = { name: Text; text: string };
 
 /** A setting's words beside its control, or above it on a phone. */
-function Row({ id, label, hint, children }: { id: string; label: string; hint?: string; children: unknown }) {
+function Row({ id, label, children }: { id: string; label: string; children: unknown }) {
 	return (
 		<div class="grid items-center gap-x-8 gap-y-2 sm:grid-cols-[1fr_16rem] sm:has-[.word-chips]:items-start">
-			<div>
-				<label for={id}>{label}</label>
-				{hint !== undefined && <p class="text-sm text-muted-foreground">{hint}</p>}
-			</div>
+			<label for={id}>{label}</label>
 			{children}
 		</div>
 	);
+}
+
+/** Where what is said goes, or that nothing can write it down. The made-up transcription sends it nowhere. */
+type Hearing = {
+	transcribes: boolean;
+	/** The address the sound goes to, when there is one. */
+	hearsAt: string | undefined;
+	/** The address the words go to when no card has them, when there is one. */
+	meansAt: string | undefined;
+};
+function soundText({ transcribes, hearsAt, meansAt }: Hearing, language: Language): string | undefined {
+	if (hearsAt === undefined) {
+		return transcribes ? undefined : t(language, "transcriptionNone");
+	}
+	const sound = t(language, "soundGoes", { host: hearsAt });
+	return meansAt === undefined ? sound : `${sound} ${t(language, "wordsGo", { host: meansAt })}`;
 }
 
 export function SettingsPage({
@@ -136,8 +157,7 @@ export function SettingsPage({
 	settings,
 	style,
 	providers,
-	hearsAt,
-	meansAt,
+	hearing,
 	days,
 }: {
 	frame: Frame;
@@ -145,15 +165,13 @@ export function SettingsPage({
 	/** The drawing style of every picture, once there is a child. */
 	style: string | undefined;
 	providers: readonly ProviderLine[];
-	/** The address the sound goes to, when there is one. */
-	hearsAt: string | undefined;
-	/** The address the words go to when no card has them, when there is one. */
-	meansAt: string | undefined;
+	hearing: Hearing;
 	/** The last days on which something was spent, today among them. */
 	days: readonly { day: string; cost: number }[];
 }) {
 	const { language, owner } = frame;
 	const disabled = !owner;
+	const sound = soundText(hearing, language);
 	const section = "grid gap-4";
 	const heading = "text-lg font-semibold";
 	const dayName = (day: string) =>
@@ -199,7 +217,7 @@ export function SettingsPage({
 					</section>
 					<section class={section}>
 						<h2 class={heading}>{t(language, "live")}</h2>
-						<Row id="quickButtons" label={t(language, "quickButtons")} hint={t(language, "quickButtonsHint")}>
+						<Row id="quickButtons" label={t(language, "quickButtons", { max: QUICK_BUTTONS_MAX })}>
 							<WordChips id="quickButtons" words={settings.quickButtons} language={language} disabled={disabled} />
 						</Row>
 						<Check name="showWord" checked={settings.showWord} disabled={disabled}>
@@ -209,10 +227,7 @@ export function SettingsPage({
 							<Check name="continuous" checked={settings.listening === "continuous"} disabled={disabled}>
 								{t(language, "continuousAllow")}
 							</Check>
-							<p class="text-sm text-muted-foreground">
-								{hearsAt === undefined ? t(language, "soundNowhere") : t(language, "soundGoes", { host: hearsAt })}
-								{hearsAt !== undefined && meansAt !== undefined && ` ${t(language, "wordsGo", { host: meansAt })}`}
-							</p>
+							{sound !== undefined && <p class="text-sm text-muted-foreground">{sound}</p>}
 						</div>
 					</section>
 					{style !== undefined && (
@@ -220,13 +235,12 @@ export function SettingsPage({
 							<h2 class={heading}>
 								<label for="style">{t(language, "style")}</label>
 							</h2>
-							<p class="text-sm text-muted-foreground">{t(language, "styleHint")}</p>
 							<Words id="style" name="style" value={style} rows={3} max={STYLE_MAX} disabled={disabled} />
 						</section>
 					)}
 					<section id="spending" class={section}>
 						<h2 class={heading}>{t(language, "spending")}</h2>
-						<Row id="dailyLimit" label={t(language, "dailyLimit")} hint={t(language, "dailyLimitHint")}>
+						<Row id="dailyLimit" label={t(language, "dailyLimit")}>
 							<input
 								id="dailyLimit"
 								class="input"
@@ -261,13 +275,13 @@ export function SettingsPage({
 					)}
 				</form>
 				<section class={section}>
-					<SectionHead title={t(language, "history")} text={t(language, "historyText")} />
+					<h2 class={heading}>{t(language, "history")}</h2>
 					<a class="btn w-fit" data-variant="outline" href="/studio/history">
 						{t(language, "historyOpen")}
 					</a>
 				</section>
 				<section class={section}>
-					<SectionHead title={t(language, "providers")} text={t(language, "providersText")} />
+					<h2 class={heading}>{t(language, "providers")}</h2>
 					<dl class="grid gap-x-8 gap-y-3 sm:grid-cols-[1fr_16rem]">
 						{providers.map(({ name, text }) => (
 							<>

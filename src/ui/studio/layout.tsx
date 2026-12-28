@@ -229,38 +229,14 @@ export function Heading({
 	);
 }
 
-/** The title of a part of a page, with what it is for. `small`: a part of a part. */
-export function SectionHead({ title, text, small = false }: { title: string; text: string; small?: boolean }) {
-	return (
-		<div>
-			<h2 class={small ? "font-semibold" : "text-lg font-semibold"}>{title}</h2>
-			<p class="max-w-prose text-sm text-muted-foreground">{text}</p>
-		</div>
-	);
-}
-
-/** A field under its label. `hint` says what is expected, always in sight; `example` shows it. */
-export function Field({
-	id,
-	label,
-	hint,
-	example,
-	children,
-}: {
-	id: string;
-	label: string;
-	hint?: string | undefined;
-	example?: string | undefined;
-	children: Child;
-}) {
+/** A field under its label, which names it: an example of what to write goes in its placeholder. */
+export function Field({ id, label, children }: { id: string; label: string; children: Child }) {
 	return (
 		<div class="field gap-1.5">
 			<label for={id} class="text-sm leading-5 font-medium">
 				{label}
 			</label>
-			{hint !== undefined && <p class="text-sm text-muted-foreground">{hint}</p>}
 			{children}
-			{example !== undefined && <p class="text-sm text-muted-foreground italic">{example}</p>}
 		</div>
 	);
 }
@@ -269,13 +245,11 @@ export function Field({
 export function Choice({
 	name,
 	label,
-	hint,
 	options,
 	chosen,
 }: {
 	name: string;
 	label: string;
-	hint?: string | undefined;
 	options: readonly { value: string; label: string }[];
 	chosen: string;
 }) {
@@ -290,7 +264,6 @@ export function Choice({
 					</label>
 				))}
 			</div>
-			{hint !== undefined && <p class="text-sm text-muted-foreground">{hint}</p>}
 		</fieldset>
 	);
 }
@@ -383,7 +356,7 @@ export function WordChips({
 	);
 }
 
-/** A dialog, which a button opens by its id (`data-open`). */
+/** A dialog, which a button opens by its id (`data-open`). `text` is what a click in it changes for good, or costs. */
 export function Dialog({
 	id,
 	title,
@@ -393,7 +366,7 @@ export function Dialog({
 }: {
 	id: string;
 	title: string;
-	text: string;
+	text?: string;
 	class?: string;
 	children: Child;
 }) {
@@ -402,7 +375,7 @@ export function Dialog({
 			<div class={size}>
 				<header>
 					<h2 id={`${id}-title`}>{title}</h2>
-					<p>{text}</p>
+					{text !== undefined && <p>{text}</p>}
 				</header>
 				{children}
 			</div>
@@ -600,7 +573,7 @@ export function CropDialog({
 	const side = Math.min(width, height);
 	const { x, y, size } = shown?.crop ?? { x: (width / side - 1) / 2, y: (height / side - 1) / 2, size: 1 };
 	return (
-		<Dialog id={id} title={t(language, "crop")} text={t(language, "cropHow")} class="sm:max-w-md">
+		<Dialog id={id} title={t(language, "crop")} class="sm:max-w-md">
 			<form
 				class="cropper"
 				data-cropper=""
@@ -663,7 +636,7 @@ export function CropDialog({
 							{t(language, "cancel")}
 						</button>
 						<button class="btn" type="submit">
-							{t(language, "cropSave")}
+							{t(language, "apply")}
 						</button>
 					</div>
 				</div>

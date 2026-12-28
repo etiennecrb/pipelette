@@ -129,36 +129,36 @@ async function firstSteps() {
 	await shoot("01-start-child");
 
 	// A child of one's own: the assistant writes what is missing, and what is wrong is said once.
-	await link("Créer un enfant").click();
+	await link("Créer un personnage").click();
 	await page.waitForURL("**/studio/start/child");
-	await page.getByLabel("Dis-le avec tes mots").fill("un garçon de 5 ans, il adore le rouge");
-	await button("Compléter et reformuler pour moi").click();
+	await page.getByLabel("Description rapide").fill("un garçon de 5 ans, il adore le rouge");
+	await button("Compléter le formulaire").click();
 	await page.waitForFunction(() => document.querySelector("[name=top]")?.value !== "");
 	await page.getByLabel("Haut", { exact: true }).fill("pull bleu");
 	await page.getByLabel("Bas", { exact: true }).fill("pantalon bleu");
-	await button("Dessiner 4 portraits").click();
+	await button("Créer 4 portraits").click();
 	await page.locator("[data-check]:not(:empty)").waitFor();
 	await shoot("02-start-own-child");
 	await page.goto("/studio/start");
-	await button("Prendre cet enfant").click();
+	await button("Choisir ce personnage").click();
 
 	// The family: someone removed comes back, and nothing is lost.
 	await page.waitForURL("**/studio/start?step=family");
 	const people = page.locator("[data-person]");
-	const first = people.first().getByLabel("Comment l’enfant l’appelle");
+	const first = people.first().getByLabel("Nom");
 	const name = await first.inputValue();
 	await people.first().getByRole("button", { name: "Retirer" }).click();
 	await people.first().getByRole("button", { name: "Annuler" }).click();
 	assert.equal(await first.inputValue(), name);
 	await button("Ajouter un autre enfant").click();
-	await people.last().getByLabel("Comment l’enfant l’appelle").fill("Grand frère");
-	await people.last().getByLabel("Son apparence").fill("un garçon");
+	await people.last().getByLabel("Nom").fill("Grand frère");
+	await people.last().getByLabel("Apparence").fill("un garçon");
 	await button("Continuer").click();
 	await page.locator("[data-check]:not(:empty)").waitFor();
 	await shoot("03-start-family");
 	await people
 		.last()
-		.getByLabel("Son apparence")
+		.getByLabel("Apparence")
 		.fill("un garçon de 8 ans aux cheveux roux courts, pull vert uni, jean bleu, baskets blanches");
 	await button("Continuer").click();
 	if (
@@ -189,7 +189,7 @@ async function order(...words) {
 	await link("Ajouter des cartes").click();
 	await want(words.join(", "), words.length);
 	await adding.locator("[data-send]").click();
-	await told("se dessine");
+	await told("en cours");
 }
 
 /** Cards asked for in one go: typed, looked over and corrected, then the same aloud. */
@@ -205,7 +205,7 @@ async function severalCards(word) {
 	await field.pressSequentially(", le cirque");
 	await rows.nth(3).waitFor();
 	assert.ok(await field.evaluate((one) => one === document.activeElement), "one goes on typing as the list changes");
-	const toboggan = rows.nth(2).getByLabel("Ce que tu dis à l’enfant");
+	const toboggan = rows.nth(2).getByLabel("Nom de la carte");
 	assert.equal(await toboggan.inputValue(), "faire du toboggan");
 	await toboggan.fill("glisser sur le toboggan");
 	const corrected = page.waitForResponse("**/studio/new/read");
@@ -225,7 +225,7 @@ async function severalCards(word) {
 	await link("Ajouter des cartes").click();
 	assert.equal(await field.inputValue(), word);
 	await adding.getByRole("button", { name: "Créer la carte" }).click();
-	await told("se dessine");
+	await told("en cours");
 }
 
 /** What one says aloud makes the same list. The microphone is open only while it says so, and Escape closes only that. */
@@ -270,21 +270,21 @@ async function pictures() {
 	await aloud();
 	await choose(word);
 	const ideas = page.locator(".idea");
-	const keep = page.getByRole("button", { name: "Garder celle-ci" });
+	const keep = page.getByRole("button", { name: "Choisir cette image" });
 	assert.deepEqual([await ideas.count(), await keep.count()], [3, 3]);
 	await shoot("07-choose");
 	await onePictureAtATime();
 
 	// What is asked for leads back to the bank, where the pictures wait once they are there.
 	await button("Modifier un détail").first().click();
-	await open.getByLabel("Avec tes mots").fill("les bottes sont vertes");
+	await open.getByLabel("Détail à modifier").fill("les bottes sont vertes");
 	await shoot("08-change");
 	await open.getByRole("button", { name: "Modifier l’image" }).click();
-	await told("se dessine");
+	await told("en cours");
 	await choose(word);
-	await page.getByText("Modifiée : « les bottes sont vertes »").waitFor();
+	await page.getByText("Modification : « les bottes sont vertes »").waitFor();
 	assert.equal(await ideas.count(), 4, "those from before are still there");
-	await button("Décrire l’image que je veux").click();
+	await button("Décrire une image").click();
 	await shoot("09-describe");
 	// It can be said too, and is then read over, and changed.
 	await open.getByRole("button", { name: "Dicter" }).click();
@@ -296,26 +296,26 @@ async function pictures() {
 	const problem = open.locator(".dialog-problem");
 	refusing = true;
 	await open.locator("textarea").fill("elle est toute nue");
-	await open.getByRole("button", { name: "Dessiner cette image" }).click();
+	await open.getByRole("button", { name: "Créer l’image" }).click();
 	await problem.waitFor();
 	await shoot("39-refused");
 	refusing = false;
 	await open.locator("textarea").fill("Vu de dos, avec Papa et Grand frère, sous la pluie");
 	assert.equal(await problem.count(), 0);
-	await open.getByRole("button", { name: "Dessiner cette image" }).click();
+	await open.getByRole("button", { name: "Créer l’image" }).click();
 	await choose(word);
 	await page.setViewportSize(WIDTHS.phone);
 	const widths = await ideas.evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().width)));
 	assert.equal(new Set(widths).size, 1, "each is as large as the others, however many there are");
 	await shoot("10-choose-again");
-	await button("Dessiner 3 nouvelles images").click();
+	await button("Créer 3 nouvelles images").click();
 	await choose(word);
 	assert.equal(await ideas.count(), 8);
 
 	// One click keeps one, and another takes that back.
 	await keep.nth(1).click();
 	await page.waitForURL("**/studio");
-	await told("est dans la banque");
+	await told("ajoutée");
 	await button("Annuler").click();
 	await page.waitForURL("**/studio/concepts/*");
 	await keep.nth(1).click();
@@ -325,8 +325,8 @@ async function pictures() {
 
 	// Its card, beside the bank: each word is kept as it is added.
 	for (const [label, word] of [
-		["Les mots qui l’affichent", "saute dans les flaques"],
-		["Ne s’affiche jamais pour", "flaque d’huile"],
+		["Mots-clés", "saute dans les flaques"],
+		["Mots exclus", "flaque d’huile"],
 	]) {
 		await page.getByLabel(label).fill(word);
 		const kept = page.waitForResponse("**/words");
@@ -338,9 +338,9 @@ async function pictures() {
 	await shoot("13-card");
 
 	// Another picture of a word the child knows is compared with it, and changes nothing until a person says so.
-	await button("Dessiner 3 nouvelles images").click();
+	await button("Créer 3 nouvelles images").click();
 	await choose(word);
-	await page.getByText("Ton enfant connaît l’image actuelle.").waitFor();
+	await page.getByRole("heading", { name: "Image actuelle" }).waitFor();
 	await shoot("12-compare");
 	// The card stays as it is in one click, once nothing more is on its way.
 	const stay = page.getByRole("button", { name: /^(Garder|Conserver)/ }).filter({ visible: true });
@@ -361,7 +361,7 @@ async function pictures() {
 /** On a phone, one picture is in sight at a time, and the button at the bottom is the one that keeps it. */
 async function onePictureAtATime() {
 	await page.setViewportSize(WIDTHS.phone);
-	const keep = page.getByRole("button", { name: "Garder celle-ci" });
+	const keep = page.getByRole("button", { name: "Choisir cette image" });
 	/** Waits for the picture at `place` to be the one in sight, against the side of the screen. */
 	const seen = (place) =>
 		page.waitForFunction((place) => {
@@ -417,7 +417,7 @@ async function crop() {
 	await changes("so does a key", () => page.keyboard.press("+"));
 	await shoot("24-crop");
 	const kept = page.waitForResponse("**/crop");
-	await open.getByRole("button", { name: "Garder ce cadrage" }).click();
+	await open.getByRole("button", { name: "Appliquer" }).click();
 	assert.ok((await kept).ok());
 	await open.waitFor({ state: "detached" });
 }
@@ -455,10 +455,10 @@ async function bank() {
 	const top = async () => (await tile.boundingBox()).y;
 	const before = await top();
 	await tile.click();
-	await panel.getByLabel("Ce que tu dis à l’enfant").waitFor();
-	assert.equal(await panel.getByLabel("Ce que tu dis à l’enfant").inputValue(), word);
+	await panel.getByLabel("Nom de la carte").waitFor();
+	assert.equal(await panel.getByLabel("Nom de la carte").inputValue(), word);
 	assert.ok(Math.abs((await top()) - before) < 60, "the card one opens stays under the hand");
-	await panel.getByRole("link", { name: "La carte d’après" }).click();
+	await panel.getByRole("link", { name: "Carte suivante" }).click();
 	await page.waitForFunction((word) => document.querySelector("#panel #label")?.value !== word, word);
 	await page.keyboard.press("ArrowLeft");
 	await page.waitForFunction((word) => document.querySelector("#panel #label")?.value === word, word);
@@ -468,10 +468,10 @@ async function bank() {
 
 	// On a slow line, one goes on while the card takes its new name: nothing one adds or writes meanwhile is lost.
 	await tile.click();
-	const words = panel.getByLabel("Les mots qui l’affichent");
+	const words = panel.getByLabel("Mots-clés");
 	await words.waitFor();
 	await page.route("**/studio/cards/**", slow);
-	await panel.getByLabel("Ce que tu dis à l’enfant").fill("un autre nom");
+	await panel.getByLabel("Nom de la carte").fill("un autre nom");
 	await words.fill("un mot de plus");
 	await words.press("Enter");
 	await words.pressSequentially("puis encore un", { delay: 60 });
@@ -498,12 +498,12 @@ async function bank() {
 	await page.waitForFunction((cards) => document.querySelector("#filters a").textContent === cards, cards);
 
 	// A search looks in everything, and leads to a new card when nothing has the word.
-	const search = page.getByLabel("Chercher une carte");
+	const search = page.getByLabel("Rechercher une carte");
 	await search.fill("flaque");
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length === 1);
 	assert.match(page.url(), /\?q=flaque$/);
 	await search.fill("trottinette");
-	await link("Ajouter la carte « trottinette »").waitFor();
+	await link("Ajouter « trottinette »").waitFor();
 	await shoot("35-nothing-found");
 	await button("Effacer la recherche").click();
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length > 1);
@@ -514,7 +514,7 @@ async function bank() {
 	assert.ok(await button("Imprimer").isDisabled());
 	await boxes.first().check();
 	await boxes.last().check();
-	await page.getByText("2 cartes cochées").waitFor();
+	await page.getByText("2 cartes sélectionnées").waitFor();
 	await shoot("26-select");
 	await button("Imprimer").click();
 	await page.locator(".paper-card figcaption").first().waitFor();
@@ -529,14 +529,14 @@ async function family() {
 	await page.locator("a[href$='/adults/2']").first().click();
 	await page.waitForURL("**/studio/family/adults/2");
 	const looks = "un homme chauve avec une barbe rousse, pull vert, pantalon gris, chaussures noires";
-	await page.getByLabel("Son apparence").fill(looks);
+	await page.getByLabel("Apparence").fill(looks);
 	await shoot("15-person");
 	await button("Enregistrer").click();
 	await page.waitForURL("**/studio/family");
 	await shoot("16-family");
 	await page.goto("/studio/places/new");
 	await page.getByLabel("Nom", { exact: true }).fill("Jardin");
-	await page.getByLabel("Ce qu’on y voit toujours").fill("un jardin avec une clôture blanche et un grand pommier vert");
+	await page.getByLabel("Description").fill("un jardin avec une clôture blanche et un grand pommier vert");
 	await button("Enregistrer").click();
 	await page.waitForURL("**/studio/places");
 	await shoot("17-places");
@@ -544,7 +544,7 @@ async function family() {
 	await page.goto("/studio/family/child");
 	await page.getByLabel("Haut", { exact: true }).fill("pull rouge uni");
 	await button("Enregistrer").click();
-	const portrait = page.getByRole("button", { name: "Enregistrer et garder le portrait" });
+	const portrait = page.getByRole("button", { name: "Garder le portrait actuel" });
 	await portrait.waitFor();
 	await shoot("18-child");
 	await portrait.click();
@@ -557,9 +557,9 @@ async function family() {
 	for (const at of [0, 1, outdated - 1]) {
 		await boxes.nth(at).check();
 	}
-	await button("Redessiner avec ma famille d’aujourd’hui").click();
+	await button("Mettre à jour les images").click();
 	await page.waitForURL("**/studio");
-	await page.locator("#told", { hasText: "3 cartes se redessinent" }).waitFor();
+	await page.locator("#told", { hasText: "Mise à jour de 3 cartes en cours" }).waitFor();
 	await page.locator("#waiting a").nth(2).waitFor();
 	await page.goto("/studio?show=outdated");
 	assert.equal(await page.locator("#cards a.tile").count(), outdated - 3, "none is asked for twice");
@@ -576,13 +576,13 @@ async function ownPictures() {
 	await importing.getByRole("button", { name: "Importer l’image" }).click();
 	await page.waitForURL("**/studio/cards/*");
 	await told("Image importée");
-	assert.equal(await page.locator("#panel").getByLabel("Ce que tu dis à l’enfant").inputValue(), "encore");
+	assert.equal(await page.locator("#panel").getByLabel("Nom de la carte").inputValue(), "encore");
 
 	await page.goto("/studio/upload");
 	const pick = (...names) => adding.locator("input[data-import][multiple]").setInputFiles(names.map(file));
 	await pick("Doudou lapin.jpg", "IMG_2041.jpg", "Notre jardin.jpg", "Valise.jpg");
 	await brought.nth(3).waitFor();
-	const names = importing.getByLabel("Ce que tu dis à l’enfant");
+	const names = importing.getByLabel("Nom de la carte");
 	const written = await names.evaluateAll((all) => all.map(({ value }) => value));
 	assert.deepEqual(written, ["doudou lapin", "", "notre jardin", "valise"], "the name a phone gives says nothing");
 	await names.nth(1).fill("dormir");
@@ -593,7 +593,7 @@ async function ownPictures() {
 	await brought.first().getByRole("button", { name: "Recadrer" }).click();
 	const cropping = page.locator("#import-crop");
 	await cropping.getByRole("button", { name: "Zoomer", exact: true }).click();
-	await cropping.getByRole("button", { name: "Garder ce cadrage" }).click();
+	await cropping.getByRole("button", { name: "Appliquer" }).click();
 	assert.notEqual(await frame(), whole);
 	await shoot("25-import");
 	// Three are sent at a time: the one that waits for its turn can still be left out.
@@ -610,7 +610,7 @@ async function ownPictures() {
 	await earlier.locator("img").scrollIntoViewIfNeeded();
 	assert.equal((await earlier.locator("img").boundingBox()).width, 72);
 	await earlier.click();
-	await told("a retrouvé cette image");
+	await told("Image restaurée");
 	await page.goBack();
 	await page.waitForURL("**/studio");
 
@@ -672,12 +672,12 @@ async function rest() {
 	await order("encore");
 	await page.locator("#waiting a", { hasText: "encore" }).click();
 	await page.waitForURL("**/studio/concepts/*");
-	await page.getByText("C’est un mot abstrait").waitFor();
+	await page.getByText("Mot abstrait").waitFor();
 	assert.equal(await page.locator(".idea").count(), 0);
 	await shoot("28-abstract");
 	await ownPictures();
 	await page.goto("/studio/settings");
-	await page.getByLabel("Permettre l’écoute continue").check();
+	await page.getByLabel("Autoriser l’écoute continue").check();
 	await button("Enregistrer").click();
 	await page.waitForLoadState("networkidle");
 }
@@ -733,8 +733,8 @@ async function display() {
 	}
 	await page.getByRole("button", { name: "dormir" }).click();
 	assert.equal(await page.locator(".live-card figcaption").innerText(), "dormir");
-	await button("Chercher").click();
-	await page.getByLabel("Chercher une carte").fill("flaq");
+	await button("Rechercher").click();
+	await page.getByLabel("Rechercher une carte").fill("flaq");
 	await page.locator("#results button").click();
 	await page.locator(".live-card figcaption", { hasText: "sauter dans les flaques" }).waitFor();
 	await shoot("32-live-search", live);

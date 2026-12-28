@@ -8,13 +8,13 @@ import type { Child, Relative, Role } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { Bare, CheckedForm, type Frame, Heading, Notice, SectionHead } from "./layout.tsx";
+import { Bare, CheckedForm, type Frame, Heading, Notice } from "./layout.tsx";
 import { Ready, type StarterView } from "./others.tsx";
 import { ChildFields, PersonFields } from "./people.tsx";
 
 export const STEPS = ["child", "family", "pictures"] as const;
 export type Step = (typeof STEPS)[number];
-const STEP_TEXT = { child: "stepChild", family: "stepFamily", pictures: "stepPictures" } as const satisfies Record<
+const STEP_TEXT = { child: "stepChild", family: "family", pictures: "stepPictures" } as const satisfies Record<
 	Step,
 	Text
 >;
@@ -58,7 +58,7 @@ function StartPage({
 	at: Step | undefined;
 	done: readonly Step[];
 	title: string;
-	text: string;
+	text?: string;
 	children: Node;
 }) {
 	return (
@@ -92,13 +92,7 @@ export function StartChild({
 }) {
 	const { language } = frame;
 	return (
-		<StartPage
-			frame={frame}
-			at="child"
-			done={done}
-			title={t(language, "startChildTitle")}
-			text={t(language, "startChildText")}
-		>
+		<StartPage frame={frame} at="child" done={done} title={t(language, "startChildTitle")}>
 			<div class="grid gap-4 sm:grid-cols-2">
 				<section class="sheet-paper grid content-start gap-4">
 					<img class="aspect-square w-full rounded-lg" src="/studio/starter-pictures/reference" alt="" />
@@ -151,7 +145,7 @@ export function StartOwnChild({
 }: StepProps & { child: Partial<Child>; assistant: boolean; imagesHost: string | undefined }) {
 	const { language } = frame;
 	return (
-		<StartPage frame={frame} at="child" done={done} title={t(language, "startOwn")} text={t(language, "startOwnDraw")}>
+		<StartPage frame={frame} at="child" done={done} title={t(language, "startOwnTake")}>
 			<CheckedForm
 				path="/studio/upload/child"
 				class="max-w-2xl gap-8"
@@ -174,13 +168,7 @@ export function StartOwnChild({
 export function StartPortrait({ frame, done, children }: StepProps & { children: Node }) {
 	const { language } = frame;
 	return (
-		<StartPage
-			frame={frame}
-			at="child"
-			done={done}
-			title={t(language, "portraitsTitle")}
-			text={t(language, "portraitsText")}
-		>
+		<StartPage frame={frame} at="child" done={done} title={t(language, "portraitsTitle")}>
 			{children}
 		</StartPage>
 	);
@@ -209,16 +197,20 @@ function Someone({
 					{t(language, "undo")}
 				</button>
 			</div>
-			<div class="grid gap-4" data-here>
-				<div class="flex items-center justify-between gap-3">
-					<h2 class="font-semibold">{t(language, role)}</h2>
-					<button class="btn text-muted-foreground" data-variant="ghost" data-size="sm" type="button" data-remove>
-						<Icon name="delete" />
-						{t(language, "remove")}
-					</button>
-				</div>
+			<div class="relative" data-here>
+				<h3 class="sr-only">{t(language, role)}</h3>
 				<input type="hidden" name={`${role}Id`} value={person?.id ?? ""} />
 				<PersonFields who={role} person={person} many assistant={assistant} language={language} />
+				<button
+					class="btn absolute -end-2 -top-1.5 text-muted-foreground"
+					data-variant="ghost"
+					data-size="sm"
+					type="button"
+					data-remove
+				>
+					<Icon name="delete" />
+					{t(language, "remove")}
+				</button>
 			</div>
 		</section>
 	);
@@ -245,16 +237,10 @@ export function StartFamily({
 		</>
 	);
 	return (
-		<StartPage
-			frame={frame}
-			at="family"
-			done={done}
-			title={t(language, "startFamilyTitle")}
-			text={t(language, "startFamilyText")}
-		>
+		<StartPage frame={frame} at="family" done={done} title={t(language, "family")}>
 			<CheckedForm
 				path="/studio/start/family"
-				class="max-w-2xl gap-6"
+				class="max-w-2xl gap-8"
 				save={
 					<>
 						{t(language, "continue")}
@@ -263,13 +249,14 @@ export function StartFamily({
 				}
 			>
 				<div class="grid gap-4">
+					<h2 class="text-lg font-semibold">{t(language, "adults")}</h2>
 					{adults.map((person) => (
 						<Someone who="adult" person={person} assistant={assistant} language={language} />
 					))}
 					{adding("adult", "adultAdd")}
 				</div>
 				<div class="grid gap-4">
-					<SectionHead title={t(language, "siblings")} text={t(language, "startSiblings")} />
+					<h2 class="text-lg font-semibold">{t(language, "startSiblings")}</h2>
 					{siblings.map((person) => (
 						<Someone who="sibling" person={person} assistant={assistant} language={language} />
 					))}
@@ -284,26 +271,19 @@ export function StartFamily({
 export function StartPictures({ frame, done, view }: StepProps & { view: StarterView }) {
 	const { language } = frame;
 	return (
-		<StartPage
-			frame={frame}
-			at="pictures"
-			done={done}
-			title={t(language, "startPicturesTitle")}
-			text={t(language, view.ready.length > 0 ? "startPicturesText" : "startPicturesDraw")}
-		>
+		<StartPage frame={frame} at="pictures" done={done} title={t(language, "startPicturesTitle")}>
 			<Ready view={view} language={language} />
 		</StartPage>
 	);
 }
 
-/** All is set: what one can do from here. */
-/** `drawing` is how many words have pictures on their way, or to choose from. */
+/** All is set: what one can do from here. `drawing` is how many words have pictures on their way, or to choose from. */
 export function StartDone({ frame, cards, drawing }: { frame: Frame; cards: number; drawing: number }) {
 	const { language } = frame;
 	const ways = [
-		{ href: "/live", icon: "show", title: "live", text: "startLive" },
-		{ href: "/studio/new", icon: "add", title: "addCard", text: "startNew" },
-		{ href: "/studio", icon: "bank", title: "bank", text: "startBank" },
+		{ href: "/live", icon: "show", title: "live" },
+		{ href: "/studio/new", icon: "add", title: "addCard" },
+		{ href: "/studio", icon: "bank", title: "bankSee" },
 	] as const;
 	return (
 		<StartPage
@@ -315,15 +295,14 @@ export function StartDone({ frame, cards, drawing }: { frame: Frame; cards: numb
 		>
 			{drawing > 0 && (
 				<Notice text={t(language, "startDrawing", { count: drawing })} href="/studio" class="mb-6">
-					{t(language, "tileLook")}
+					{t(language, "see")}
 				</Notice>
 			)}
 			<div class="grid gap-4 sm:grid-cols-3">
-				{ways.map(({ href, icon, title, text }) => (
+				{ways.map(({ href, icon, title }) => (
 					<a class="tile gap-2 p-5" href={href}>
 						<Icon name={icon} class="size-7 text-primary" />
 						<span class="font-semibold">{t(language, title)}</span>
-						<span class="text-sm text-muted-foreground">{t(language, text)}</span>
 					</a>
 				))}
 			</div>

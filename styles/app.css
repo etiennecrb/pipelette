@@ -215,6 +215,10 @@ input[type="range"].input {
 	& > header {
 		@apply min-h-15 shrink-0 flex-row items-center justify-between gap-3 border-b px-4 sm:px-5;
 
+		/* It takes the focus so that a screen reader says where one is: nothing to type in, so no ring. */
+		& > h2 {
+			@apply outline-none;
+		}
 		& > .btn {
 			@apply h-11 rounded-[0.625rem] px-4 text-base;
 		}
@@ -670,8 +674,13 @@ input[type="range"].input {
 		}
 	}
 	/* A search looks in everything, so nothing else is chosen meanwhile. */
-	main:has(.search > input[type="search"]:not(:placeholder-shown)) :is(.filters, .bank-select) {
-		display: none;
+	main:has(.search > input[type="search"]:not(:placeholder-shown)) {
+		& :is(.filters, .bank-select) {
+			display: none;
+		}
+		& #cards {
+			@apply pt-2;
+		}
 	}
 	.filters {
 		@apply -mx-4 flex gap-2 overflow-x-auto px-4 pt-2 pb-4 md:-mx-8 md:px-8 lg:flex-wrap;
@@ -689,7 +698,11 @@ input[type="range"].input {
 			}
 		}
 	}
-	/* What one filter is for, and the click that does it for all it shows. */
+	/* What ticks all of what they show stands under them on a phone, and beside them where there is room. */
+	.filters:has(+ .btn) {
+		@apply sm:me-0 sm:pe-0;
+	}
+	/* What one filter has to say, and the click for all it shows. */
 	.note {
 		@apply mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-muted-foreground;
 
@@ -848,22 +861,17 @@ input[type="range"].input {
 		@apply flex flex-col gap-5 sm:gap-6;
 	}
 	.choose-top {
-		& > header {
-			@apply grid grid-cols-[1fr_auto] items-center gap-x-3 pb-1 sm:grid-cols-[1fr_auto_1fr] sm:pb-2;
-			padding-top: max(0.875rem, env(safe-area-inset-top));
+		@apply grid grid-cols-[1fr_auto] items-center gap-x-3 pb-1 sm:grid-cols-[1fr_auto_1fr] sm:pb-2;
+		padding-top: max(0.875rem, env(safe-area-inset-top));
 
-			& > h1 {
-				@apply min-w-0 text-xl leading-tight font-bold break-words sm:col-start-2 sm:row-start-1 sm:text-center sm:text-[1.625rem];
-			}
-			& > p {
-				@apply row-start-2 text-[0.9375rem] text-muted-foreground sm:col-start-1 sm:row-start-1;
-			}
-			& > .btn {
-				@apply col-start-2 row-span-2 row-start-1 h-11 justify-self-end rounded-[0.625rem] px-3 text-[0.9375rem] font-semibold sm:col-start-3 sm:row-span-1 sm:px-4 sm:text-base;
-			}
+		& > h1 {
+			@apply min-w-0 text-xl leading-tight font-bold break-words sm:col-start-2 sm:row-start-1 sm:text-center sm:text-[1.625rem];
 		}
 		& > p {
-			@apply text-[0.9375rem] leading-snug text-muted-foreground sm:text-center sm:text-base;
+			@apply row-start-2 text-[0.9375rem] text-muted-foreground sm:col-start-1 sm:row-start-1;
+		}
+		& > .btn {
+			@apply col-start-2 row-span-2 row-start-1 h-11 justify-self-end rounded-[0.625rem] px-3 text-[0.9375rem] font-semibold sm:col-start-3 sm:row-span-1 sm:px-4 sm:text-base;
 		}
 	}
 	/* Five rows, so that what is under one picture is level with what is under the next. */
@@ -1124,8 +1132,8 @@ input[type="range"].input {
 			@apply shrink-0;
 		}
 	}
-	/* While an answer waits for its own two buttons, the form's one is out of the way. */
-	form:has([data-check] button[type="submit"]) .btn[data-main] {
+	/* The question about the portrait has its own two buttons: the form's one is out of the way. */
+	form:has([data-check] button[name="portrait"]) .btn[data-main] {
 		display: none;
 	}
 
@@ -1257,6 +1265,11 @@ input[type="range"].input {
 @media screen and (width < 52rem) {
 	.paper {
 		zoom: 0.44;
+	}
+}
+@media screen and (width < 22.5rem) {
+	.paper {
+		zoom: 0.4;
 	}
 }
 .paper-cards {

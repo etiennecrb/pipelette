@@ -5,7 +5,7 @@
 import type { Hono } from "hono";
 import { activeCard, activeCards, conceptOf } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
-import { changeSettings, QUICK_BUTTONS_MAX } from "../../bank/settings.ts";
+import { changeSettings, QUICK_BUTTONS_MAX, readSettings } from "../../bank/settings.ts";
 import type { ImagesSetting, Provider } from "../../config.ts";
 import { sceneById } from "../../generate/batches.ts";
 import { type Defect, isDefect } from "../../generate/checks.ts";
@@ -14,12 +14,12 @@ import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
 import { sceneRead } from "../../recipe/wording.ts";
-import { isLanguage } from "../../shared/language.ts";
+import { isLanguage, preferredLanguage } from "../../shared/language.ts";
 import type { Send } from "../../shared/request.ts";
 import { isSpokenLanguage } from "../../shared/speech/index.ts";
 import { HistoryPage, PastPage } from "../../ui/studio/history.tsx";
 import { PrintSheet, type ProviderLine, SettingsPage } from "../../ui/studio/others.tsx";
-import { type Env, field, idOf, ownerOnly, page, reload } from "../http.ts";
+import { type Env, field, idOf, ownerOnly, page, reload, saved } from "../http.ts";
 import type { Services } from "../services.ts";
 import { addRoutes } from "./add.tsx";
 import { bankRoutes } from "./bank.tsx";
@@ -140,11 +140,18 @@ export function studioRoutes(
 		const language = c.get("language");
 		const { images, writer, reviewer, transcription, matcher } = providers;
 		const recipe = currentRecipe(db);
-		const line = (name: ProviderLine["name"], provider: Provider<{ baseUrl: string; model: string }>): ProviderLine => {
-			if (provider === undefined || provider === "fake") {
-				return { name, text: t(language, provider === "fake" ? "providerFake" : "providerNone") };
+		const line = (
+			name: ProviderLine["name"],
+			variable: string,
+			provider: Provider<{ baseUrl: string; model: string }>,
+		): ProviderLine => {
+			if (provider === undefined) {
+				return { name, text: t(language, "providerNone", { variable }) };
 			}
-			return { name, text: `${provider.model}, ${hostOf(provider)}` };
+			return {
+				name,
+				text: provider === "fake" ? t(language, "providerFake") : `${provider.model}, ${hostOf(provider)}`,
+			};
 		};
 		return page(
 			c,
@@ -153,14 +160,17 @@ export function studioRoutes(
 				settings={c.get("settings")}
 				style={recipe && shown(c, recipe.style)}
 				providers={[
-					line("serviceImages", images),
-					line("serviceWriter", writer),
-					line("serviceReviewer", reviewer),
-					line("serviceTranscription", transcription),
-					line("serviceMatcher", matcher),
+					line("serviceImages", "IMAGES", images),
+					line("serviceWriter", "WRITER", writer),
+					line("serviceReviewer", "REVIEWER", reviewer),
+					line("serviceTranscription", "TRANSCRIPTION", transcription),
+					line("serviceMatcher", "MATCHER", matcher),
 				]}
-				hearsAt={typeof transcription === "object" ? hostOf(transcription) : undefined}
-				meansAt={typeof matcher === "object" ? hostOf(matcher) : undefined}
+				hearing={{
+					transcribes: transcription !== undefined,
+					hearsAt: typeof transcription === "object" ? hostOf(transcription) : undefined,
+					meansAt: typeof matcher === "object" ? hostOf(matcher) : undefined,
+				}}
 				days={spending.days(7)}
 			/>,
 		);
@@ -195,6 +205,9 @@ export function studioRoutes(
 		} catch (error) {
 			throw error instanceof RangeError ? new Refused("settingWrong") : error;
 		}
-		return reload(c);
+		// What is said next is read in the language they just chose.
+		const { interfaceLanguage: chosen } = readSettings(db);
+		c.set("language", chosen ?? preferredLanguage(c.req.header("accept-language")));
+		return reload(c, saved(c));
 	});
 }

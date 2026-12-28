@@ -10,17 +10,7 @@ import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
 import { bankAddress } from "./bank.tsx";
-import {
-	type At,
-	CheckedForm,
-	ConfirmDialog,
-	type Frame,
-	Heading,
-	Notice,
-	SectionHead,
-	Studio,
-	Tabs,
-} from "./layout.tsx";
+import { type At, CheckedForm, ConfirmDialog, type Frame, Heading, Notice, Studio, Tabs } from "./layout.tsx";
 import { ChildFields, PersonFields, PlaceFields } from "./people.tsx";
 import { type BatchView, NoPicture, Paused } from "./review.tsx";
 
@@ -59,22 +49,20 @@ function Entry({
 	);
 }
 
-/** A group of entries, with what they are for, and how to add one. */
+/** A group of entries, and how to add one. */
 function Group({
 	title,
-	text,
 	add,
 	children,
 }: {
 	title: string;
-	text: string;
 	add: { href: string; label: string } | undefined;
 	children: Node;
 }) {
 	return (
 		<section class="grid gap-4">
-			<div class="flex flex-wrap items-end justify-between gap-3">
-				<SectionHead title={title} text={text} />
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<h2 class="text-lg font-semibold">{title}</h2>
 				{add !== undefined && (
 					<a class="btn" data-variant="outline" href={add.href}>
 						<Icon name="add" />
@@ -106,10 +94,9 @@ export function FamilyPage({
 }) {
 	const { language, owner } = frame;
 	const { description, top, bottom, shoes } = character;
-	const group = (role: Role, title: Text, text: Text, add: Text) => (
+	const group = (role: Role, title: Text, add: Text) => (
 		<Group
 			title={t(language, title)}
-			text={t(language, text)}
 			add={owner ? { href: `/studio/family/${ROLE_PATH[role]}/new`, label: t(language, add) } : undefined}
 		>
 			{character[`${role}s`].map(({ id, name, description: looks }) => (
@@ -126,11 +113,7 @@ export function FamilyPage({
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long" });
 	return (
 		<Studio frame={frame} title={t(language, "family")} at="/studio/family">
-			<Heading
-				title={t(language, "family")}
-				text={t(language, "familyText")}
-				tabs={<FamilyTabs at="family" language={language} />}
-			/>
+			<Heading title={t(language, "family")} tabs={<FamilyTabs at="family" language={language} />} />
 			<div class="grid gap-12">
 				{outdated > 0 && <OutdatedNotice count={outdated} language={language} />}
 				<section class="grid gap-4">
@@ -162,11 +145,11 @@ export function FamilyPage({
 						</div>
 					</article>
 				</section>
-				{group("adult", "adults", "adultsText", "adultAdd")}
-				{group("sibling", "siblings", "siblingsText", "siblingAdd")}
+				{group("adult", "adults", "adultAdd")}
+				{group("sibling", "siblings", "siblingAdd")}
 				{owner && earlier.length > 0 && (
 					<section class="grid gap-4">
-						<SectionHead title={t(language, "childEarlier")} text={t(language, "childEarlierText")} />
+						<h2 class="text-lg font-semibold">{t(language, "childEarlier")}</h2>
 						<div class="card-grid">
 							{earlier.map(({ version, createdAt, description: looks, shown }) => (
 								<div class="tile gap-2">
@@ -180,7 +163,7 @@ export function FamilyPage({
 										hx-post={`/studio/family/child/versions/${version}`}
 										hx-disabled-elt="this"
 									>
-										{t(language, "childTakeBack")}
+										{t(language, "restoreShort")}
 									</button>
 								</div>
 							))}
@@ -223,7 +206,6 @@ function EditPage({
 	frame,
 	at,
 	title,
-	text,
 	back,
 	path,
 	save,
@@ -233,18 +215,18 @@ function EditPage({
 	frame: Frame;
 	at: At;
 	title: string;
-	text?: string | undefined;
 	back: { href: string; label: string };
 	path: string;
 	save: string;
-	remove?: { label: string; title: string; text: string; path: string } | undefined;
+	/** The name of whom or what one may take away, and where that is asked. */
+	remove?: { name: string; path: string } | undefined;
 	children: Node;
 }) {
 	const { language } = frame;
 	return (
 		<Studio frame={frame} title={title} at={at}>
 			<div class="max-w-2xl">
-				<Heading title={title} text={text} back={back} />
+				<Heading title={title} back={back} />
 				<CheckedForm
 					path={path}
 					class="gap-8"
@@ -258,7 +240,7 @@ function EditPage({
 							{remove !== undefined && (
 								<button class="btn ms-auto text-destructive" data-variant="ghost" type="button" data-open="remove">
 									<Icon name="delete" />
-									{remove.label}
+									{t(language, "remove")}
 								</button>
 							)}
 						</>
@@ -269,9 +251,9 @@ function EditPage({
 				{remove !== undefined && (
 					<ConfirmDialog
 						id="remove"
-						title={remove.title}
-						text={remove.text}
-						action={remove.label}
+						title={t(language, "personRemoveTitle", { name: remove.name })}
+						text={t(language, "removeText")}
+						action={t(language, "remove")}
 						path={remove.path}
 						language={language}
 					/>
@@ -303,7 +285,6 @@ export function ChildPage({
 			frame={frame}
 			at="/studio/family"
 			title={t(language, isNew ? "childNew" : "childChange")}
-			text={t(language, isNew ? "childNewText" : "childChangeText")}
 			back={toFamily(language)}
 			path="/studio/upload/child"
 			save={isNew ? t(language, "childDraw", { count: PROPOSALS }) : t(language, "save")}
@@ -330,26 +311,15 @@ export function PersonPage({
 }) {
 	const { language } = frame;
 	const path = `/studio/family/${ROLE_PATH[role]}/${person?.id ?? "new"}`;
-	const name = person?.name ?? "";
 	return (
 		<EditPage
 			frame={frame}
 			at="/studio/family"
-			title={person === undefined ? t(language, `${role}Add`) : name}
-			text={t(language, person === undefined ? `${role}sText` : "personChangeText")}
+			title={person?.name ?? t(language, `${role}Add`)}
 			back={toFamily(language)}
 			path={path}
 			save={t(language, "save")}
-			remove={
-				person !== undefined && removable
-					? {
-							label: t(language, "remove"),
-							title: t(language, "personRemoveTitle", { name }),
-							text: t(language, "personRemoveText"),
-							path: `${path}/remove`,
-						}
-					: undefined
-			}
+			remove={person !== undefined && removable ? { name: person.name, path: `${path}/remove` } : undefined}
 		>
 			<PersonFields who={role} person={person} assistant={assistant} language={language} />
 		</EditPage>
@@ -369,11 +339,7 @@ export function PlacesPage({
 	const { language, owner } = frame;
 	return (
 		<Studio frame={frame} title={t(language, "places")} at="/studio/family">
-			<Heading
-				title={t(language, "places")}
-				text={t(language, "placesText")}
-				tabs={<FamilyTabs at="places" language={language} />}
-			>
+			<Heading title={t(language, "places")} tabs={<FamilyTabs at="places" language={language} />}>
 				{owner && (
 					<a class="btn" data-variant="outline" href="/studio/places/new">
 						<Icon name="add" />
@@ -387,7 +353,7 @@ export function PlacesPage({
 				</div>
 			)}
 			{places.length === 0 ? (
-				<p class="max-w-prose text-muted-foreground">{t(language, "placesNone")}</p>
+				<p class="py-16 text-center text-muted-foreground">{t(language, "placesNone")}</p>
 			) : (
 				<div class="grid gap-3 sm:grid-cols-2">
 					{places.map(({ id, name, description }) => (
@@ -421,20 +387,10 @@ export function PlacePage({
 			frame={frame}
 			at="/studio/family"
 			title={place?.name ?? t(language, "placeAdd")}
-			text={t(language, place === undefined ? "placesText" : "placeChangeText")}
 			back={{ href: "/studio/places", label: t(language, "places") }}
 			path={path}
 			save={t(language, "save")}
-			remove={
-				place === undefined
-					? undefined
-					: {
-							label: t(language, "remove"),
-							title: t(language, "personRemoveTitle", { name: place.name }),
-							text: t(language, "placeRemoveText"),
-							path: `${path}/remove`,
-						}
-			}
+			remove={place && { name: place.name, path: `${path}/remove` }}
 		>
 			<PlaceFields place={place} assistant={assistant} language={language} />
 		</EditPage>
@@ -448,7 +404,6 @@ export function PortraitChoice({ canDraw, language }: { canDraw: boolean; langua
 			{/* It takes the place of the remarks, which were read by then. */}
 			<input type="hidden" name="checked" value="1" />
 			<p class="font-medium">{t(language, "portraitTitle")}</p>
-			<p class="text-sm">{t(language, "portraitText")}</p>
 			<div class="flex flex-wrap gap-2">
 				{canDraw && (
 					<button class="btn" type="submit" name="portrait" value="new">
@@ -516,19 +471,16 @@ export function Portraits({
 				)}
 			</div>
 			{!running && (
-				<div class="flex flex-wrap items-center gap-3">
-					<p class="text-muted-foreground">{t(language, "portraitNone")}</p>
-					<button
-						class="btn"
-						data-variant="outline"
-						type="button"
-						hx-post={`/studio/drafts/${draftId}/again`}
-						hx-disabled-elt="this"
-					>
-						<Icon name="redraw" />
-						{t(language, "portraitAgain", { count: batch.wanted })}
-					</button>
-				</div>
+				<button
+					class="btn w-fit"
+					data-variant="outline"
+					type="button"
+					hx-post={`/studio/drafts/${draftId}/again`}
+					hx-disabled-elt="this"
+				>
+					<Icon name="redraw" />
+					{t(language, "portraitAgain", { count: batch.wanted })}
+				</button>
 			)}
 		</div>
 	);
@@ -539,7 +491,7 @@ export function PortraitPage({ frame, children }: { frame: Frame; children: Node
 	const { language } = frame;
 	return (
 		<Studio frame={frame} title={t(language, "portraitsTitle")} at="/studio/family">
-			<Heading title={t(language, "portraitsTitle")} text={t(language, "portraitsText")} back={toFamily(language)} />
+			<Heading title={t(language, "portraitsTitle")} back={toFamily(language)} />
 			{children}
 		</Studio>
 	);

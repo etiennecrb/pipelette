@@ -94,7 +94,7 @@ export function importRoutes(app: Hono<Env>, services: Services, goesTo: string)
 		const undo = drawing.length > 0 ? {} : { added, removed };
 		const alone = field(form, "alone") === "1";
 		const its = drawing.length > 0 ? `/studio/concepts/${drawing[0]}` : `/studio/cards/${added[0]}`;
-		return goTo(c, alone ? its : "/studio", { tell: { text: texts.join(" "), undo } });
+		return goTo(c, alone ? its : "/studio", { tell: { text: texts.join(" · "), undo } });
 	});
 
 	return (c, { many }) => (

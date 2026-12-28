@@ -223,6 +223,6 @@ test("a search finds cards by the start of a word", async () => {
 	const search = async (query: string) =>
 		await (await app.request(`/live/search?q=${query}`, { headers: WRITE })).text();
 	assert.match(await search("pis"), /piscine/);
-	assert.doesNotMatch(await search("cine"), /piscine/);
+	assert.match(await search("cine"), /No results/, "and says when there is none");
 	assert.equal(await search(""), "");
 });
