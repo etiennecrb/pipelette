@@ -26,8 +26,8 @@ export type LiveServices = {
 	send?: Send | undefined;
 };
 
-/** The active card each quick button's word leads to: a word that leads nowhere has no button. */
-function quickCards(cards: readonly Card[], words: readonly string[], language: SpokenLanguage): Card[] {
+/** The active card each favourite's word leads to: a word that leads nowhere is left out. */
+function favouriteCards(cards: readonly Card[], words: readonly string[], language: SpokenLanguage): Card[] {
 	const byWord = new Map(cards.flatMap((card) => card.aliases.map((alias) => [compared(alias, language), card])));
 	const found = words.map((word) => byWord.get(compared(word, language)));
 	return [...new Set(found.filter((card) => card !== undefined))];
@@ -79,7 +79,7 @@ export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 			<LivePage
 				language={c.get("language")}
 				settings={settings}
-				quick={quickCards(activeCards(db), settings.quickButtons, settings.spokenLanguage)}
+				favourites={favouriteCards(activeCards(db), settings.quickButtons, settings.spokenLanguage)}
 				hasMicrophone={transcription !== undefined}
 			/>,
 		);
@@ -107,7 +107,7 @@ export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 		});
 	});
 
-	/** One card, for a quick button or one found by the search. */
+	/** One card, chosen among the favourites or in what the search finds. */
 	app.get("/live/cards/:id", (c) => {
 		const id = idOf(c.req.param("id"));
 		const card = id === undefined ? undefined : cardOf(db, id);

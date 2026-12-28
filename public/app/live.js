@@ -16,6 +16,7 @@ const status = document.getElementById("status");
 const heard = document.getElementById("heard");
 const talk = document.getElementById("talk");
 const listen = document.getElementById("listen");
+const transcript = document.getElementById("transcript");
 const texts = live.dataset;
 
 const say = (text) => {
@@ -44,11 +45,54 @@ async function showCard(id) {
 	const turn = ++asked;
 	try {
 		const response = await fetch(`/live/cards/${id}`);
+		const answer = await response.text();
 		if (response.ok) {
-			show(await response.text(), turn);
+			show(answer, turn);
+			say(resting());
+		} else {
+			say(answer);
 		}
 	} catch {
-		say(texts.hearFailed);
+		say(texts.offline);
+	}
+}
+
+// The favourites and the search open over the picture, which does not move, one at a time. A card chosen closes them: the
+// child sees that one, and no other beside it.
+
+let menu;
+
+function openMenu(toggle, byKeyboard) {
+	closeMenu();
+	const panel = document.getElementById(toggle.dataset.menu);
+	menu = { toggle, panel, byKeyboard };
+	panel.hidden = false;
+	toggle.setAttribute("aria-expanded", "true");
+	const field = panel.querySelector("input");
+	if (field !== null || byKeyboard) {
+		(field ?? panel.querySelector("button")).focus();
+	}
+}
+
+/** Only who opened it with the keyboard gets the focus back on its button: for others, the space bar talks. */
+function closeMenu() {
+	if (menu === undefined) {
+		return;
+	}
+	const { toggle, panel, byKeyboard } = menu;
+	menu = undefined;
+	const focused = panel.contains(document.activeElement);
+	panel.hidden = true;
+	toggle.setAttribute("aria-expanded", "false");
+	const field = panel.querySelector("input");
+	if (field !== null && field.value !== "") {
+		// The next search starts from nothing. htmx is told, so that an answer still on its way does not stay.
+		field.value = "";
+		field.dispatchEvent(new Event("input"));
+		document.getElementById("results").replaceChildren();
+	}
+	if (byKeyboard && focused) {
+		toggle.focus();
 	}
 }
 
@@ -86,6 +130,7 @@ async function startHolding() {
 	if (holding !== undefined || continuous !== undefined) {
 		return;
 	}
+	closeMenu();
 	const mine = { chunks: [] };
 	const heed = (chunk) => {
 		mine.chunks.push(chunk);
@@ -201,6 +246,7 @@ function heedPhrases() {
 async function startListening() {
 	// A finger may still be on the button.
 	stopHolding();
+	closeMenu();
 	const mine = {};
 	continuous = mine;
 	listen.setAttribute("aria-pressed", "true");
@@ -227,22 +273,33 @@ listen?.addEventListener("click", () => (continuous === undefined ? startListeni
 
 // The rest of the page.
 
-stage.addEventListener("click", clear);
-document.addEventListener("click", ({ target }) => {
+document.addEventListener("click", ({ target, detail }) => {
+	const opened = menu;
+	const toggle = target.closest("[data-menu]");
 	const card = target.closest("[data-show]");
-	if (card !== null) {
+	if (toggle !== null && toggle !== opened?.toggle) {
+		openMenu(toggle, detail === 0);
+	} else if (card !== null) {
 		showCard(card.dataset.show);
-		return;
+		closeMenu();
+	} else if (opened !== undefined && !opened.panel.contains(target)) {
+		// Beside a menu, a tap closes it and does nothing else: the picture under it stays.
+		closeMenu();
+	} else if (target.closest("#stage") !== null) {
+		clear();
 	}
-	const toggle = target.closest("[data-toggle]");
-	if (toggle !== null) {
-		const panel = document.getElementById(toggle.dataset.toggle);
-		panel.hidden = !panel.hidden;
-		toggle.setAttribute("aria-expanded", String(!panel.hidden));
-		if (panel === heard && heard.textContent === "") {
-			heard.textContent = texts.heardNothing;
-		}
-		panel.querySelector("input")?.focus();
+});
+document.addEventListener("keydown", ({ key }) => {
+	if (key === "Escape") {
+		closeMenu();
+	}
+});
+
+transcript?.addEventListener("click", () => {
+	heard.hidden = !heard.hidden;
+	transcript.setAttribute("aria-expanded", String(!heard.hidden));
+	if (heard.textContent === "") {
+		heard.textContent = texts.heardNothing;
 	}
 });
 

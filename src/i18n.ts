@@ -294,7 +294,7 @@ const en = {
 	appName: "App name",
 	interfaceLanguage: "Interface language",
 	spokenLanguage: "Language spoken to the child",
-	quickButtons: "Quick buttons ({max} maximum)",
+	quickButtons: "Favourites ({max} maximum)",
 	showWord: "Show the name under the picture",
 	continuousAllow: "Allow continuous listening",
 	soundGoes:
@@ -315,6 +315,7 @@ const en = {
 	holdToTalk: "Hold to talk",
 	continuous: "Continuous listening",
 	lastHeard: "Transcript",
+	favourites: "Favourites",
 	searchCard: "Search cards",
 	micDenied: "Microphone access denied. Allow it in the browser’s settings.",
 	micMissing: "No microphone detected.",
@@ -760,7 +761,7 @@ const fr: Record<Text, string> = {
 	appName: "Nom de l’application",
 	interfaceLanguage: "Langue de l’interface",
 	spokenLanguage: "Langue parlée à l’enfant",
-	quickButtons: "Boutons rapides ({max} maximum)",
+	quickButtons: "Favoris ({max} maximum)",
 	showWord: "Afficher le nom sous l’image",
 	continuousAllow: "Autoriser l’écoute continue",
 	soundGoes:
@@ -781,6 +782,7 @@ const fr: Record<Text, string> = {
 	holdToTalk: "Maintenir pour parler",
 	continuous: "Écoute continue",
 	lastHeard: "Transcription",
+	favourites: "Favoris",
 	searchCard: "Rechercher une carte",
 	micDenied: "Accès au micro refusé. Autorise-le dans les réglages du navigateur.",
 	micMissing: "Aucun micro détecté.",

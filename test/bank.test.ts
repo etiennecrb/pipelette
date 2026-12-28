@@ -274,7 +274,7 @@ test("the starter's concepts make a bank by themselves: no two share a word, and
 	assert.throws(() => starterPicture("../../package.json"), /not one of the starter's/);
 });
 
-test("each quick button a new family starts with is one of the starter's ideas, and something one can see", () => {
+test("each favourite a new family starts with is one of the starter's ideas, and something one can see", () => {
 	const concepts = starterConcepts(DEFAULT_SETTINGS.spokenLanguage);
 	for (const word of DEFAULT_SETTINGS.quickButtons) {
 		const concept = concepts.find(({ label, aliases }) => [label, ...aliases].includes(word));

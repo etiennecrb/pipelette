@@ -410,7 +410,7 @@ export function changeAliases(db: Database, id: number, texts: readonly string[]
 
 /**
  * Changes what one says for a card, and so the word under its picture. What was said before still shows it, so that a
- * habit or a quick button goes on working. A word that another card answers to is refused.
+ * habit or a favourite goes on working. A word that another card answers to is refused.
  */
 export function renameCard(db: Database, id: number, text: string, language: SpokenLanguage): void {
 	db.transaction(() => {
