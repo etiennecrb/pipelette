@@ -251,7 +251,7 @@ async function aloud() {
 	await shoot("38-understood");
 	await page.setViewportSize(WIDTHS.phone);
 	assert.ok(await adding.locator("[data-send]").isVisible());
-	await adding.getByRole("button", { name: "Fermer" }).click();
+	await adding.getByRole("button", { name: "Retour" }).click();
 	await page.setViewportSize(WIDTHS.desktop);
 }
 
@@ -523,6 +523,50 @@ async function bank() {
 	assert.equal(Math.round((await page.locator(".paper-picture").first().boundingBox())?.width ?? 0), 302);
 }
 
+/** On a phone, what one opens is a page: it has the whole screen, and the phone's Back closes that and nothing else. */
+async function pagesOfAPhone() {
+	await page.setViewportSize(WIDTHS.phone);
+	await page.goto("/studio");
+	await page.evaluate(() => {
+		document.documentElement.dataset.same = "true";
+		scrollTo({ top: 600, behavior: "instant" });
+	});
+	const { width, height } = WIDTHS.phone;
+	const whole = { x: 0, y: 0, width, height };
+	const box = () => open.locator("> *").boundingBox();
+	const closed = async () => {
+		await page.goBack();
+		await open.waitFor({ state: "detached" });
+		assert.ok(await page.evaluate(() => document.documentElement.dataset.same === "true"), "the page is still there");
+	};
+	await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Ajouter" }).click();
+	assert.deepEqual(await box(), whole);
+	await closed();
+	assert.equal(await page.evaluate(() => scrollY), 600);
+
+	await page.locator("#cards a[href^='/studio/cards/']").nth(3).click();
+	const panel = page.locator("#panel");
+	await panel.getByLabel("Nom de la carte").waitFor();
+	await button("Recadrer").click();
+	assert.deepEqual(await box(), whole);
+	assert.equal(await button("Annuler").filter({ visible: true }).count(), 0, "the arrow is the one way back");
+	await shoot("40-crop", { phone: WIDTHS.phone });
+	await page.setViewportSize(WIDTHS.phone);
+	await closed();
+	assert.ok(await panel.getByLabel("Nom de la carte").isVisible(), "the card under it is still open");
+	await page.goBack();
+	await page.waitForFunction(() => document.getElementById("panel").childElementCount === 0);
+
+	// What asks to confirm stays a dialog, over the page it is about.
+	await page.goto("/studio/family/adults/2");
+	await button("Retirer").click();
+	const cancel = page.getByRole("alertdialog").getByRole("button", { name: "Annuler" });
+	await cancel.waitFor();
+	assert.ok((await box()).width < width);
+	await cancel.click();
+	await page.setViewportSize(WIDTHS.desktop);
+}
+
 /** Someone changes: the cards that show them are drawn again, and stay until a person has chosen. */
 async function family() {
 	await page.goto("/studio/family");
@@ -662,7 +706,7 @@ async function rest() {
 	await page.setViewportSize(WIDTHS.phone);
 	await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Ajouter" }).click();
 	await page.waitForURL("**/studio/new");
-	await adding.getByRole("button", { name: "Fermer" }).click();
+	await adding.getByRole("button", { name: "Retour" }).click();
 	// It is over the bank, which stays.
 	await page.waitForURL("**/studio");
 	assert.equal(await open.count(), 0);
@@ -680,6 +724,21 @@ async function rest() {
 	await page.getByLabel("Autoriser l’écoute continue").check();
 	await button("Enregistrer").click();
 	await page.waitForLoadState("networkidle");
+}
+
+/** An iPhone zooms into a field whose text is under 16 px, held sideways too, where it is as wide as a tablet. */
+async function fieldsOfAPhone() {
+	const held = { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true };
+	const sideways = await (await browser.newContext({ baseURL: url, ...held })).newPage();
+	const typed = "input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=file]), textarea, select";
+	for (const path of ["/live", "/studio", "/studio/history", "/studio/settings"]) {
+		await sideways.goto(path);
+		const sizes = await sideways
+			.locator(typed)
+			.evaluateAll((fields) => fields.map((field) => Number.parseFloat(getComputedStyle(field).fontSize)));
+		assert.ok(sizes.length > 0 && Math.min(...sizes) >= 16, `${path}: ${sizes}`);
+	}
+	await sideways.context().close();
 }
 
 /** The live display: a phrase held by hand or by key, a search, and continuous listening shown for what it is. */
@@ -802,7 +861,9 @@ try {
 	await pictures();
 	await family();
 	await bank();
+	await pagesOfAPhone();
 	await rest();
+	await fieldsOfAPhone();
 	await display();
 	assert.deepEqual(problems, []);
 	console.log(`Every step passed. The pictures are in ${OUT}/.`);

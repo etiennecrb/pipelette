@@ -135,8 +135,8 @@ function FirstTry({ shot, view, language }: { shot: Shot; view: ChooseView; lang
 				<PictureView shown={shown} label="" from="/studio" class="size-11 rounded-md bg-card" />
 				{withFaults("firstTry", defectsOf(shot.checks), language)}
 			</button>
-			<Dialog id={id} title={t(language, "firstTryTitle")} class="sm:max-w-md">
-				<div class="grid gap-3">
+			<Dialog id={id} title={t(language, "firstTryTitle")} class="sm:max-w-md" language={language}>
+				<div class="grid gap-4">
 					<PictureView
 						shown={shown}
 						label={view.concept.label}
@@ -144,13 +144,13 @@ function FirstTry({ shot, view, language }: { shot: Shot; view: ChooseView; lang
 						class="aspect-square w-full rounded-lg"
 					/>
 					<Flags candidate={shot} language={language} />
+					<footer>
+						<button class="btn" data-variant="outline" type="button" data-close>
+							{t(language, "close")}
+						</button>
+						<Take shot={shot} view={view} several language={language} />
+					</footer>
 				</div>
-				<footer>
-					<button class="btn" data-variant="outline" type="button" data-close>
-						{t(language, "close")}
-					</button>
-					<Take shot={shot} view={view} several language={language} />
-				</footer>
 			</Dialog>
 		</>
 	);

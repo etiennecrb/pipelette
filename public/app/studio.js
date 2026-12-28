@@ -3,6 +3,8 @@
 // a phone's screen clear of its keyboard. The crop is in `crop.js`, and the bank in `bank.js`. Everything else is the
 // server's.
 
+import { openDialog } from "./dialog.js";
+
 /** The page is on its way to another, as the server asked. */
 let leaving = false;
 
@@ -311,18 +313,6 @@ function removed(person, out) {
 	guard(person);
 }
 
-/** With a mouse there is a keyboard. A phone has its own, which hides half of what one opens. */
-const hasKeyboard = matchMedia("(hover: hover) and (pointer: fine)").matches;
-/** Opens a dialog, with the focus in its field, or on its title where that would bring a keyboard over it. */
-function openDialog(dialog) {
-	dialog.showModal();
-	const title = dialog.querySelector("h2");
-	if (!hasKeyboard && title !== null) {
-		title.tabIndex = -1;
-		title.focus();
-	}
-}
-
 let added = 0;
 /** What a button of the page does, by the attribute it has. */
 const ACTIONS = {
@@ -387,12 +377,21 @@ document.addEventListener("click", ({ target }) => {
 	}
 });
 
-// A phone's keyboard comes over the page: what is at the bottom of the screen stands on it.
+// A phone's keyboard comes over the page, and may push it up: what fills the screen keeps to what is in sight, its title at
+// the top and its button on the keyboard.
 const sight = window.visualViewport;
-function standOnKeyboard() {
+function keepInSight() {
+	const { style, dataset } = document.documentElement;
 	// Seen from nearer, what is out of sight is not under a keyboard.
-	const hidden = sight.scale > 1.01 ? 0 : window.innerHeight - sight.height - sight.offsetTop;
-	document.documentElement.style.setProperty("--keyboard", `${Math.max(0, Math.round(hidden))}px`);
+	const [height, top] = sight.scale > 1.01 ? [window.innerHeight, 0] : [sight.height, sight.offsetTop];
+	const [above, below] = [top, window.innerHeight - height - top].map((side) => Math.max(0, Math.round(side)));
+	style.setProperty("--above", `${above}px`);
+	style.setProperty("--below", `${below}px`);
+	if (above + below > 0) {
+		dataset.keyboard = "true";
+	} else {
+		delete dataset.keyboard;
+	}
 }
-sight?.addEventListener("resize", standOnKeyboard);
-sight?.addEventListener("scroll", standOnKeyboard);
+sight?.addEventListener("resize", keepInSight);
+sight?.addEventListener("scroll", keepInSight);

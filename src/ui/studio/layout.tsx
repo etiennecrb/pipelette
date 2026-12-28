@@ -356,27 +356,54 @@ export function WordChips({
 	);
 }
 
-/** A dialog, which a button opens by its id (`data-open`). `text` is what a click in it changes for good, or costs. */
+/** The title of a dialog, after the way back that a phone shows: there, the dialog is a page of its own. */
+export function DialogHead({
+	id,
+	title,
+	language,
+	children,
+	...attributes
+}: {
+	/** The dialog's own. */
+	id: string;
+	title: string;
+	language: Language;
+	/** What is beside the title on a large screen. */
+	children?: Child;
+	[attribute: `data-${string}`]: string | undefined;
+}) {
+	return (
+		<header>
+			<button class="dialog-back" type="button" data-close aria-label={t(language, "back")}>
+				<Icon name="left" class="size-5.5" />
+			</button>
+			{/* It takes the focus where a field would bring a keyboard over the page. */}
+			<h2 id={`${id}-title`} tabindex={-1} {...attributes}>
+				{title}
+			</h2>
+			{children}
+		</header>
+	);
+}
+
+/** What opens over the page, by its id (`data-open`): a title, then one element that holds the rest. */
 export function Dialog({
 	id,
 	title,
-	text,
 	class: size,
+	language,
 	children,
 }: {
 	id: string;
 	title: string;
-	text?: string;
 	class?: string;
+	language: Language;
 	children: Child;
 }) {
 	return (
 		<dialog id={id} class="dialog" aria-labelledby={`${id}-title`}>
 			<div class={size}>
-				<header>
-					<h2 id={`${id}-title`}>{title}</h2>
-					{text !== undefined && <p>{text}</p>}
-				</header>
+				<DialogHead id={id} title={title} language={language} />
 				{children}
 			</div>
 		</dialog>
@@ -400,16 +427,22 @@ export function ConfirmDialog({
 	language: Language;
 }) {
 	return (
-		<Dialog id={id} title={title} text={text}>
-			<footer>
-				<button class="btn" data-variant="outline" type="button" data-close>
-					{t(language, "cancel")}
-				</button>
-				<button class="btn" data-variant="destructive" type="button" hx-post={path} hx-disabled-elt="this">
-					{action}
-				</button>
-			</footer>
-		</Dialog>
+		<dialog id={id} class="dialog" role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}>
+			<div>
+				<header>
+					<h2 id={`${id}-title`}>{title}</h2>
+					<p id={`${id}-text`}>{text}</p>
+				</header>
+				<footer>
+					<button class="btn" data-variant="outline" type="button" data-close>
+						{t(language, "cancel")}
+					</button>
+					<button class="btn" data-variant="destructive" type="button" hx-post={path} hx-disabled-elt="this">
+						{action}
+					</button>
+				</footer>
+			</div>
+		</dialog>
 	);
 }
 
@@ -573,7 +606,7 @@ export function CropDialog({
 	const side = Math.min(width, height);
 	const { x, y, size } = shown?.crop ?? { x: (width / side - 1) / 2, y: (height / side - 1) / 2, size: 1 };
 	return (
-		<Dialog id={id} title={t(language, "crop")} class="sm:max-w-md">
+		<Dialog id={id} title={t(language, "crop")} class="sm:max-w-md" language={language}>
 			<form
 				class="cropper"
 				data-cropper=""
@@ -627,19 +660,17 @@ export function CropDialog({
 						<Icon name="zoomIn" />
 					</button>
 				</div>
-				<div class="flex flex-wrap justify-between gap-2">
-					<button class="btn" data-variant="ghost" type="submit" name="whole" value="1">
-						{t(language, "cropWhole")}
+				<button class="btn" data-variant="outline" type="submit" name="whole" value="1">
+					{t(language, "cropWhole")}
+				</button>
+				<footer>
+					<button class="btn" data-variant="outline" type="button" data-close>
+						{t(language, "cancel")}
 					</button>
-					<div class="flex gap-2">
-						<button class="btn" data-variant="outline" type="button" data-close>
-							{t(language, "cancel")}
-						</button>
-						<button class="btn" type="submit">
-							{t(language, "apply")}
-						</button>
-					</div>
-				</div>
+					<button class="btn" type="submit">
+						{t(language, "apply")}
+					</button>
+				</footer>
 			</form>
 		</Dialog>
 	);

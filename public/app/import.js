@@ -1,6 +1,8 @@
 // The import: pictures that one picks, takes, drops on the bank or pastes. Each has a row in a dialog, with the name of its
 // card, and all of them are sent at once, each by itself: one that the server refuses stays there, and says why.
 
+import { hasKeyboard, openDialog } from "./dialog.js";
+
 const dialog = document.getElementById("import");
 const form = dialog.querySelector("form");
 const rows = form.querySelector("ul");
@@ -107,8 +109,7 @@ async function bring(files, name) {
 				lost.push(file.name);
 			} else if (!opened) {
 				opened = true;
-				dialog.showModal();
-				title.tabIndex = -1;
+				openDialog(dialog);
 				title.focus();
 			}
 			showCount();
@@ -122,7 +123,7 @@ async function bring(files, name) {
 	if (lost.length > 0) {
 		warn(`${lost.join(", ")} – ${dialog.dataset.unreadable}`);
 	}
-	if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+	if (hasKeyboard) {
 		[...rows.querySelectorAll("[name=label]")].find(({ value }) => value === "")?.focus();
 	}
 }

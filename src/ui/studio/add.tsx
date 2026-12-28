@@ -12,6 +12,7 @@ import type { Line } from "../../shared/speech/language.ts";
 import { Icon } from "../icons.tsx";
 import { ListedPicture, type Shown, StarterPicture } from "../picture.tsx";
 import { ImportButtons } from "./import.tsx";
+import { DialogHead } from "./layout.tsx";
 import { SPEAK_SCRIPT, SpeakButton, speakable } from "./speak.tsx";
 
 /** What a page with this dialog needs. */
@@ -255,12 +256,11 @@ export function AddDialog({
 	return (
 		<dialog id="add" class="dialog adding" aria-labelledby="add-title" data-now={open ? "true" : undefined}>
 			<div>
-				<header>
-					<h2 id="add-title">{t(language, "addCard")}</h2>
+				<DialogHead id="add" title={t(language, "addCard")} language={language}>
 					<button class="btn" data-variant="outline" type="button" data-close>
 						{t(language, "close")}
 					</button>
-				</header>
+				</DialogHead>
 				<form
 					hx-post="/studio/new"
 					hx-swap="none"

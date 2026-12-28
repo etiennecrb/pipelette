@@ -32,6 +32,16 @@ input[type="range"].input {
 	--muted: var(--input);
 }
 
+/* An iPhone zooms into a field whose text is under 16 px, and stays there. Held sideways it is as wide as a tablet, where
+   Basecoat's fields have the small text: under a finger, that one is 16 px. */
+@media (pointer: coarse) {
+	input,
+	textarea,
+	select {
+		--text-sm: 1rem;
+	}
+}
+
 /* The studio: white paper on a desk. Basecoat's controls have no background of their own. */
 .studio {
 	@apply min-h-dvh bg-desk;
@@ -67,39 +77,51 @@ input[type="range"].input {
  * Where one goes from anywhere. A small screen has it at the bottom, in reach of the thumb, the page the child looks at
  * raised in the middle. A large one has it along the top, with the name of the app and what the day has cost.
  */
-.menu > nav {
-	@apply fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card;
-	padding: 0 max(0px, calc(50vw - 18.75rem)) env(safe-area-inset-bottom);
+.menu > nav > a {
+	@apply relative flex min-w-0 items-center leading-4 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset;
 
-	& > a {
-		@apply relative flex h-15.5 min-w-0 flex-col items-center justify-end gap-1 pb-2 text-[0.8125rem] leading-4 font-medium text-[#4b555c] outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset;
-
-		& > svg {
-			@apply size-6 shrink-0;
-		}
-		&[aria-current] {
-			@apply font-bold text-primary;
-		}
-		&[data-main] {
-			@apply font-bold text-tint-foreground;
-
-			& > svg {
-				@apply -mt-7 size-15 rounded-full bg-primary p-[0.9375rem] text-white;
-				box-shadow:
-					0 0 0 5px var(--desk),
-					0 10px 20px #1d222640;
-			}
-		}
+	& > svg {
+		@apply shrink-0;
 	}
 }
-.menu :is(.menu-home, .menu-long, .gauge) {
-	display: none;
-}
 .count {
-	@apply absolute top-1.5 left-[calc(50%+0.3125rem)] grid h-5 min-w-5 place-content-center rounded-full bg-[#f2c94c] px-1.5 text-xs leading-none font-bold text-foreground;
+	@apply grid h-5 min-w-5 place-content-center rounded-full bg-[#f2c94c] px-1.5 text-xs leading-none font-bold text-foreground;
 
 	&[hidden] {
 		display: none;
+	}
+}
+@media (width < 64rem) {
+	.menu :is(.menu-home, .menu-long, .gauge) {
+		display: none;
+	}
+	.menu > nav {
+		@apply fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card;
+		padding: 0 max(0px, calc(50vw - 18.75rem)) env(safe-area-inset-bottom);
+
+		& > a {
+			@apply h-15.5 flex-col justify-end gap-1 pb-2 text-[0.8125rem] text-[#4b555c];
+
+			& > svg {
+				@apply size-6;
+			}
+			&[aria-current] {
+				@apply font-bold text-primary;
+			}
+			&[data-main] {
+				@apply font-bold text-tint-foreground;
+
+				& > svg {
+					@apply -mt-7 size-15 rounded-full bg-primary p-[0.9375rem] text-white;
+					box-shadow:
+						0 0 0 5px var(--desk),
+						0 10px 20px color-mix(in srgb, var(--foreground) 25%, transparent);
+				}
+			}
+		}
+	}
+	.count {
+		@apply absolute top-1.5 left-[calc(50%+0.3125rem)];
 	}
 }
 @media (width >= 64rem) {
@@ -109,35 +131,23 @@ input[type="range"].input {
 		& .menu-home {
 			@apply flex w-fit items-center gap-2.5 rounded-md text-lg font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring;
 		}
-		& .menu-long {
-			display: inline;
-		}
-		& .menu-short,
-		& [data-only="small"] {
+		& :is(.menu-short, [data-only="small"]) {
 			display: none;
-		}
-		& .gauge {
-			display: block;
 		}
 	}
 	.menu > nav {
-		@apply static flex gap-1 border-0 p-0;
+		@apply flex gap-1;
 
-		& > a,
-		& > a[data-main] {
-			@apply h-11 flex-row justify-center gap-2.5 rounded-[0.625rem] px-3.5 pb-0 text-base font-medium text-foreground hover:bg-accent;
+		& > a {
+			@apply h-11 justify-center gap-2.5 rounded-[0.625rem] px-3.5 text-base hover:bg-accent;
 
 			& > svg {
-				@apply m-0 size-5 rounded-none bg-transparent p-0 text-current;
-				box-shadow: none;
+				@apply size-5;
 			}
 			&[aria-current] {
 				@apply bg-tint font-semibold text-tint-foreground;
 			}
 		}
-	}
-	.count {
-		@apply static;
 	}
 }
 @media print {
@@ -160,7 +170,7 @@ input[type="range"].input {
 	padding-top: max(0.5rem, env(safe-area-inset-top));
 }
 
-/* A dialog: a title one sees, and its buttons side by side. On a phone it comes from the bottom, near the thumb. */
+/* What opens over the page: a title one sees, and its buttons side by side. */
 .dialog {
 	@apply text-start;
 
@@ -170,7 +180,7 @@ input[type="range"].input {
 	}
 }
 .dialog > * > header > h2 {
-	@apply text-xl leading-tight font-bold;
+	@apply text-xl leading-tight font-bold outline-none;
 }
 .dialog > * > header > p {
 	@apply text-[0.9375rem];
@@ -178,36 +188,21 @@ input[type="range"].input {
 .dialog footer {
 	@apply flex flex-row flex-wrap justify-end gap-2;
 }
-.dialog :is(footer, .cropper) .btn:not([data-size]) {
+.dialog :is(footer .btn, .cropper > .btn) {
 	@apply h-11 rounded-[0.625rem] px-4 text-base font-semibold;
 }
-@media (width < 40rem) {
-	.dialog > * {
-		@apply top-auto bottom-(--keyboard,0px) left-0 max-h-[calc(94dvh-var(--keyboard,0px))] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[1.125rem] rounded-b-none px-4 pt-5;
-		padding-bottom: calc(1rem + env(safe-area-inset-bottom));
-		translate: 0 2rem;
-		scale: none;
-	}
-	.dialog[open] > * {
-		translate: none;
-
-		@starting-style {
-			translate: 0 2rem;
-		}
-	}
-	.dialog footer .btn {
-		@apply flex-1;
-	}
+.dialog-back {
+	display: none;
 }
-/* What went wrong, said in the dialog that asked. */
+/* What went wrong, said in the dialog that asked, above the button that stays at the bottom. */
 .dialog-problem {
-	@apply rounded-xl bg-[#fdf1f0] px-4 py-3 text-base font-medium text-destructive;
+	@apply scroll-my-24 rounded-xl bg-destructive-soft px-4 py-3 text-base font-medium text-destructive;
 }
 
 /*
  * Adding cards: what one asks for, then the cards it makes, with the one button for them all at the bottom. The dialog
- * keeps its top where it is, so that the words one types do not move as the list grows. On a phone it has the height of
- * the screen, and the microphone is where the thumb is.
+ * keeps its top where it is, so that the words one types do not move as the list grows. On a phone, the microphone is
+ * where the thumb is.
  */
 .adding > * {
 	@apply top-[max(1rem,8vh)] max-h-[calc(100dvh-max(2rem,9vh))] max-w-[45rem] translate-y-0 gap-0 overflow-hidden p-0;
@@ -215,21 +210,91 @@ input[type="range"].input {
 	& > header {
 		@apply min-h-15 shrink-0 flex-row items-center justify-between gap-3 border-b px-4 sm:px-5;
 
-		/* It takes the focus so that a screen reader says where one is: nothing to type in, so no ring. */
-		& > h2 {
-			@apply outline-none;
-		}
 		& > .btn {
 			@apply h-11 rounded-[0.625rem] px-4 text-base;
 		}
 	}
+	/* Its hidden radios are placed in it, or the browser scrolls all of the dialog to reach one. */
 	& > form {
-		@apply flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain text-base;
+		@apply relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain text-base;
 	}
 }
-@media (width < 40rem) {
-	.adding > * {
-		@apply top-auto h-[calc(94dvh-var(--keyboard,0px))] max-h-none max-w-none p-0;
+
+/*
+ * On a phone, upright or on its side, each is a page like any other, and nothing shows that there is one under it: it has
+ * the whole screen, the way back before its title, and its one button at the bottom, over the keyboard when there is one.
+ * Only what asks to confirm stays a dialog.
+ */
+@media (width < 40rem), (height < 30rem) {
+	/* In a small window, it also covers the scrollbar of the page under it. */
+	html:has(.dialog:not([role="alertdialog"]):modal) {
+		animation: none;
+	}
+	.dialog:not([role="alertdialog"]) {
+		/* Its own ground is under the keyboard too, which one sees through. */
+		@apply size-full bg-card;
+		transition: none;
+
+		& > * {
+			@apply top-(--above,0px) left-0 h-[calc(100dvh-var(--above,0px)-var(--below,0px))] max-h-none max-w-none gap-0 overflow-hidden rounded-none p-0 shadow-none ring-0;
+			padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+			translate: none;
+			scale: none;
+			transition: none;
+		}
+		& > * > header {
+			@apply grid min-h-15 shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center border-b px-0 pb-2;
+			padding-top: max(0.5rem, env(safe-area-inset-top));
+
+			& > h2 {
+				@apply truncate text-center text-[1.0625rem] font-semibold;
+			}
+		}
+		/* What it holds scrolls under its title. */
+		& > * > header + * {
+			@apply relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain;
+
+			& > * {
+				flex-shrink: 0;
+			}
+		}
+		&:not(.adding) > * > header + * {
+			@apply px-4 pt-4;
+		}
+		& :is(footer, .want-send) {
+			padding-bottom: calc(1rem + max(0px, env(safe-area-inset-bottom) - var(--below, 0px)));
+		}
+		& footer {
+			@apply sticky bottom-0 z-10 -mx-4 mt-auto border-t bg-card px-4 pt-3;
+
+			& .btn {
+				@apply h-13 rounded-xl px-6 text-[1.0625rem] max-sm:flex-1;
+			}
+		}
+		/* The arrow does it. */
+		& [data-close]:not(.dialog-back) {
+			display: none;
+		}
+	}
+	.dialog-back {
+		@apply ms-1 flex size-11 cursor-pointer items-center rounded-lg ps-1 text-tint-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring;
+	}
+}
+@media (height < 30rem) {
+	/* Between its title, its button and a keyboard, a phone on its side has no room to type. */
+	[data-keyboard] .dialog :is(footer, .want-send) {
+		position: static;
+	}
+	/* The picture has the height there is, and what one does with it is beside. */
+	.dialog:not([role="alertdialog"]) > * > .cropper {
+		@apply grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-6;
+
+		& > .cropper-stage {
+			@apply row-span-3 h-[calc(100dvh-5.75rem)] w-auto;
+		}
+		& > footer {
+			@apply static m-0 border-0 p-0;
+		}
 	}
 }
 
@@ -407,7 +472,7 @@ input[type="range"].input {
 			@apply text-input;
 		}
 	}
-	@media (width < 64rem) {
+	@media (width < 64rem) and (height >= 30rem) {
 		.adding form[data-speaks]:has(.want-write textarea:placeholder-shown) {
 			& .speak {
 				display: none;
@@ -519,6 +584,10 @@ input[type="range"].input {
 	}
 	.want-picture {
 		@apply size-12 shrink-0 overflow-hidden rounded-[0.625rem] ring-1 ring-border min-[24rem]:size-16;
+	}
+	/* The word of a card, in a list of those one adds. */
+	:is(.want-words, .import-about > label) > .input {
+		@apply h-11 w-full rounded-[0.625rem] border-field-edge px-3 text-[1.0625rem] font-semibold md:text-[1.0625rem];
 	}
 	.want-words {
 		@apply grid min-w-0 flex-1 justify-items-start gap-1.5;
@@ -874,27 +943,8 @@ input[type="range"].input {
 			@apply col-start-2 row-span-2 row-start-1 h-11 justify-self-end rounded-[0.625rem] px-3 text-[0.9375rem] font-semibold sm:col-start-3 sm:row-span-1 sm:px-4 sm:text-base;
 		}
 	}
-	/* Five rows, so that what is under one picture is level with what is under the next. */
-	.ideas {
-		/* The picture, what is above it and what is under it fit in the window. */
-		--side: clamp(14rem, calc(100dvh - 25rem), 24rem);
-		@apply mx-auto grid w-full justify-center gap-x-5 sm:-mb-6 lg:gap-x-7;
-		grid-template-columns: repeat(3, minmax(0, var(--side)));
-
-		&[data-count="1"] {
-			grid-template-columns: minmax(0, max(var(--side), 20rem));
-		}
-		&:is([data-count="2"], [data-count="4"]) {
-			grid-template-columns: repeat(2, minmax(0, var(--side)));
-		}
-		@media (width >= 64rem) {
-			&[data-count="4"] {
-				grid-template-columns: repeat(4, minmax(0, var(--side)));
-			}
-		}
-	}
 	.idea {
-		@apply row-span-5 grid min-w-0 grid-rows-subgrid sm:mb-6;
+		@apply grid min-w-0;
 	}
 	.idea-name {
 		@apply row-start-1 pb-2 text-center text-[0.9375rem] font-semibold sm:text-base;
@@ -913,12 +963,8 @@ input[type="range"].input {
 			@apply text-start text-foreground;
 		}
 	}
-	.idea-keep {
-		@apply row-start-4 pt-3;
-
-		& .btn {
-			@apply h-13 w-full rounded-xl text-[1.0625rem] font-semibold;
-		}
+	.idea-keep .btn {
+		@apply h-13 rounded-xl text-[1.0625rem] font-semibold;
 	}
 	.idea-leave {
 		@apply contents;
@@ -928,18 +974,52 @@ input[type="range"].input {
 		display: none;
 	}
 	.idea-change {
-		@apply row-start-5 mt-1 h-11 cursor-pointer justify-self-center rounded-lg px-3 text-base font-semibold text-tint-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
-	}
-	/* The pictures as small as a finger, and which one is in sight: a phone shows one at a time. */
-	.thumbs {
-		display: none;
+		@apply h-11 cursor-pointer px-3 font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
 	}
 	.thumb-place {
 		@apply grid aspect-square max-h-28 w-full place-content-center bg-accent text-primary/45;
 	}
+	@media (width >= 40rem) {
+		/* Five rows, so that what is under one picture is level with what is under the next. */
+		.ideas {
+			/* The picture, what is above it and what is under it fit in the window. */
+			--side: clamp(14rem, calc(100dvh - 25rem), 24rem);
+			@apply -mb-6 grid justify-center gap-x-5 lg:gap-x-7;
+			grid-template-columns: repeat(3, minmax(0, var(--side)));
+
+			&[data-count="1"] {
+				grid-template-columns: minmax(0, max(var(--side), 20rem));
+			}
+			&:is([data-count="2"], [data-count="4"]) {
+				grid-template-columns: repeat(2, minmax(0, var(--side)));
+			}
+			@media (width >= 64rem) {
+				&[data-count="4"] {
+					grid-template-columns: repeat(4, minmax(0, var(--side)));
+				}
+			}
+		}
+		.idea {
+			@apply row-span-5 mb-6 grid-rows-subgrid;
+		}
+		.idea-keep {
+			@apply row-start-4 pt-3;
+
+			& .btn {
+				@apply w-full;
+			}
+		}
+		.idea-change {
+			@apply row-start-5 mt-1 justify-self-center rounded-lg text-base text-tint-foreground;
+		}
+		.thumbs {
+			display: none;
+		}
+	}
 	/*
-	 * On a phone the pictures slide sideways, and what there is to do with the one in sight stays where the thumb is: the
-	 * button that keeps it at the bottom of the screen, and the one that changes it under the small pictures.
+	 * On a phone the pictures slide sideways, one at a time, over small ones that say which is in sight. What there is to do
+	 * with that one stays where the thumb is: the button that keeps it at the bottom of the screen, and the one that changes
+	 * it under the small pictures.
 	 */
 	@media (width < 40rem) {
 		.gallery {
@@ -950,17 +1030,13 @@ input[type="range"].input {
 			}
 		}
 		.ideas {
-			@apply -mx-4 w-auto justify-start gap-x-3 overflow-x-auto overscroll-x-contain px-4 py-1;
+			@apply -mx-4 grid gap-x-3 overflow-x-auto overscroll-x-contain px-4 py-1;
 			grid-auto-flow: column;
 			grid-auto-columns: calc(100% - 1.5rem);
 			scroll-snap-type: x mandatory;
 			scroll-padding-inline: 1rem;
 			scrollbar-width: none;
 
-			&,
-			&[data-count] {
-				grid-template-columns: none;
-			}
 			&[data-count="1"] {
 				grid-auto-columns: 100%;
 			}
@@ -970,15 +1046,14 @@ input[type="range"].input {
 			padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
 
 			& .btn {
-				@apply w-auto min-w-0 flex-1 px-2;
+				@apply min-w-0 flex-1 px-2;
 			}
 		}
 		.idea-change {
-			@apply absolute bottom-0 left-0 mt-0 w-full rounded-[0.625rem] border bg-card text-[0.9375rem] text-foreground shadow-xs;
+			@apply absolute bottom-0 left-0 w-full rounded-[0.625rem] border bg-card text-[0.9375rem] text-foreground shadow-xs;
 		}
 		.idea {
-			@apply row-span-1 content-start;
-			grid-template-rows: none;
+			@apply content-start;
 			scroll-snap-align: start;
 			scroll-snap-stop: always;
 
@@ -990,6 +1065,7 @@ input[type="range"].input {
 				display: none;
 			}
 		}
+		/* The pictures as small as a finger. */
 		.thumbs:not([hidden]) {
 			@apply mt-3 grid auto-cols-[minmax(4.5rem,1fr)] grid-flow-col gap-2.5 overflow-x-auto p-[3px];
 
