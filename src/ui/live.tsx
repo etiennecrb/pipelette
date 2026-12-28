@@ -100,7 +100,14 @@ export function LivePage({
 		]),
 	);
 	return (
-		<Page title={settings.appName} language={language} scripts={["/vendor/htmx.min.js", "/app/live.js"]} class="live">
+		<Page
+			title={settings.appName}
+			language={language}
+			scripts={["/vendor/htmx.min.js", "/app/live.js"]}
+			class="live"
+			ground="#ffffff"
+			startsOn="/live"
+		>
 			<main id="live" {...texts} data-recorder={`/app/recorder.js?v=${assetVersion()}`}>
 				<a class="live-studio" href="/studio" aria-label={t(language, "home")}>
 					<Icon name="back" class="size-5" />
