@@ -77,8 +77,10 @@ const SAID = [
 	"micDenied",
 	"micMissing",
 	"micInsecure",
-	"hearing",
-	"thinking",
+	"holdLonger",
+	"searching",
+	"searchNothing",
+	"speakNothing",
 	"heardNothing",
 	"hearFailed",
 	"offline",
@@ -112,7 +114,6 @@ export function LivePage({
 					<span>{t(language, "bank")}</span>
 				</a>
 				<button id="stage" class="live-stage" type="button" aria-label={t(language, "clear")} aria-live="polite" />
-				<p id="status" class="live-status" role="status" />
 				<p id="heard" class="live-heard" hidden />
 				{/* Any picture beside the one shown is one more for the child to make sense of: the others wait here, closed. */}
 				<div class="live-menus">
@@ -149,10 +150,14 @@ export function LivePage({
 					</div>
 					{hasMicrophone && (
 						<>
-							<button id="talk" class="live-talk" type="button">
-								<Icon name="talk" class="size-11" />
-								{t(language, "holdToTalk")}
-								<kbd class="live-key">{t(language, "holdKey")}</kbd>
+							<button
+								id="talk"
+								class="live-talk"
+								type="button"
+								aria-label={t(language, "holdToTalk")}
+								aria-keyshortcuts="Space Enter"
+							>
+								<Icon name="talk" class="size-[46%]" />
 							</button>
 							<div class="live-tools">
 								{settings.listening === "continuous" && (
@@ -160,8 +165,16 @@ export function LivePage({
 								)}
 								<Tool id="transcript" icon="heard" label={t(language, "lastHeard")} aria-expanded="false" />
 							</div>
+							<p id="does" class="live-does" aria-hidden="true">
+								<span data-held="false">{t(language, "holdToTalk")}</span>
+								<kbd class="kbd" data-held="false">
+									{t(language, "holdKey")}
+								</kbd>
+								<span data-held="true">{t(language, "releaseToShow")}</span>
+							</p>
 						</>
 					)}
+					<p id="status" class="live-status" role="status" />
 				</div>
 			</main>
 		</Page>

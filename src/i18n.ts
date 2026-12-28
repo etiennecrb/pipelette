@@ -313,6 +313,8 @@ const en = {
 	spendingDays: "Last days",
 	clear: "Clear the picture",
 	holdToTalk: "Hold to talk",
+	releaseToShow: "Release to show",
+	holdLonger: "Press and hold the button to talk.",
 	continuous: "Continuous listening",
 	lastHeard: "Transcript",
 	favourites: "Favourites",
@@ -321,7 +323,7 @@ const en = {
 	micMissing: "No microphone detected.",
 	micInsecure: "The microphone needs a secure connection (https).",
 	hearing: "Listening…",
-	thinking: "…",
+	searching: "Searching…",
 	heardNothing: "No transcript yet",
 	hearFailed: "The transcription failed. Try again.",
 	continuousOn: "Microphone on",
@@ -466,7 +468,7 @@ const en = {
 	starterRedraw: "Pictures to adapt to your family",
 	starterTake: "Add the selection ({count})",
 	starterDrawTicked: "Create the selection ({count})",
-	holdKey: "or the space bar",
+	holdKey: "Space",
 };
 
 export type Text = keyof typeof en;
@@ -780,6 +782,8 @@ const fr: Record<Text, string> = {
 	spendingDays: "Derniers jours",
 	clear: "Effacer l’image",
 	holdToTalk: "Maintenir pour parler",
+	releaseToShow: "Relâcher pour afficher",
+	holdLonger: "Maintiens le bouton enfoncé pour parler.",
 	continuous: "Écoute continue",
 	lastHeard: "Transcription",
 	favourites: "Favoris",
@@ -788,7 +792,7 @@ const fr: Record<Text, string> = {
 	micMissing: "Aucun micro détecté.",
 	micInsecure: "Le micro nécessite une connexion sécurisée (https).",
 	hearing: "Écoute en cours…",
-	thinking: "…",
+	searching: "Recherche en cours…",
 	heardNothing: "Aucune transcription",
 	hearFailed: "La transcription a échoué. Réessaie.",
 	continuousOn: "Micro activé",
@@ -934,7 +938,7 @@ const fr: Record<Text, string> = {
 	starterRedraw: "Images à adapter à ta famille",
 	starterTake: "Ajouter la sélection ({count})",
 	starterDrawTicked: "Créer la sélection ({count})",
-	holdKey: "ou la barre d’espace",
+	holdKey: "Espace",
 };
 
 /**

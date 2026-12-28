@@ -2,7 +2,7 @@
 // a silence does. What was said is written down by the server and goes in the field, for the person to read: nothing is
 // done with it before.
 
-import { BEFORE, ear, open, PER_SECOND, send, VOICED_MIN, whyNot } from "./microphone.js";
+import { BEFORE, ear, heightOf, open, PER_SECOND, send, VOICED_MIN, whyNot } from "./microphone.js";
 
 /** Someone looks for their words longer than they breathe: they have finished after this much silence. */
 const QUIET_MAX = 3.5 * PER_SECOND;
@@ -21,8 +21,7 @@ function show(place, state = "rest") {
 
 /** Shows how loud the last chunks were: on the button, and on the bars, from the middle out. */
 function hear(place, levels) {
-	// Twice as loud a voice does not sound it: a quiet one is still seen.
-	const heights = levels.map((level) => Math.min(1, Math.sqrt(level * 6)).toFixed(2));
+	const heights = levels.map(heightOf);
 	place.style.setProperty("--voice", heights[0] ?? 0);
 	const bars = [...place.querySelectorAll(".bars > i")];
 	for (const [index, bar] of bars.entries()) {

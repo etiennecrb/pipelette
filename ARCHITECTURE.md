@@ -108,6 +108,7 @@ What a model writes is untrusted: it is read against a schema, cut to a length, 
 - **Hold to talk is the default.** It says when the parent means to be heard, sends less, and mishears less. Continuous listening waits for the owner to allow it.
 - **The favourites exist because speech is late.** Two taps show a card at once, where a phrase waits for its transcription. They start with what is said every day, and each is one of the starter's ideas, so that a new family can have them all.
 - **One picture shown is alone on the screen.** Others beside it, however small, are as many things the child may think are meant. So the favourites and the search wait in menus, over the picture, and a card chosen closes them.
+- **The button says where one is.** It goes down as it is pressed, and turns red once the microphone hears, which comes a little later: what is said before is lost. Its ring follows the voice, then turns while a card is looked for. All the app says is under it, away from the picture and its word, and nothing else on the page moves.
 - **Sound is never stored, and a transcript is never written.** What matched nothing stays in memory until a restart, so that a parent can make a card of it.
 
 ## Abstract words
