@@ -74,18 +74,21 @@ const SCHEMA = {
 	},
 };
 
+const ONE_OBJECT =
+	"When the object could as well be another one, answer false to action_readable. A word for many things, such as " +
+	'"un fruit", is rightly shown by several different ones side by side, none of them larger than the others: that is no fault';
+
 /** What the picture is about. The child may be small beside a place, and that is no fault. */
 function subjectOf(kind: Kind, withChild: boolean): string {
 	if (!withChild) {
-		return "the place or the object, with nobody";
+		return `the place or the object, with nobody${kind === "object" ? `. ${ONE_OBJECT}` : ""}`;
 	}
 	return {
 		action: "the child, and what they do. When they go somewhere, the place may be larger than the child",
 		core: "the child, and the gesture they make",
 		place:
 			"the place, recognised at once. The child helps to understand it, and may be in front and seen first, as long as nothing that tells the place is hidden. Something that only such a place has must be large and in plain sight: when the picture could as well be another place, answer false to action_readable",
-		object:
-			"the object, with the child who uses it. It must be whole and recognised at once, but may be smaller than the child",
+		object: `the object, with the child who uses it. It must be whole and recognised at once, but may be smaller than the child. ${ONE_OBJECT}`,
 	}[kind];
 }
 

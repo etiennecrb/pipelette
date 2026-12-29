@@ -400,10 +400,10 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 	await assert.rejects(new ChatReviewer(CHAT, missing.send).review(asked), failure("unreadable"));
 });
 
-test("the reviewer is told what a feeling needs", async () => {
+test("the reviewer is told what a feeling and an object need, and a place with nobody asks for no more than before", async () => {
 	const answers = Object.fromEntries(QUESTIONS.map((question) => [question, { ok: true, reason: "" }]));
 	const picture = { type: "image/jpeg" as const, data: jpeg() };
-	const told = async (kind: "action", clothes: string, scene = "A scene.") => {
+	const told = async (kind: "action" | "object" | "place", clothes?: string, scene = "A scene.") => {
 		const { send, sent } = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
 		await new ChatReviewer(CHAT, send).review({
 			...{ picture, reference: undefined, label: "x", kind, scene, clothes },
@@ -418,4 +418,9 @@ test("the reviewer is told what a feeling needs", async () => {
 	// Asked of every picture, it made the reviewer miss hands.
 	const action = await told("action", "a yellow t-shirt");
 	assert.doesNotMatch(action, /feels|felt|expression/);
+	const another = /the object could as well be another one/;
+	assert.match(await told("object"), another);
+	assert.match(await told("object", "a yellow t-shirt"), another);
+	assert.doesNotMatch(await told("place"), another);
+	assert.doesNotMatch(action, another);
 });
