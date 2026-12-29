@@ -215,6 +215,20 @@ const SAME_SIBLING =
 	"hair and those clothes, fully dressed. That child is not the one of the reference picture: never the same face, " +
 	"hair or clothes, and a little less in view.";
 
+/**
+ * A body as it is at that age: some models draw a doll's head on it. Not one of the recipe's rules, which a version
+ * keeps as they were: this reaches the banks that are there already.
+ */
+const BODY =
+	"Proportions: the child has the true body of a child of that age, with a head of natural size, slim limbs, small " +
+	"hands and feet.";
+const EVERY_BODY = `${BODY} Everyone else has the true body of their own age too: adults are about seven heads tall.`;
+
+/** Nobody is cut, and the margin is narrow: with a wide one, the child is drawn small. */
+const WHOLE_IN_FRAME =
+	"Everyone in front is whole in the frame, never cut by its edge, unless the scene asks for a closer view, such as from " +
+	"the waist up. The drawing stays large, with only a narrow white margin all around.";
+
 /** What a request for a picture is built from: its recipe, and the picture that goes with it. */
 export type With = { photo?: boolean; model?: boolean | "place" };
 
@@ -274,6 +288,10 @@ export function picturePrompt(
 		ALWAYS,
 	];
 	parts.push(`Rules:\n${rules.join("\n")}`);
+	if (scene.withCharacter) {
+		// One drawn from a picture keeps its distance, whoever its edge cuts.
+		parts.push(model ? EVERY_BODY : `${EVERY_BODY} ${WHOLE_IN_FRAME}`);
+	}
 	return parts.join("\n\n");
 }
 
@@ -317,6 +335,7 @@ export function characterPrompt(character: Character, style: string, drawing: bo
 			"between the arms and the body, the whole body visible from head to shoes, and nothing else in the picture.",
 		`Style: ${style}`,
 		`Rules:\nThe child has exactly two arms and two hands.\nThe child is fully dressed.\n${ALWAYS}`,
+		`${BODY} The child fills most of the height of the picture, with only a narrow white margin all around.`,
 	);
 	return parts.join("\n\n");
 }

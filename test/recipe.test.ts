@@ -324,6 +324,27 @@ test("the child is the subject of an action, and only helps to understand a plac
 	}
 });
 
+test("a body has the proportions of its age, and is whole unless the scene or the picture it is drawn from says so", () => {
+	const natural = /the true body of a child of that age, with a head of natural size/;
+	const whole =
+		/Everyone in front is whole in the frame.*unless the scene asks for a closer view, such as from the waist up/;
+	const scene = sceneOf("x", "The child waves.", true);
+	const before = { ...recipe, rules: "The rules of an older version." };
+	for (const kind of ["action", "place", "object"] as const) {
+		const prompt = picturePrompt(before, scene, kind);
+		assert.match(prompt, natural, "with the rules of any version");
+		assert.match(prompt, whole);
+	}
+	const again = picturePrompt(recipe, scene, "action", { model: true });
+	assert.match(again, natural);
+	assert.doesNotMatch(again, whole, "its framing is the one of the picture");
+	assert.doesNotMatch(picturePrompt(recipe, sceneOf("la pomme", "A red apple.", false), "object"), /Proportions/);
+	const portrait = characterPrompt(character, style, false);
+	assert.match(portrait, natural);
+	assert.match(portrait, /The child fills most of the height of the picture/);
+	assert.doesNotMatch(portrait, /adults/);
+});
+
 test("every framing gives a scene that may be drawn, with words for any character", () => {
 	for (const { name, child, example } of FRAMINGS) {
 		assert.equal(sceneOf("x", example, child).withCharacter, child, name);
