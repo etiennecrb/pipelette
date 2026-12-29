@@ -17,6 +17,7 @@
   "formerStyles": [
     "Realistic children's picture book illustration, natural proportions and anatomy, soft light, gentle colours, plain white background. Not a photo, not 3D, not a flat cartoon."
   ],
+  "stylePictures": ["farm.jpg", "beach.jpg"],
   "reference": "putting-on-shoes.jpg",
   "family": [
     {

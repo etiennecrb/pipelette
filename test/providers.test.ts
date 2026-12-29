@@ -9,9 +9,10 @@ import { FRAMINGS } from "../src/generate/framings.ts";
 import { imageProvider } from "../src/generate/images/provider.ts";
 import { ChatReviewer } from "../src/generate/reviewer.ts";
 import { ChatWriter } from "../src/generate/writer.ts";
+import { currentRecipe } from "../src/recipe/recipes.ts";
 import { ask, type Question as ChatQuestion, highestCost } from "../src/shared/chat.ts";
 import { askJson, ProviderFailed, type Send } from "../src/shared/request.ts";
-import { jpeg, png } from "./fixtures.ts";
+import { BY, bench, jpeg, png } from "./fixtures.ts";
 
 const KEY = "secret-key-value";
 const GEMINI: ImagesSetting = {
@@ -126,7 +127,7 @@ test("a picture of Gemini costs what its answer counts, and no cost is made up w
 	const { pricePerMillionInput: _input, pricePerMillionOutput: _output, ...alone } = GEMINI;
 	near(await costWith(alone, { promptTokenCount: 1000, thoughtsTokenCount: 400 }), 0.0336);
 	assert.equal(imageProvider(alone)?.highest, 0.0336, "without the prices of tokens, only the picture is counted");
-	near(imageProvider(GEMINI)?.highest, 0.0711);
+	near(imageProvider(GEMINI)?.highest, 0.07335);
 });
 
 test("a picture Gemini declines to draw says why, and is not asked for again", async () => {
@@ -200,6 +201,57 @@ test("OpenAI and the servers that copy it are sent files in their order, and one
 		assert.deepEqual(await Promise.all(files.map(async (file) => (await file.bytes())[0])), [1, 2]);
 		assert.ok(bodyOf<FormData>(sent, 1).get("image") instanceof File);
 	}
+});
+
+test("the page of the app's book goes to the providers that take several pictures, and no other server gets one more", async () => {
+	const drawn = Buffer.from(await png()).toString("base64");
+	/** The requests for a place with nobody, an action with the child, and a new portrait. */
+	const asked = async (setting: ImagesSetting) => {
+		const { send, sent } = sender(
+			json({ data: [{ b64_json: drawn }], candidates: [{ content: { parts: [{ inlineData: { data: drawn } }] } }] }),
+		);
+		const { db, harness } = bench({ images: imageProvider(setting, send) });
+		for (const label of ["plage", "manger"]) {
+			await harness.settled(harness.order({ label, by: BY }));
+		}
+		const { character, style } = currentRecipe(db) ?? assert.fail();
+		harness.propose({ character, style, by: BY });
+		await harness.idle();
+		assert.equal(sent.length, 6);
+		return sent.slice(0, 3).map(({ url, body }) => {
+			const files = body instanceof FormData ? [...body].filter(([, value]) => value instanceof File) : [];
+			const text = body instanceof FormData ? String(body.get("prompt")) : JSON.stringify(body);
+			const count = files.length || (text.match(/"image_url"|"inlineData"/g)?.length ?? 0);
+			const said = /The (\w+) picture is another page of the same book/.exec(text)?.[1];
+			return [new URL(url).pathname.replace(/^\/v1(beta)?/, ""), files.map(([name]) => name).join(), count, said];
+		});
+	};
+	const own = { ...OPENAI, baseUrl: "http://192.168.1.20:8000/v1" };
+	assert.deepEqual(
+		await asked(own),
+		[
+			["/images/generations", "", 0, undefined],
+			["/images/edits", "image", 1, undefined],
+			["/images/generations", "", 0, undefined],
+		],
+		"as before there was one",
+	);
+	assert.deepEqual(await asked(OPENAI), [
+		["/images/edits", "image", 1, "attached"],
+		["/images/edits", "image[],image[]", 2, "last"],
+		["/images/edits", "image", 1, "attached"],
+	]);
+	assert.deepEqual(await asked({ ...OPENAI, baseUrl: "https://api.meta.ai/v1" }), [
+		["/images/edits", "", 1, "attached"],
+		["/images/edits", "", 2, "last"],
+		["/images/edits", "", 1, "attached"],
+	]);
+	const gemini = "/models/gemini-nano-banana-3:generateContent";
+	assert.deepEqual(await asked(GEMINI), [
+		[gemini, "", 1, "attached"],
+		[gemini, "", 2, "last"],
+		[gemini, "", 1, "attached"],
+	]);
 });
 
 test("a busy provider is asked again, more slowly each time, and any other refusal is final", async () => {

@@ -29,14 +29,18 @@ import { pastPictures } from "../src/generate/history.ts";
 import type { Written } from "../src/generate/writer.ts";
 import type { Text } from "../src/i18n.ts";
 import { changePlace, placed, places, removePlace } from "../src/recipe/places.ts";
-import { addRecipe, currentRecipe, starterRecipe } from "../src/recipe/recipes.ts";
+import { addRecipe, currentRecipe, starterPicture, starterRecipe } from "../src/recipe/recipes.ts";
 import { renewStyle } from "../src/recipe/style.ts";
+import { wordingOf } from "../src/recipe/wording.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
 import { ADULTS, BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
 
 const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
 const states = (candidates: readonly Candidate[]) => candidates.map(({ state }) => state).join(" ");
+
+/** One of the pictures that come with the app, as a model is sent it. */
+const ready = (name: string) => ({ type: "image/jpeg", data: starterPicture(name) });
 
 test("one word is enough: three different scenes are written, each is drawn once with the reference and checked, and it stops", async () => {
 	const [draw, look, write] = [images(), reviewer(), writer()];
@@ -61,8 +65,8 @@ test("one word is enough: three different scenes are written, each is drawn once
 	assert.match(first?.prompt ?? "", /The child jumps, seen from the side, in her plain yellow t-shirt\./);
 	assert.deepEqual(
 		draw.asked.map(({ pictures }) => pictures.length),
-		[1, 1, 1],
-		"the reference, and no earlier picture",
+		[2, 2, 2],
+		"the reference and the style, and no earlier picture",
 	);
 	assert.deepEqual(conceptOf(db, 1)?.aliases, ["sauter", "saute"]);
 	assert.ok(Math.abs(spending.today() - (3 * (0.01 + 0.0005) + 2 * 0.0005)) < 1e-9, "each request at its price");
@@ -231,7 +235,7 @@ test("a bath is drawn as an object: no child, no reference, and the reviewer is 
 		writer: writer({ scene: "A white bathtub full of foam." }).provider,
 	});
 	await harness.settled(harness.order({ label: "le grand bain", by: BY }));
-	assert.equal(draw.asked[0]?.pictures.length, 0);
+	assert.deepEqual(draw.asked[0]?.pictures, [ready("farm.jpg")], "only the style");
 	assert.match(draw.asked[0]?.prompt ?? "", /There is nobody in the picture/);
 	assert.equal(look.asked[0]?.guard, "nobody");
 });
@@ -244,7 +248,7 @@ test("at the pool the character is drawn covered, and the reviewer is told what 
 		writer: writer({ kind: "place", scene: "The child stands in the water in {their} {top}." }).provider,
 	});
 	await harness.settled(harness.order({ label: "la grande piscine", by: BY }));
-	assert.equal(draw.asked[0]?.pictures.length, 1, "the reference, for the face and the hair");
+	assert.deepEqual(draw.asked[0]?.pictures[0], ready("putting-on-shoes.jpg"), "for the face and the hair");
 	assert.match(draw.asked[0]?.prompt ?? "", /one-piece sun suit/);
 	assert.equal(look.asked[0]?.guard, "swimwear");
 	assert.match(look.asked[0]?.scene ?? "", /one-piece sun suit/);
@@ -381,6 +385,25 @@ test("a stop of the app never asks again for a picture it received, and finishes
 	db.close();
 });
 
+test("the app's style goes with a page of its own book, which is never the picture of what is drawn", async () => {
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider });
+	const drawn = async (label: string) => {
+		await harness.settled(harness.order({ label, by: BY, wanted: 1 }));
+		return draw.asked.at(-1)?.pictures;
+	};
+	const portrait = ready("putting-on-shoes.jpg");
+	assert.deepEqual(await drawn("manger"), [portrait, ready("farm.jpg")]);
+	assert.deepEqual(await drawn("plage"), [ready("farm.jpg")]);
+	assert.deepEqual(await drawn("la ferme"), [ready("beach.jpg")]);
+	const { style } = starterRecipe();
+	addRecipe(db, { style: wordingOf(db, "fr", style) ?? assert.fail(), by: BY });
+	assert.deepEqual(await drawn("boire"), [portrait, ready("farm.jpg")], "in French too");
+	addRecipe(db, { style: `${style} In black and white.`, by: BY });
+	assert.deepEqual(await drawn("dormir"), [portrait], "but not with a style of the family's own");
+	assert.doesNotMatch(draw.asked.at(-1)?.prompt ?? "", /same book/);
+});
+
 test("a batch under way when the app's style changes is finished in the one it was asked for in", async () => {
 	const [former = assert.fail()] = starterRecipe().formerStyles;
 	const draw = images();
@@ -399,6 +422,10 @@ test("a batch under way when the app's style changes is finished in the one it w
 	assert.ok(draw.asked[0]?.prompt.includes(former) && !draw.asked[0].prompt.includes(style));
 	await after.harness.settled(after.harness.retry(batchOf(db, id)?.conceptId ?? 0, BY));
 	assert.ok(draw.asked[1]?.prompt.includes(style), "and the next one has the new style");
+	assert.deepEqual(
+		draw.asked.map(({ pictures }) => pictures.length),
+		[1, 2],
+	);
 });
 
 test("a place may be drawn alone in one idea and with the child in another, and each is held to its own rules", async () => {
@@ -708,11 +735,12 @@ test("a photo of a real place goes with the request, and is deleted once a pictu
 	const photos = () => db.all("SELECT id FROM photos").length;
 	const id = harness.order({ label: "notre jardin", by: BY, photo: jpeg() });
 	await harness.settled(id);
-	assert.match(draw.asked[0]?.prompt ?? "", /photo of the real place or object/);
-	assert.equal(draw.asked[0]?.pictures.length, 1);
+	assert.match(draw.asked[0]?.prompt ?? "", /The first picture is a photo of the real place or object/);
+	assert.equal(draw.asked[0]?.pictures.length, 2);
+	assert.deepEqual(draw.asked[0]?.pictures[1], ready("farm.jpg"));
 	await harness.settled(harness.retry(1, BY));
 	assert.equal(draw.asked.length, 2, "their own place is one idea");
-	assert.equal(draw.asked[1]?.pictures.length, 1, "a retry still has it");
+	assert.equal(draw.asked[1]?.pictures.length, 2, "a retry still has it");
 	assert.equal(photos(), 1);
 	approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
 	assert.equal(photos(), 0);
@@ -744,9 +772,15 @@ test("a character of one's own gets a few proposals from its words and its drawi
 	harness.propose({ character, style: "Soft watercolour.", drawing: jpeg(), by: BY });
 	await harness.idle();
 	assert.equal(draw.asked.length, 4);
-	assert.equal(draw.asked[0]?.pictures.length, 1);
+	assert.equal(draw.asked[0]?.pictures.length, 1, "nothing of the app's style beside another one");
 	assert.match(draw.asked[0]?.prompt ?? "", /short curly hair, in a green jumper, grey trousers and blue boots/);
 	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready");
+	harness.propose({ character, style: starterRecipe().style, drawing: jpeg(), by: BY });
+	await harness.idle();
+	const { prompt, pictures } = draw.asked[4] ?? assert.fail();
+	assert.match(prompt, /The first picture is a drawing of this character.*The last picture is another page/s);
+	assert.equal(pictures.length, 2);
+	assert.deepEqual(pictures[1], ready("farm.jpg"));
 });
 
 test("the adults of the family take turns, one whom the words name is there, and a chosen one stays for other ideas", async () => {

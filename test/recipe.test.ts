@@ -8,7 +8,15 @@ import { DEFECTS, repairOf } from "../src/generate/checks.ts";
 import { FRAMINGS } from "../src/generate/framings.ts";
 import { coloursIn, remarksOn, type Subject } from "../src/recipe/advice.ts";
 import { neverWithAChild, POOL_SHOES, showsSomeone, sunSuit, undresses } from "../src/recipe/decency.ts";
-import { characterPrompt, fillScene, fixPrompt, picturePrompt, sceneOf, wordsFor } from "../src/recipe/prompt.ts";
+import {
+	characterPrompt,
+	fillScene,
+	fixPrompt,
+	inOrder,
+	picturePrompt,
+	sceneOf,
+	wordsFor,
+} from "../src/recipe/prompt.ts";
 import {
 	addRecipe,
 	characterOf,
@@ -324,6 +332,49 @@ test("the child is the subject of an action, and only helps to understand a plac
 	}
 });
 
+test("a request names each picture by its place among those that go with it, whichever they are", () => {
+	const named = {
+		model: /The (\w+) picture already shows the scene/,
+		portrait: /the child of the (\w+) picture, the reference/,
+		photo: /The (\w+) picture is a photo of the real place/,
+		drawing: /The (\w+) picture is a drawing of this character/,
+		style: /The (\w+) picture is another page of the same book/,
+	};
+	const check = (prompt: string, sent: Partial<Record<keyof typeof named, boolean>>) => {
+		const names = Object.keys(named) as (keyof typeof named)[];
+		const there = names.filter((name) => sent[name]);
+		const places = there.length === 1 ? ["attached"] : ["first", "second", "third"];
+		for (const name of names) {
+			const last = name === "style" && there.length > 1 && there.includes(name);
+			assert.equal(named[name].exec(prompt)?.[1], last ? "last" : places[there.indexOf(name)], `${name} of ${there}`);
+		}
+		if (there.length < 2) {
+			assert.doesNotMatch(prompt, /(first|second|third|last) picture/, there.join());
+		}
+	};
+	assert.deepEqual(
+		inOrder({ style: 5, drawing: 4, photo: 3, portrait: 2, model: 1 }),
+		[1, 2, 3, 4, 5],
+		"sent in the order they are named",
+	);
+	const both = [false, true];
+	for (const [model, photo, style] of both.flatMap((a) => both.flatMap((b) => both.map((c) => [a, b, c] as const)))) {
+		for (const portrait of both) {
+			const scene = portrait ? sceneOf("x", "The child waves.", true) : sceneOf("x", "A farm.", false);
+			const prompt = picturePrompt(recipe, scene, "place", { model: model && "place", photo, style });
+			check(prompt, { model, portrait, photo, style });
+			const kept = [/The composition is still the one of the first/, /The place or the object is still the one of the/];
+			assert.deepEqual(
+				kept.map((one) => one.test(prompt)),
+				[style && model, style && photo],
+				"the style never takes the place of what a picture gives",
+			);
+		}
+		check(characterPrompt(character, recipe.style, { drawing: photo, style }), { drawing: photo, style });
+	}
+	assert.doesNotMatch(fixPrompt(recipe, sceneOf("x", "The child waves.", true), "", true), /same book/);
+});
+
 test("a body has the proportions of its age, and is whole unless the scene or the picture it is drawn from says so", () => {
 	const natural = /the true body of a child of that age, with a head of natural size/;
 	const whole =
@@ -339,7 +390,7 @@ test("a body has the proportions of its age, and is whole unless the scene or th
 	assert.match(again, natural);
 	assert.doesNotMatch(again, whole, "its framing is the one of the picture");
 	assert.doesNotMatch(picturePrompt(recipe, sceneOf("la pomme", "A red apple.", false), "object"), /Proportions/);
-	const portrait = characterPrompt(character, style, false);
+	const portrait = characterPrompt(character, style);
 	assert.match(portrait, natural);
 	assert.match(portrait, /The child fills most of the height of the picture/);
 	assert.doesNotMatch(portrait, /adults/);
@@ -480,7 +531,6 @@ test("a character is described with clothes, and one without them is refused", (
 		/characterMissing/,
 		"a colour, not a cut",
 	);
-	assert.match(characterPrompt(character, style, true), /The attached drawing shows this character/);
 });
 
 test("an adult is any family's, looks the same each time, and is no one a bath may show", () => {

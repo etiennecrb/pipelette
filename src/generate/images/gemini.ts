@@ -8,8 +8,12 @@ import type { Drawn, ImageProvider, ImageRequest } from "./provider.ts";
 /** A picture takes under a minute; a busy day, longer. */
 const TIMEOUT_MS = 180_000;
 
-/** The most tokens a request is read as, its prompt and two pictures, and the most the model thinks for one picture. */
-const INPUT_MAX = 5_000;
+/**
+ * The most tokens a request is read as, and the most the model thinks for one picture. Three pictures at most go with a
+ * prompt, at about 1,100 tokens each: the portrait, the style's, and either a picture to draw again or a photo. The
+ * longest prompt has fewer than 10,000 characters, about 2,500 tokens.
+ */
+const INPUT_MAX = 6_500;
 const THOUGHTS_MAX = 4_000;
 
 /** What a picture costs: its own price, then what the model read and thought when the settings say their prices. */
@@ -31,6 +35,7 @@ export class GeminiImages implements ImageProvider {
 	readonly name = "gemini";
 	readonly model: string;
 	readonly highest: number;
+	readonly takesStylePicture = true;
 	readonly page: { url: string; headers: Record<string, string> };
 	readonly #setting: ImagesSetting;
 	readonly #send: Send | undefined;

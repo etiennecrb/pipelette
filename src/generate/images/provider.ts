@@ -19,6 +19,8 @@ export type ImageProvider = {
 	readonly model: string;
 	/** The most one picture may cost, in US dollars. */
 	readonly highest: number;
+	/** Whether a page of the app's own book goes with each request, for the style: only where several are known to work. */
+	readonly takesStylePicture: boolean;
 	/** The model's own page: what the doctor asks for, since it costs nothing. The fake has none. */
 	readonly page?: { url: string; headers: Record<string, string> };
 	/** One square picture, or a `ProviderFailed`. */

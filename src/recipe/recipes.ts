@@ -224,8 +224,16 @@ function starterJson(name: string): unknown {
 	return known;
 }
 
-/** The character and the style the app comes with, and the styles it came with before. */
-export type Starter = { character: Character; style: string; formerStyles: string[]; reference: string };
+/** The character and the style the app comes with. */
+export type Starter = {
+	character: Character;
+	style: string;
+	/** Those it came with before. */
+	formerStyles: string[];
+	/** The pictures that show the style, with nobody in them, the first one before the others. */
+	stylePictures: string[];
+	reference: string;
+};
 
 export function starterRecipe(): Starter {
 	return starterJson("character.json") as Starter;

@@ -53,6 +53,7 @@ export function images(
 		name: "test",
 		model: "test-1",
 		highest,
+		takesStylePicture: true,
 		async draw(request) {
 			asked.push(request);
 			await fail(asked.length);

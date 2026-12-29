@@ -229,34 +229,66 @@ const WHOLE_IN_FRAME =
 	"Everyone in front is whole in the frame, never cut by its edge, unless the scene asks for a closer view, such as from " +
 	"the waist up. The drawing stays large, with only a narrow white margin all around.";
 
-/** What a request for a picture is built from: its recipe, and the picture that goes with it. */
-export type With = { photo?: boolean; model?: boolean | "place" };
+/** The pictures that may go with a request, in the order they are sent, which is how the request names them. */
+const SENT = ["model", "portrait", "photo", "drawing", "style"] as const;
+type Sent<T> = { [name in (typeof SENT)[number]]?: T | undefined };
+
+/** The pictures that go with a request, in the order `picturePrompt` and `characterPrompt` name them. */
+export const inOrder = <T>(sent: Sent<T>): T[] => SENT.flatMap((name) => sent[name] ?? []);
+
+/** What a request calls each of the pictures `sent` with it: its place among them. */
+function placesOf(sent: Sent<unknown>): (name: keyof Sent<unknown>) => string {
+	const there = SENT.filter((name) => sent[name]);
+	return (name) => {
+		if (there.length === 1) {
+			return "attached";
+		}
+		return name === "style" ? "last" : (["first", "second", "third"][there.indexOf(name)] ?? "last");
+	};
+}
+
+/** A page of the app's own book (`style.ts`), sent last. It may not take the place of what another picture gives. */
+function matchStyle(called: ReturnType<typeof placesOf>, { model, photo }: With): string {
+	const stays = (what: string, name: keyof Sent<unknown>) =>
+		` ${what} is still the one of the ${called(name)} picture: only the way it is drawn comes from the last one.`;
+	return (
+		`The ${called("style")} picture is another page of the same book, for the style alone: match its line, its washes, ` +
+		"its muted colours and its white background, and take nothing of what it shows." +
+		(model ? stays("The composition", "model") : "") +
+		(photo ? stays("The place or the object", "photo") : "")
+	);
+}
+
+/** The pictures that go with a request for a picture, beside the child's portrait. */
+export type With = { photo?: boolean; model?: boolean | "place"; style?: boolean };
 
 /**
  * The request for a picture of `scene`, for a concept of `kind`. `photo` says that a photo of the real place or object
- * goes with it, and `model` that the first picture sent already shows the scene, with other people, or in a `place`
- * that may have changed too.
+ * goes with it, `model` that a picture goes first which already shows the scene, with other people, or in a `place`
+ * that may have changed too, and `style` that a page of the app's own book goes last.
  */
 export function picturePrompt(
 	recipe: { character: Character; style: string; rules: string },
 	scene: CheckedScene,
 	kind: Kind,
-	{ photo = false, model = false }: With = {},
+	{ photo = false, model = false, style = false }: With = {},
 ): string {
 	const { character } = recipe;
 	const swimming = scene.guard === "swimwear";
 	const clothes = clothesIn(scene, character);
+	const called = placesOf({ model, portrait: scene.withCharacter, photo, style });
+	const first = called("model");
 	const parts = ["Draw one illustration for a young child's picture bank."];
 	if (model) {
 		parts.push(
-			"The first picture already shows the scene below, as it looked before. Draw that picture again: the same " +
+			`The ${first} picture already shows the scene below, as it looked before. Draw that picture again: the same ` +
 				"composition, the same objects, the same angle and distance" +
 				(scene.withCharacter
 					? ", and the same pose for each one, with every hand where it is. The people are the ones described here, " +
-						"with their own hair and their own clothes: nothing of the look of the people in the first picture stays."
+						`with their own hair and their own clothes: nothing of the look of the people in the ${first} picture stays.`
 					: ".") +
 				(model === "place"
-					? " The place is the one the scene describes, with its own things, shapes and colours, wherever the first picture differs."
+					? ` The place is the one the scene describes, with its own things, shapes and colours, wherever the ${first} picture differs.`
 					: ""),
 		);
 	}
@@ -265,13 +297,13 @@ export function picturePrompt(
 			? "the same face and the same hair, in the clothes named here and not in those of the reference."
 			: "the same face, the same hair and the same clothes.";
 		parts.push(
-			`Character: ${character.description}, in ${clothes}. This is the child of the ${model ? "second picture, the reference" : "reference picture"}: keep ${kept} ` +
-				`Take ${model ? "the pose from the first picture and the expression from the scene" : "the pose and the expression from the scene"}, not from the reference.`,
+			`Character: ${character.description}, in ${clothes}. This is the child of the ${called("portrait")} picture, the reference: keep ${kept} ` +
+				`Take ${model ? `the pose from the ${first} picture and the expression from the scene` : "the pose and the expression from the scene"}, not from the reference.`,
 		);
 	}
 	if (photo) {
 		parts.push(
-			`The ${scene.withCharacter ? "second" : "attached"} picture is a photo of the real place or object: draw that one, ` +
+			`The ${called("photo")} picture is a photo of the real place or object: draw that one, ` +
 				"with its shape and its colours, in the style below. Leave out anyone who is in the photo.",
 		);
 	}
@@ -291,6 +323,9 @@ export function picturePrompt(
 	if (scene.withCharacter) {
 		// One drawn from a picture keeps its distance, whoever its edge cuts.
 		parts.push(model ? EVERY_BODY : `${EVERY_BODY} ${WHOLE_IN_FRAME}`);
+	}
+	if (style) {
+		parts.push(matchStyle(called, { model, photo }));
 	}
 	return parts.join("\n\n");
 }
@@ -320,15 +355,23 @@ export function fixPrompt(
 	return parts.join("\n\n");
 }
 
-/** The request for a new character's portrait. `drawing` says that a drawing of them goes with it. */
-export function characterPrompt(character: Character, style: string, drawing: boolean): string {
+/**
+ * The request for a new character's portrait. `drawing` says that a drawing of them goes with it, and `style` that a page
+ * of the app's own book goes last.
+ */
+export function characterPrompt(
+	character: Character,
+	style: string,
+	sent: { drawing?: boolean; style?: boolean } = {},
+): string {
+	const called = placesOf(sent);
 	const parts = [
 		"Draw the main character of a young child's picture bank. This picture will be the reference for all the others.",
 		`Character: ${character.description}, in ${byDay(character)}. An invented child, who looks like no real person.`,
 	];
-	if (drawing) {
+	if (sent.drawing) {
 		parts.push(
-			"The attached drawing shows this character: keep their hair, their colours and their clothes, in the style below.",
+			`The ${called("drawing")} picture is a drawing of this character: keep their hair, their colours and their clothes, in the style below.`,
 		);
 	}
 	parts.push(
@@ -338,5 +381,8 @@ export function characterPrompt(character: Character, style: string, drawing: bo
 		`Rules:\nThe child has exactly two arms and two hands.\nThe child is fully dressed.\n${ALWAYS}`,
 		`${BODY} The child fills most of the height of the picture, with only a narrow white margin all around.`,
 	);
+	if (sent.style) {
+		parts.push(matchStyle(called, {}));
+	}
 	return parts.join("\n\n");
 }
