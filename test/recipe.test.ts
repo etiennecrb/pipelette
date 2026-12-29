@@ -295,6 +295,16 @@ test("every framing gives a scene that may be drawn, with words for any characte
 	}
 });
 
+test("a feeling has a framing of its own, with the child in the clothes of the day", () => {
+	const framing = FRAMINGS.find(({ name }) => name === "feeling_and_its_cause") ?? assert.fail();
+	assert.equal(framing.for, "action");
+	for (const label of ["tu es triste", "avoir peur"]) {
+		const scene = sceneOf(label, framing.example, framing.child);
+		assert.equal(scene.guard, undefined, label);
+		assert.ok(picturePrompt(recipe, scene, "action").includes(`in her ${character.top}, ${character.bottom}`), label);
+	}
+});
+
 test("the face of the reference is kept, but its expression comes from the scene", () => {
 	const scene = sceneOf("tu es triste", "The child kneels, the corners of the mouth turned down.", true);
 	assert.match(picturePrompt(recipe, scene, "action"), /the pose and the expression from the scene, not from the ref/);

@@ -317,6 +317,7 @@ test("the writer is given the framings that work, and its ideas say each whether
 	for (const { name, example } of FRAMINGS) {
 		assert.ok(system?.content.includes(name) && system.content.includes(example), name);
 	}
+	assert.match(JSON.stringify(sent[0]?.body), /"enum":\[[^\]]*"feeling_and_its_cause"/, "one it may answer");
 	assert.match(user?.content ?? "", /- \(nobody\) A school\./);
 	assert.match(user?.content ?? "", /at least one new scene has the child in it/);
 	assert.doesNotMatch(user?.content ?? "", /has nobody in it/, "there is one already");
@@ -397,4 +398,24 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 	assert.match(JSON.stringify(bodyOf(portrait.sent)), /Its main subject: the child/, "a portrait has no reference");
 	const missing = sender(says(JSON.stringify({ ...answers, no_text: undefined })));
 	await assert.rejects(new ChatReviewer(CHAT, missing.send).review(asked), failure("unreadable"));
+});
+
+test("the reviewer is told what a feeling needs", async () => {
+	const answers = Object.fromEntries(QUESTIONS.map((question) => [question, { ok: true, reason: "" }]));
+	const picture = { type: "image/jpeg" as const, data: jpeg() };
+	const told = async (kind: "action", clothes: string, scene = "A scene.") => {
+		const { send, sent } = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+		await new ChatReviewer(CHAT, send).review({
+			...{ picture, reference: undefined, label: "x", kind, scene, clothes },
+			...{ guard: undefined, language: "fr" as const },
+		});
+		return JSON.stringify(sent[0]?.body);
+	};
+	const feeling = await told("action", "a yellow t-shirt", "The child kneels, both eyebrows lowered.");
+	assert.match(feeling, /The scene says how the child feels/);
+	assert.match(feeling, /What is felt in the body, .* has no cause to show/);
+	assert.match(feeling, /an expression other than the reference's is no fault/);
+	// Asked of every picture, it made the reviewer miss hands.
+	const action = await told("action", "a yellow t-shirt");
+	assert.doesNotMatch(action, /feels|felt|expression/);
 });

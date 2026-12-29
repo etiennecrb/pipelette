@@ -89,6 +89,16 @@ function subjectOf(kind: Kind, withChild: boolean): string {
 	}[kind];
 }
 
+/** Whether a scene says how the child feels: the writer names the eyebrows in each of those. */
+const SAYS_A_FEELING = /\b(eyebrows?|sad|angry|afraid|scared|surprised|crying)\b/i;
+
+/** Asked of those scenes alone: with it in every request, the reviewer missed more hands (evals/README.md). */
+const OF_A_FEELING =
+	"The scene says how the child feels. In action_readable, the eyebrows, the eyes and the mouth show that feeling and no " +
+	"other, and what caused it is in plain sight: a child who smiles or looks calm in a picture of sad, angry or afraid " +
+	"makes it false. What is felt in the body, such as tired, hungry, cold or hurt, has no cause to show: its sign, such as " +
+	"a yawn, is enough. In matches_reference, an expression other than the reference's is no fault.";
+
 function questionOf({ picture, reference, label, kind, scene, clothes, guard, language }: ToReview): ChatQuestion {
 	const parts = [`The picture should show: ${JSON.stringify(label)}`, `Its scene: ${scene}`];
 	parts.push(`Its main subject: ${subjectOf(kind, clothes !== undefined)}.`);
@@ -99,6 +109,9 @@ function questionOf({ picture, reference, label, kind, scene, clothes, guard, la
 	);
 	if (clothes !== undefined) {
 		parts.push(`The child's clothes: ${clothes}.`);
+	}
+	if (clothes !== undefined && SAYS_A_FEELING.test(scene)) {
+		parts.push(OF_A_FEELING);
 	}
 	if (guard === "nobody") {
 		parts.push(
@@ -147,8 +160,8 @@ export class ChatReviewer implements Reviewer {
 			picture: none,
 			reference: none,
 			label: "",
-			kind: "object",
-			scene: "x".repeat(2_600),
+			kind: "place",
+			scene: `sad ${"x".repeat(2_600)}`,
 			clothes: "x".repeat(1_000),
 			guard: "swimwear",
 			language: "fr",
