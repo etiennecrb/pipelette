@@ -30,14 +30,23 @@ export class OpenAIImages implements ImageProvider {
 	async draw({ prompt, pictures }: ImageRequest): Promise<Drawn> {
 		const { baseUrl, quality } = this.#setting;
 		const fields: Record<string, string> = { model: this.model, prompt, size: SIZE, ...(quality ? { quality } : {}) };
+		const { host } = new URL(baseUrl);
 		const edit = pictures.length > 0;
+		// Meta refuses `image[]`, and stores what comes as a form's file: its pictures go in the JSON, in the same order.
+		const asForm = edit && host !== "api.meta.ai";
+		const json = () => {
+			const images = pictures.map(({ type, data }) => ({
+				image_url: `data:${type};base64,${Buffer.from(data).toString("base64")}`,
+			}));
+			return JSON.stringify(edit ? { ...fields, images } : fields);
+		};
 		const form = () => {
 			const data = new FormData();
 			for (const [name, value] of Object.entries(fields)) {
 				data.append(name, value);
 			}
 			// OpenAI may keep an edit to go on from it later: each request here stands alone.
-			if (new URL(baseUrl).host === "api.openai.com") {
+			if (host === "api.openai.com") {
 				data.append("store", "false");
 			}
 			for (const [index, picture] of pictures.entries()) {
@@ -48,14 +57,14 @@ export class OpenAIImages implements ImageProvider {
 		};
 		const answer = (await askJson({
 			url: `${baseUrl}/images/${edit ? "edits" : "generations"}`,
-			headers: { ...this.page.headers, ...(edit ? {} : { "Content-Type": "application/json" }) },
-			body: edit ? form : () => JSON.stringify(fields),
+			headers: { ...this.page.headers, ...(asForm ? {} : { "Content-Type": "application/json" }) },
+			body: asForm ? form : json,
 			timeout: TIMEOUT_MS,
 			send: this.#send,
 		})) as { data?: { b64_json?: unknown }[] } | null;
 		const data = answer?.data?.[0]?.b64_json;
 		if (typeof data !== "string" || data === "") {
-			throw new ProviderFailed(new URL(baseUrl).host, "blocked", "no picture");
+			throw new ProviderFailed(host, "blocked", "no picture");
 		}
 		return { data: new Uint8Array(Buffer.from(data, "base64")) };
 	}
