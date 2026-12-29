@@ -122,6 +122,22 @@ test("migration 7 leaves what waited waiting, and an abstract word where a perso
 	db.close();
 });
 
+test("migration 8 keeps every batch from before, none of whose scenes say a change", () => {
+	const path = join(dir, "revised.sqlite");
+	const old = new Database(path, 7);
+	old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES ('sauter', 'sauter', 'action', :NOW)", {
+		NOW,
+	});
+	old.run("INSERT INTO batches (concept_id, wanted, created_by, created_at) VALUES (1, 3, 'a@example.org', :NOW)", {
+		NOW,
+	});
+	old.close();
+	const db = new Database(path);
+	assert.deepEqual(db.all("SELECT wanted, revised FROM batches"), [{ wanted: 3, revised: 0 }]);
+	assert.throws(() => db.run("UPDATE batches SET revised = 2"), /CHECK constraint/);
+	db.close();
+});
+
 test("a database from a newer Pipelette is refused and left as it is", () => {
 	const path = join(dir, "newer.sqlite");
 	const db = new Database(path);

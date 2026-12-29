@@ -69,9 +69,3 @@ export function defectsOf(checks: Checks | undefined): Defect[] {
 /** What `defects` ask of the next picture, in the words of the app: nothing when there are none. */
 export const repairOf = (defects: readonly Defect[]): string =>
 	defects.length === 0 ? "" : `${defects.map((defect) => REPAIRS[defect]).join("; ")}.`;
-
-/** The one instruction that changes a picture: what a person asks for, and what puts its faults right. */
-export const changeOf = (asked: string | undefined, repair: string): string =>
-	[asked === undefined ? "" : `change this, which the family asks for: ${JSON.stringify(asked)}.`, repair]
-		.filter((part) => part !== "")
-		.join(" Also, ");

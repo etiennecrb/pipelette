@@ -19,6 +19,7 @@ import {
 	dropOldLoans,
 	leaveAside,
 	openBatches,
+	sceneById,
 	scenesOf,
 	takeBack,
 	takeUpAgain,
@@ -31,7 +32,7 @@ import type { Text } from "../src/i18n.ts";
 import { changePlace, placed, places, removePlace } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe, starterPicture, starterRecipe } from "../src/recipe/recipes.ts";
 import { renewStyle } from "../src/recipe/style.ts";
-import { wordingOf } from "../src/recipe/wording.ts";
+import { sceneRead, wordingOf } from "../src/recipe/wording.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
 import { ADULTS, BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
@@ -338,8 +339,13 @@ test("a card goes on when the writer answers what nobody can read once, for any 
 			return await answer(...given);
 		};
 	};
-	const { write: first, others, tighten } = write.provider;
-	Object.assign(write.provider, { write: once(first), others: once(others), tighten: once(tighten) });
+	const { write: first, others, tighten, revise } = write.provider;
+	Object.assign(write.provider, {
+		write: once(first),
+		others: once(others),
+		tighten: once(tighten),
+		revise: once(revise),
+	});
 	const { db, harness, logged } = bench({
 		images: images().provider,
 		reviewer: reviewer([checksBut("plausible")]).provider,
@@ -347,8 +353,10 @@ test("a card goes on when the writer answers what nobody can read once, for any 
 	});
 	const id = harness.order({ label: "sauter", by: BY });
 	await harness.settled(id);
+	await harness.settled(harness.fix(candidatesOf(db, id).at(-1)?.id ?? 0, BY, [], "le sol est vert"));
 	assert.equal(states(candidatesOf(db, id)), "ready ready ready ready");
 	assert.deepEqual([write.asked.length, write.others.length, write.tightened.length], [1, 1, 1]);
+	assert.equal(write.revised.length, 1);
 	assert.deepEqual(logged, []);
 });
 
@@ -539,6 +547,127 @@ test("a detail is changed in the picture, each change on top of the last, and th
 	assert.match(look.asked.at(-1)?.scene ?? "", /le bol est vert.*ajoute une cuillère/s);
 	assert.equal(both.state, "ready");
 	assert.throws(() => harness.fix(both.id, BY, [], "l’enfant est tout nu"), refusal("notDressed"));
+});
+
+test("a change is drawn from a scene that says it already, so that a request never says its contrary", async () => {
+	const [draw, look, write] = [images(), reviewer(), writer()];
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider, writer: write.provider });
+	const first = harness.order({ label: "manger", by: BY });
+	await harness.settled(first);
+	const change = async (from: number, typed: string) => {
+		const id = harness.fix(from, BY, [], typed);
+		await harness.settled(id);
+		assert.equal(batchOf(db, id)?.revised, 1);
+		return candidatesOf(db, id)[0] ?? assert.fail();
+	};
+	const [start = assert.fail()] = candidatesOf(db, first);
+	const bowl = await change(start.id, "le bol est vert");
+	const both = await change(bowl.id, "ajoute une cuillère");
+	const [one, two] = draw.asked.slice(-2).map(({ prompt }) => prompt);
+	assert.match(one ?? "", /^In the first picture, change this, which the family asks for: "le bol est vert"/);
+	assert.match(one ?? "", /Once it is changed, the picture shows this: As changed 1: /);
+	assert.match(two ?? "", /ajoute une cuillère.*the picture shows this: As changed 2: As changed 1: /s);
+	assert.doesNotMatch(two ?? "", /le bol est vert|Changed since/, "the scene says what came before");
+	assert.deepEqual(
+		write.revised.map(({ asked }) => asked),
+		["le bol est vert", "ajoute une cuillère"],
+	);
+	assert.match(look.asked.at(-1)?.scene ?? "", /^As changed 2: As changed 1: /, "and the reviewer is told that scene");
+	assert.doesNotMatch(look.asked.at(-1)?.scene ?? "", /Changed since/);
+	assert.throws(() => harness.fix(both.id, BY, [], "l’enfant est tout nu"), refusal("notDressed"));
+	await harness.settled(harness.fix(both.id, BY, ["hands"]));
+	assert.equal(write.revised.length, 2, "what the app asks for by itself changes no scene");
+	assert.match(draw.asked.at(-1)?.prompt ?? "", /^Keep everything in the first picture identical, but: the child has/);
+});
+
+test("a place that a writer adds to a scene without one is a place in the language of the family too", async () => {
+	const write = writer();
+	write.provider.revise = async () => ({
+		value: { scene: "The child eats in {place}.", shown: "L’enfant mange dans {place}.", withCharacter: true },
+	});
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const first = harness.order({ label: "manger", by: BY, wanted: 1 });
+	await harness.settled(first);
+	const id = harness.fix(candidatesOf(db, first)[0]?.id ?? 0, BY, [], "il mange ailleurs");
+	await harness.settled(id);
+	const scene = sceneById(db, batchOf(db, id)?.sceneId ?? 0)?.text ?? assert.fail();
+	assert.equal(scene, "The child eats in the place.");
+	assert.equal(sceneRead(db, "fr", scene), "L’enfant mange dans le lieu.");
+});
+
+test("a change whose scene cannot be written again, or may not be drawn, is said after the scene there was", async () => {
+	const scenes = [undefined, "The child is naked at the table."];
+	for (const scene of scenes) {
+		const [draw, write] = [images(), writer()];
+		write.provider.revise = async () => {
+			if (scene === undefined) {
+				throw new ProviderFailed("writer.example", "unknown", "TimeoutError");
+			}
+			return { value: { scene, withCharacter: true } };
+		};
+		const { db, harness, logged } = bench({ images: draw.provider, writer: write.provider });
+		const first = harness.order({ label: "manger", by: BY, wanted: 1 });
+		await harness.settled(first);
+		const id = harness.fix(candidatesOf(db, first)[0]?.id ?? 0, BY, [], "le bol est vert");
+		await harness.settled(id);
+		assert.deepEqual([batchOf(db, id)?.state, batchOf(db, id)?.revised], ["done", 0]);
+		assert.match(draw.asked.at(-1)?.prompt ?? "", /^Keep everything in the first picture identical, but: .*le bol/);
+		assert.equal(logged.length, 1);
+	}
+});
+
+test("a scene written again that would lose something is left aside, and the change is said at each edit", async () => {
+	const ball = "The child plays with a ball.";
+	const cases = [
+		{ typed: "le ballon est rouge", scene: ball, withCharacter: true, kept: /le ballon est rouge/ },
+		{
+			typed: "il est à la piscine",
+			scene: "The child sits on the tiled edge, both feet in the clear blue water.",
+			withCharacter: true,
+			kept: /sun suit/,
+		},
+		{ typed: "il est loin", scene: "The child stands far away.", withCharacter: false, kept: /yellow t-shirt/ },
+	];
+	for (const { typed, scene, withCharacter, kept } of cases) {
+		const [draw, write] = [images(), writer()];
+		write.provider.revise = async () => ({ value: { scene, withCharacter } });
+		const { db, harness } = bench({ images: draw.provider, writer: write.provider });
+		const first = harness.order({ label: "jouer", by: BY, wanted: 1, scene: { text: ball, withCharacter: true } });
+		await harness.settled(first);
+		const change = harness.fix(candidatesOf(db, first)[0]?.id ?? 0, BY, [], typed);
+		await harness.settled(change);
+		assert.equal(batchOf(db, change)?.revised, 0, typed);
+		assert.match(draw.asked.at(-1)?.prompt ?? "", kept);
+		await harness.settled(harness.fix(candidatesOf(db, change)[0]?.id ?? 0, BY, ["hands"]));
+		assert.match(draw.asked.at(-1)?.prompt ?? "", kept, "and at the next one");
+	}
+});
+
+test("someone a change names comes into the scene, and a place keeps its own people", async () => {
+	const [draw, look, write] = [images(), reviewer(), writer()];
+	write.provider.revise = async () => ({
+		value: { scene: "The child eats beside {adult}. A waiter brings the plates.", withCharacter: true },
+	});
+	const { db, harness } = bench({ images: draw.provider, reviewer: look.provider, writer: write.provider });
+	const first = harness.order({ label: "manger", by: BY, wanted: 1 });
+	await harness.settled(first);
+	await harness.settled(harness.fix(candidatesOf(db, first)[0]?.id ?? 0, BY, [], "ajoute Tonton à côté"));
+	assert.match(
+		draw.asked.at(-1)?.prompt ?? "",
+		/The child eats beside an adult \(un homme chauve/,
+		"the one they named",
+	);
+
+	write.provider.revise = async () => ({
+		value: { scene: "A station. Travellers walk along the platform.", withCharacter: false },
+	});
+	const station = harness.order({ label: "la gare", by: BY, scene: { text: "A station.", withCharacter: false } });
+	await harness.settled(station);
+	assert.match(draw.asked.at(-1)?.prompt ?? "", /There is nobody in the picture/);
+	await harness.settled(harness.fix(candidatesOf(db, station)[0]?.id ?? 0, BY, [], "ajoute des gens au loin"));
+	assert.doesNotMatch(draw.asked.at(-1)?.prompt ?? "", /There is nobody in the picture/);
+	assert.match(draw.asked.at(-1)?.prompt ?? "", /Everyone in the picture is fully dressed/);
+	assert.deepEqual([look.asked.at(-1)?.guard, look.asked.at(-1)?.clothes], [undefined, undefined]);
 });
 
 test("a change is held to the rules of what it makes of the scene, however long that is", async () => {

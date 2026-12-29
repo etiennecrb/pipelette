@@ -108,12 +108,22 @@ export function withoutPlace(db: Database, scene: string): { scene: string; plac
 	return { scene: scene.replaceAll(PLACE, "{$1lace}"), ...(place === undefined ? {} : { place }) };
 }
 
+/** The number of the place a scene has, once it is known. */
+function placeNumber(scene: string): number | undefined {
+	const id = [...scene.matchAll(PLACE)].find(([, , number]) => number !== undefined)?.[2];
+	return id === undefined ? undefined : Number(id);
+}
+
 /** The place a scene has, one the family has since removed included. */
 export function placeIn(db: Database, scene: string): Place | undefined {
-	const id = [...scene.matchAll(PLACE)].find(([, , number]) => number !== undefined)?.[2];
-	return id === undefined
-		? undefined
-		: db.get<Place>("SELECT name, description FROM places WHERE id = :id", { id: Number(id) });
+	const id = placeNumber(scene);
+	return id === undefined ? undefined : db.get<Place>("SELECT name, description FROM places WHERE id = :id", { id });
+}
+
+/** `text`, which a writer wrote again from `scene`, with the place that one has, or `somewhere` when it has none. */
+export function withPlaceOf(scene: string, text: string, somewhere = "the place"): string {
+	const id = placeNumber(scene);
+	return id === undefined ? describePlace(text, somewhere) : withPlace(text, id);
 }
 
 /** `scene` as it is drawn and checked, its place described, in the words `told` makes of what a person typed. */

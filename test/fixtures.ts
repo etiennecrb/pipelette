@@ -81,6 +81,7 @@ export function writer(written: Partial<Written> = {}) {
 	const asked: Told[] = [];
 	const others: (readonly Idea[])[] = [];
 	const tightened: (readonly string[])[] = [];
+	const revised: { scene: string; asked: string }[] = [];
 	let ideas = 0;
 	const provider: Writer = {
 		model: "test-pen",
@@ -108,8 +109,12 @@ export function writer(written: Partial<Written> = {}) {
 			tightened.push(problems);
 			return { value: { scene: `${scene} Both feet leave the floor.` }, cost: 0.0005 };
 		},
+		async revise(_label, { scene, withCharacter }, change) {
+			revised.push({ scene, asked: change });
+			return { value: { scene: `As changed ${revised.length}: ${scene}`, withCharacter }, cost: 0.0005 };
+		},
 	};
-	return { provider, asked, others, tightened };
+	return { provider, asked, others, tightened, revised };
 }
 
 /** A harness on a database of its own, with the starter character unless `recipe` is false. */

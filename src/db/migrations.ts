@@ -222,4 +222,8 @@ export const MIGRATIONS: readonly string[] = [
 	-- A word they were told to sign waits until they drop it from now on. Those from before were left there, and stay so.
 	UPDATE batches SET dropped_at = created_at WHERE problem = 'abstractWord';
 	`,
+	`
+	-- Whether the scene of a batch already says what was asked to be changed: 1 once the writer wrote it again so.
+	ALTER TABLE batches ADD COLUMN revised INTEGER NOT NULL DEFAULT 0 CHECK (revised IN (0, 1));
+	`,
 ];

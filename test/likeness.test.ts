@@ -6,7 +6,7 @@ import { activeCard, addCard, keepConcept, renameCard } from "../src/bank/bank.t
 import { keepPicture, pictureOf } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import type { Database } from "../src/db/database.ts";
-import { approve, batchOf, candidatesOf } from "../src/generate/batches.ts";
+import { approve, batchOf, candidatesOf, currentScene, keepScene } from "../src/generate/batches.ts";
 import { adultInsteadOf, originOf, outdatedCards, starterFits } from "../src/generate/likeness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import {
@@ -141,6 +141,38 @@ test("a picture drawn again and not chosen yet is not asked for once more when o
 	assert.deepEqual(labels(db), ["boire"]);
 });
 
+test("a card from before an update is changed from the scene its picture was drawn from", async () => {
+	const write = writer();
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const station = starterConcepts("fr").find(({ label }) => label === "la gare") ?? assert.fail();
+	const [before = assert.fail()] = station.former ?? [];
+	const { id: conceptId } = keepConcept(db, station, "fr");
+	keepScene(db, conceptId, { text: before.scene, withCharacter: true }, "starter");
+	const add = (pictureId: number, replace: boolean) =>
+		addCard(db, { conceptId, pictureId, source: "starter", by: BY, replace, recipeVersion: 1 }, "fr");
+	add(keepPicture(db, "starter", jpeg()), false);
+	await harness.settled(harness.changeCard(conceptId, BY, "la valise est rouge"));
+	assert.match(write.revised.at(-1)?.scene ?? "", /^A long white train stands along the platform/);
+	add(keepPicture(db, "starter", starterPicture(station.picture ?? "")), true);
+	await harness.settled(harness.changeCard(conceptId, BY, "la valise est rouge"));
+	assert.match(
+		write.revised.at(-1)?.scene ?? "",
+		/^The platform of a lively railway station/,
+		"and today's from its own",
+	);
+});
+
+test("a change that nobody kept is not what the word is drawn from next", async () => {
+	const write = writer();
+	write.provider.revise = async () => ({ value: { scene: "The child turns the glass over.", withCharacter: true } });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const drink = addStarter(db, "boire");
+	const turned = harness.changeCard(drink, BY, "le verre est à l’envers");
+	await harness.settled(turned);
+	assert.equal(batchOf(db, turned)?.revised, 1);
+	assert.match(currentScene(db, drink)?.text ?? "", /drinks/);
+});
+
 test("a place with nobody in it is drawn again only when it changed", async () => {
 	const draw = images();
 	const { db, harness } = bench({ images: draw.provider });
@@ -236,6 +268,28 @@ test("a picture changed, then drawn again, keeps what was changed in it", async 
 	assert.deepEqual(labels(db), []);
 	await harness.settled(harness.changeCard(drink, BY, "le mur est bleu"));
 	assert.match(draw.asked.at(-1)?.prompt ?? "", /le mur est bleu.*le verre est vert/s);
+});
+
+test("a picture whose scene was written again for a change is drawn again from that scene, with whom it brought in", async () => {
+	const [draw, write] = [images(), writer()];
+	write.provider.revise = async () => ({
+		value: { scene: "The child drinks from a green glass beside {adult_2}.", withCharacter: true },
+	});
+	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
+	const drink = addStarter(db, "boire");
+	const changed = harness.changeCard(drink, BY, "le verre est vert, avec Tonton");
+	await harness.settled(changed);
+	approve(db, candidatesOf(db, changed)[0]?.id ?? 0, { by: BY, replace: true }, "fr");
+	assert.deepEqual(labels(db), [], "the one who came in is of the family of today");
+	const adults = currentRecipe(db)?.character.adults ?? [];
+	change(db, {
+		adults: adults.map((one) => (one.id === 2 ? { ...one, description: "a tall man, red hair" } : one)),
+	});
+	assert.deepEqual(labels(db), ["boire"], "until they look otherwise");
+	await harness.settled(harness.restage(drink, BY));
+	const again = draw.asked.at(-1)?.prompt ?? "";
+	assert.match(again, /^Draw one illustration.*from a green glass beside an adult \(a tall man, red hair\)/s);
+	assert.doesNotMatch(again, /Changed since/);
 });
 
 test("a card with a child who left is out of date only while another may take their place", async () => {

@@ -30,6 +30,8 @@ export type Batch = {
 	asked: string | null;
 	/** A picture it starts from that is no candidate's: its composition is kept, or it is the one to change. */
 	modelId: number | null;
+	/** 1 once the scene says what was asked to be changed, and not what the picture showed before. */
+	revised: 0 | 1;
 	wanted: number;
 	state: "running" | "paused" | "done";
 	problem: Text | null;
@@ -79,14 +81,25 @@ export function scenesOf(db: Database, conceptId: number): SceneRow[] {
 		.map(sceneRow);
 }
 
-/** The scene a concept's pictures are drawn from now: its last batch's, since a person may go back to an earlier one. */
+/**
+ * The scene a concept's pictures are drawn from now: its last batch's, since a person may go back to an earlier one. A
+ * scene that the writer wrote for a change is only about that picture, which the person may not want.
+ */
 export function currentScene(db: Database, conceptId: number): SceneRow | undefined {
 	const row = db.get<{ sceneId: number }>(
 		`SELECT scene_id AS sceneId FROM batches
-		 WHERE concept_id = :conceptId AND scene_id IS NOT NULL AND instruction IS NULL ORDER BY id DESC LIMIT 1`,
+		 WHERE concept_id = :conceptId AND scene_id IS NOT NULL AND instruction IS NULL AND revised = 0
+		 ORDER BY id DESC LIMIT 1`,
 		{ conceptId },
 	);
-	return row === undefined ? scenesOf(db, conceptId)[0] : sceneById(db, row.sceneId);
+	if (row !== undefined) {
+		return sceneById(db, row.sceneId);
+	}
+	const changed = db.all<{ sceneId: number }>(
+		"SELECT scene_id AS sceneId FROM batches WHERE concept_id = :conceptId AND revised = 1",
+		{ conceptId },
+	);
+	return scenesOf(db, conceptId).find(({ id }) => !changed.some(({ sceneId }) => sceneId === id));
 }
 
 /** Keeps `scene` as the concept's next, or gives the one that already says the same. */
@@ -112,7 +125,7 @@ export function keepScene(db: Database, conceptId: number, scene: Scene, source:
 
 const BATCH = `SELECT id, concept_id AS conceptId, draft_id AS draftId, scene_id AS sceneId,
 	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, adult, sibling, instruction, asked,
-	model_id AS modelId, wanted, state, problem
+	model_id AS modelId, revised, wanted, state, problem
 	FROM batches`;
 
 /** Whether a batch changes a picture that is there, rather than draw a scene. */

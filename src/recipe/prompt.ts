@@ -353,28 +353,50 @@ export function picturePrompt(
 	return parts.join("\n\n");
 }
 
-/** The request that corrects one picture: the first one sent with it. The reference follows when it shows the child. */
+/**
+ * The request that changes one picture: the first one sent with it. The reference follows when it shows the child. It
+ * says what a person `asked` for, and the `repair` of its faults. `revised` says that the scene is the one of the
+ * picture once it is changed, and not the one it had before.
+ */
 export function fixPrompt(
 	recipe: { character: Character; style: string },
 	scene: CheckedScene,
-	instruction: string,
-	withReference: boolean,
+	{ asked, repair = "", revised = false }: { asked?: string; repair?: string; revised?: boolean },
 ): string {
 	const { character } = recipe;
 	const swimming = scene.guard === "swimwear";
-	const parts = [`Keep everything in the first picture identical, but: ${instruction}`];
-	if (withReference) {
+	const instruction = [
+		asked === undefined ? "" : `change this, which the family asks for: ${JSON.stringify(asked)}.`,
+		repair,
+	]
+		.filter((part) => part !== "")
+		.join(" Also, ");
+	const parts = revised
+		? [
+				`In the first picture, ${instruction}`,
+				`Once it is changed, the picture shows this: ${wordsFor(scene, character)}`,
+				"Draw the change plainly, even where it moves people or things to another place, or shows the place from the " +
+					"inside. All that it does not touch stays exactly as it is in the first picture: the place, the angle and the " +
+					"distance, the things, the people with their faces, their hair and their clothes, and the colours.",
+			]
+		: [`Keep everything in the first picture identical, but: ${instruction}`];
+	if (scene.withCharacter) {
 		const kept = inOtherClothes(scene) ? "face and hair. The child is" : "face, hair and clothes:";
 		parts.push(
 			`The second picture is only the reference for the child's ${kept} ${character.description}, in ${clothesIn(scene, character)}. ` +
-				"Its smile and its pose are not to copy: both stay as they are in the first picture, unless the change is about them. " +
+				`Its smile and its pose are not to copy${revised ? ". " : ": both stay as they are in the first picture, unless the change is about them. "}` +
 				`The child has exactly two arms and two hands, and is fully dressed.${swimming ? ` ${COVERED}` : ""}`,
 		);
 	} else {
-		const someone = scene.guard !== "nobody" && (hasItsOwnPeople(scene) || showsSomeone(instruction));
+		// Someone may come in with what is asked, or leave: a scene written again for it says which. A repair speaks of the
+		// child even when they are not there.
+		const comesIn = !revised && scene.guard !== "nobody" && showsSomeone(asked ?? "");
+		const someone = hasItsOwnPeople(scene) || comesIn;
 		parts.push(someone ? "Everyone in the picture is fully dressed." : "There is nobody in the picture.");
 	}
-	parts.push(`The picture shows this scene, but for that change: ${wordsFor(scene, character)}`);
+	if (!revised) {
+		parts.push(`The picture shows this scene, but for that change: ${wordsFor(scene, character)}`);
+	}
 	parts.push(`Style: ${recipe.style}\n${ALWAYS}`);
 	return parts.join("\n\n");
 }
