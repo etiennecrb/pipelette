@@ -287,6 +287,7 @@ test("a place has its own people when its scene names them, and nobody otherwise
 	for (const scene of [
 		"A station. Travellers wait on the platform.",
 		"A waiter carries two plates between the tables.",
+		"Families sit at the round tables, and a server brings the plates.",
 		"Un marché. Une marchande tend une pomme à un client.",
 	]) {
 		assert.match(place(scene), own, scene);
@@ -443,7 +444,7 @@ test("a request names each picture by its place among those that go with it, whi
 		}
 		check(characterPrompt(character, recipe.style, { drawing: photo, style }), { drawing: photo, style });
 	}
-	assert.doesNotMatch(fixPrompt(recipe, sceneOf("x", "The child waves.", true), "", true), /same book/);
+	assert.doesNotMatch(fixPrompt(recipe, sceneOf("x", "The child waves.", true), {}), /same book/);
 });
 
 test("a body has the proportions of its age, and is whole unless the scene or the picture it is drawn from says so", () => {
@@ -532,7 +533,8 @@ test("at the pool the character is covered from the neck to the knees, whatever 
 		["nager", "The child sits by the pool in {their} {top}, {bottom} and {shoes}."],
 	] as const) {
 		const scene = sceneOf(label, text, true);
-		for (const prompt of [picturePrompt(recipe, scene, "action"), fixPrompt(recipe, scene, repairOf(DEFECTS), true)]) {
+		const repaired = fixPrompt(recipe, scene, { repair: repairOf(DEFECTS) });
+		for (const prompt of [picturePrompt(recipe, scene, "action"), repaired]) {
 			for (const part of [sunSuit(character.swimsuit), POOL_SHOES, "are covered", "hair", "fully dressed"]) {
 				assert.ok(prompt.includes(part), `${label}: ${part}`);
 			}
@@ -623,7 +625,7 @@ test("an adult is any family's, looks the same each time, and is no one a bath m
 });
 
 test("a fix asks to keep everything but what was wrong", () => {
-	const prompt = fixPrompt(recipe, sceneOf("sauter", "The child jumps.", true), "every letter is gone.", true);
+	const prompt = fixPrompt(recipe, sceneOf("sauter", "The child jumps.", true), { repair: "every letter is gone." });
 	assert.match(prompt, /^Keep everything in the first picture identical, but: every letter is gone\./);
 	assert.match(prompt, /second picture is only the reference/);
 	assert.match(
@@ -631,6 +633,30 @@ test("a fix asks to keep everything but what was wrong", () => {
 		/proportions of its age, and nobody in front is cut by the edge, unless the scene asks for a closer view/,
 	);
 	assert.match(prompt, /Its smile and its pose are not to copy: both stay as they are in the first picture, unless/);
+});
+
+test("a change that sends everyone away has nobody left, once the scene says so", () => {
+	const empty = sceneOf("la gare", "A station with a clock. The platform is empty.", false);
+	const asked = "remove the people";
+	assert.match(fixPrompt(recipe, empty, { asked, revised: true }), /There is nobody in the picture\./);
+	assert.match(fixPrompt(recipe, empty, { asked: "add people" }), /Everyone in the picture is fully dressed\./);
+});
+
+test("a change whose scene says it is drawn plainly, with no word of the scene from before", () => {
+	const inside = sceneOf("aller au restaurant", "The child and {adult} walk between the tables.", true);
+	const prompt = fixPrompt(recipe, inside, { asked: "they go in", revised: true });
+	assert.match(prompt, /^In the first picture, change this, which the family asks for: "they go in"\.\n\nOnce it is /);
+	assert.match(prompt, /Once it is changed, the picture shows this: The child and an adult/);
+	assert.match(prompt, /even where it moves people or things to another place, or shows the place from the inside/);
+	assert.match(prompt, /All that it does not touch stays exactly as it is in the first picture/);
+	assert.doesNotMatch(prompt, /Keep everything|but for that change|both stay as they are/);
+	const nobody = /There is nobody in the picture/;
+	const station = sceneOf("la gare", "A station with a clock. Travellers wait.", false);
+	assert.doesNotMatch(fixPrompt(recipe, station, { asked: "add the building", revised: true }), nobody);
+	const farm = sceneOf("la ferme", "A farm with a red barn.", false);
+	assert.match(fixPrompt(recipe, farm, { asked: "the barn is blue", revised: true }), nobody);
+	assert.doesNotMatch(fixPrompt(recipe, farm, { asked: "add a farmer" }), nobody, "nor one the change brings in");
+	assert.match(fixPrompt(recipe, farm, { repair: repairOf(["hands"]) }), nobody, "a repair brings in no child");
 });
 
 test("what a screen or a book shows never stands out, or a child names the rabbit and not the cinema", () => {

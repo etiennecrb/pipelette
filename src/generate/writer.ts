@@ -143,12 +143,23 @@ const PLACE = {
 	},
 };
 
+/** What an idea is, in the order it is thought of. */
+const IDEA = {
+	shows_child: SHOWS_CHILD,
+	instead: INSTEAD,
+	signs: SIGNS,
+	framing: FRAMING,
+	place: PLACE,
+	scene: SCENE,
+	translation: TRANSLATION,
+};
+
 const WRITTEN = {
 	name: "scene",
 	schema: {
 		type: "object",
 		additionalProperties: false,
-		required: ["kind", "shows_child", "instead", "signs", "framing", "place", "scene", "translation", "aliases"],
+		required: ["kind", ...Object.keys(IDEA), "aliases"],
 		properties: {
 			kind: {
 				type: "string",
@@ -156,13 +167,7 @@ const WRITTEN = {
 				description:
 					"action, place, object, or core only for an abstract word with nothing to see, such as again, wait, no or finished. A feeling, such as being afraid, is an action, since a face shows it. Night or rain is a place",
 			},
-			shows_child: SHOWS_CHILD,
-			instead: INSTEAD,
-			signs: SIGNS,
-			framing: FRAMING,
-			place: PLACE,
-			scene: SCENE,
-			translation: TRANSLATION,
+			...IDEA,
 			aliases: {
 				type: "array",
 				items: { type: "string" },
@@ -179,6 +184,16 @@ const TIGHTENED = {
 		additionalProperties: false,
 		required: ["scene", "translation"],
 		properties: { scene: SCENE, translation: TRANSLATION },
+	},
+};
+
+const REVISED = {
+	name: "scene",
+	schema: {
+		type: "object",
+		additionalProperties: false,
+		required: ["shows_child", "scene", "translation"],
+		properties: { shows_child: SHOWS_CHILD, scene: SCENE, translation: TRANSLATION },
 	},
 };
 
@@ -230,16 +245,8 @@ const OTHERS = {
 				items: {
 					type: "object",
 					additionalProperties: false,
-					required: ["shows_child", "instead", "signs", "framing", "place", "scene", "translation"],
-					properties: {
-						shows_child: SHOWS_CHILD,
-						instead: INSTEAD,
-						signs: SIGNS,
-						framing: FRAMING,
-						place: PLACE,
-						scene: SCENE,
-						translation: TRANSLATION,
-					},
+					required: Object.keys(IDEA),
+					properties: IDEA,
 				},
 			},
 		},
@@ -296,11 +303,30 @@ Write the scene again, changing only what avoids these faults: a simpler pose, e
 	};
 }
 
+/** The scene of a picture as it is once `asked` is changed in it, so that a request never says one thing and its contrary. */
+function reviseQuestion(label: string, { scene, place }: Idea, asked: string, language: SpokenLanguage): Question {
+	return {
+		system: SYSTEM,
+		text: `The picture of ${JSON.stringify(label)}, which the adult says in ${SPOKEN_LANGUAGE_NAMES[language]}, was drawn from this scene:
+${scene}${place === undefined ? "" : `\nIts place, which the word between braces stands for, is ${place.description}.`}
+
+The family looked at the picture and asks for this change: ${JSON.stringify(asked)}
+
+Write the scene of the picture once it is changed, as one then sees it:
+- What they ask for is there, said plainly: who is where, what they do, and which way they look.
+- What goes against it is gone, and what follows from it is there too: something that is now behind another is no longer beside it, and someone who goes into a place no longer stands at its door nor holds it. The picture goes in with them: say that it is seen from inside the place, with the open door behind them.
+- All the rest stays as it was, in the same words: the angle, the distance, the place, the people, their clothes and the things. Add nothing of your own, and choose no other framing.
+
+Keep {adult_1}, {sibling_1}, {place_1} or any such word as it is, unless the change takes away whom or what it stands for. One that the change names is in the scene too. When the change goes against what the place is said to be, write the place in full words instead, as it then is. When a rule that nothing changes forbids a part of the change, write the nearest scene that follows the rules.`,
+		schema: REVISED,
+	};
+}
+
 export type Tightened = Pick<Idea, "scene" | "shown">;
 
 export type Writer = {
 	readonly model: string;
-	/** The most either request may cost. */
+	/** The most any of its requests may cost. */
 	readonly highest: number;
 	write(told: Told, language: SpokenLanguage, withPhoto: boolean): Promise<{ value: Written; cost?: number }>;
 	/** At most `count` other scenes for the same concept, each unlike `scenes` and unlike the others. */
@@ -317,6 +343,8 @@ export type Writer = {
 		problems: readonly string[],
 		language: SpokenLanguage,
 	): Promise<{ value: Tightened; cost?: number }>;
+	/** The scene of a picture as it is once what a person asks for is changed in it. */
+	revise(label: string, scene: Idea, asked: string, language: SpokenLanguage): Promise<{ value: Idea; cost?: number }>;
 };
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
@@ -384,6 +412,10 @@ export class ChatWriter implements Writer {
 			isText(found) ? { scene: found, ...shownOf(translation) } : undefined;
 		return ask(this.#setting, tightenQuestion(label, scene, problems, language), read, this.#send);
 	}
+
+	revise(label: string, scene: Idea, asked: string, language: SpokenLanguage) {
+		return ask(this.#setting, reviseQuestion(label, scene, asked, language), (found) => ideaOf(found)[0], this.#send);
+	}
 }
 
 /** The abstract words the fake knows, to show what the studio does of one. */
@@ -446,6 +478,13 @@ export class FakeWriter implements Writer {
 				scene: `${scene} Both hands are clearly visible.`,
 				shown: "La même scène, les deux mains bien visibles.",
 			},
+			cost: 0,
+		};
+	}
+
+	async revise(_label: string, { scene, withCharacter }: Idea, asked: string) {
+		return {
+			value: { scene: `${scene} And now: ${asked}`, shown: `La même scène, et maintenant : ${asked}`, withCharacter },
 			cost: 0,
 		};
 	}

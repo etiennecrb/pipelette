@@ -37,6 +37,7 @@ import {
 	placeNamed,
 	withoutPlace,
 	withPlace,
+	withPlaceOf,
 } from "../recipe/places.ts";
 import {
 	changed,
@@ -97,7 +98,7 @@ import {
 	scenesOf,
 	suggestionOf,
 } from "./batches.ts";
-import { type Checks, changeOf, type Defect, defectsOf, failed, repairOf } from "./checks.ts";
+import { type Checks, type Defect, defectsOf, failed, repairOf } from "./checks.ts";
 import type { ImageProvider } from "./images/provider.ts";
 import { adultInsteadOf, canRefresh, originOf, ownPlaceOf, starterFor } from "./likeness.ts";
 import type { Reviewer, ToReview } from "./reviewer.ts";
@@ -126,7 +127,7 @@ const companyOf = ({ adult, sibling }: Batch): Company => ({
 });
 
 /** Runs at most `count` jobs at a time, the others in order. */
-function gate(count: number): <T>(job: () => Promise<T>) => Promise<T> {
+export function gate(count: number): <T>(job: () => Promise<T>) => Promise<T> {
 	let free = count;
 	const waiting: (() => void)[] = [];
 	return async (job) => {
@@ -723,7 +724,7 @@ export class Harness {
 		}
 		// The picture keeps everyone as they were: the request describes them so too.
 		const recipe = recipeVersion(this.#db, batch.recipeVersion ?? 0) ?? now;
-		const before = this.#changesBefore({ parentId: candidateId, modelId: null });
+		const before = this.#changesIn(batch);
 		const asked =
 			typed.trim() === "" ? undefined : this.#change(concept.label, scene, typed, { drawn: recipe.character, before });
 		const defects = ticked.length > 0 || asked !== undefined ? ticked : defectsOf(parent.checks);
@@ -980,6 +981,9 @@ export class Harness {
 	async #scenesFor(batch: Batch, conceptId: number): Promise<number[]> {
 		const db = this.#db;
 		const concept = conceptOf(db, conceptId) as Concept;
+		if (isEdit(batch) && batch.sceneId !== null) {
+			return [batch.revised === 1 ? batch.sceneId : await this.#revised(batch, concept, batch.sceneId)];
+		}
 		const known = scenesOf(db, conceptId);
 		let own = batch.sceneId ?? undefined;
 		if (own === undefined && (known.length === 0 || batch.photoId !== null || batch.asked !== null)) {
@@ -1015,6 +1019,68 @@ export class Harness {
 			db.run("UPDATE batches SET scene_id = :sceneId WHERE id = :id", { id: batch.id, sceneId });
 			return sceneId;
 		});
+	}
+
+	/**
+	 * The scene of a picture as it is once the change a person asks for is made, by the writer. Told the scene of before
+	 * and a change that goes against it, an image model keeps the first: a child sent into a restaurant still held its
+	 * door. Without a writer, or when it fails, the scene stays, and the request says the change after it.
+	 */
+	async #revised(batch: Batch, concept: Concept, sceneId: number): Promise<number> {
+		const db = this.#db;
+		const { writer } = this;
+		const { id, asked } = batch;
+		const scene = sceneById(db, sceneId);
+		if (writer === undefined || scene === undefined || asked === null) {
+			return sceneId;
+		}
+		const before = this.#changesIn(this.#startOf(batch));
+		const shown = changed(scene.text, before);
+		const from = { scene: shown, withCharacter: scene.withCharacter, place: placeIn(db, scene.text) };
+		try {
+			const value = await this.#ofWriter(writer, () => writer.revise(concept.label, from, asked, this.#language()));
+			const who = (role: Role) =>
+				relativeIn(role, value.scene) ?? relativeIn(role, asked) ?? relativeIn(role, scene.text);
+			const drawn = recipeVersion(db, batch.recipeVersion ?? 0)?.character;
+			const people = { adult: who("adult"), sibling: who("sibling") };
+			const text = withPlaceOf(scene.text, this.#accompanied(value.scene, concept.label, people, drawn));
+			const withCharacter = value.withCharacter && !neverWithAChild(concept.label);
+			const wrong = this.#wrongWith(concept, { text, withCharacter }, scene, [...before, asked]);
+			if (wrong !== undefined) {
+				throw new Error(wrong);
+			}
+			return db.transaction(() => {
+				keepWording(db, this.#language(), text, value.shown && withPlaceOf(scene.text, value.shown, "le lieu"));
+				const revised = keepScene(db, concept.id, { text, withCharacter }, "tightened");
+				db.run("UPDATE batches SET scene_id = :revised, revised = 1 WHERE id = :id", { id, revised });
+				return revised;
+			});
+		} catch (error) {
+			if (error instanceof LimitReached) {
+				throw error;
+			}
+			this.#log(`the scene of batch ${id} was not written again for its change`, error);
+			return sceneId;
+		}
+	}
+
+	/**
+	 * Why `written` cannot stand for `scene` once `changes` are made to it, if it cannot: from then on, only the scene
+	 * says them. Refuses one that may not be drawn.
+	 */
+	#wrongWith(concept: Concept, written: Scene, scene: Scene, changes: readonly string[]): string | undefined {
+		const { label } = concept;
+		const same = [scene.text, changed(scene.text, changes.slice(0, -1))].includes(written.text);
+		if (same && written.withCharacter === scene.withCharacter) {
+			return "it does not say the change";
+		}
+		if (!written.withCharacter && /(?<!\b(?:without|not) )\bthe child\b/i.test(written.text)) {
+			return "it names the child, and says they are not in it";
+		}
+		// As the request will be: with its place described, and held to the changes too.
+		const drawn = sceneOf(label, placed(this.#db, written.text), written.withCharacter);
+		const held = guardedWith(label, drawn, changes);
+		return held.guard === drawn.guard ? undefined : "it leaves out what decides on the clothes";
 	}
 
 	/** At most `count` scenes the concept has not had. One that may not be drawn is left out, and so are all if it fails. */
@@ -1106,7 +1172,7 @@ export class Harness {
 			style,
 			...ROLES.flatMap((role) => character[`${role}s`].map(({ description }) => description)),
 			...places,
-			...this.#changesBefore(batch),
+			...this.#changesIn(this.#startOf(batch)),
 			...(isEdit(batch) && batch.asked !== null ? [batch.asked] : []),
 		];
 	}
@@ -1223,17 +1289,21 @@ export class Harness {
 		const recipe = this.#inEnglish(version);
 		const told = (text: string) => englishOf(db, text);
 		const asks = (text: string) => fillScene(told(text), recipe.character);
-		const before = this.#changesBefore(batch).map(asks);
 		const asked = isEdit(batch) && batch.asked !== null ? asks(batch.asked) : undefined;
-		const all = asked === undefined ? before : [...before, asked];
+		const revised = batch.revised === 1;
+		// What the picture sent first shows and the scene does not say, then what this one is to show beside.
+		const before = revised ? [] : this.#changesIn(this.#startOf(batch)).map(asks);
+		const changes = asked === undefined ? before : [...before, asked];
 		const text = placed(db, row.text, told);
 		if (row.withCharacter && neverWithAChild(text) && !neverWithAChild(row.text)) {
 			throw new Refused("placeNotDressed");
 		}
-		// Read again, whatever wrote it: a request never leaves with a child where none may be.
-		const scene = guardedWith(concept.label, sceneOf(concept.label, text, row.withCharacter), all);
+		// Read again, whatever wrote it: a request never leaves with a child where none may be. The change itself is read
+		// too, whatever the scene says of it.
+		const scene = guardedWith(concept.label, sceneOf(concept.label, text, row.withCharacter), changes);
 		// What the picture sent first shows: an edit's own change is the instruction.
 		const shown = { ...scene, text: changed(scene.text, before) };
+		const since = revised ? [] : changes;
 		const reference = scene.withCharacter ? modelPicture(db, recipe.referenceId) : undefined;
 		const photo =
 			batch.photoId === null
@@ -1244,7 +1314,7 @@ export class Harness {
 			reference,
 			label: concept.label,
 			kind: concept.kind,
-			scene: changed(wordsFor(scene, recipe.character), all),
+			scene: changed(wordsFor(scene, recipe.character), since),
 			clothes: scene.withCharacter ? clothesIn(scene, recipe.character) : undefined,
 			guard: scene.guard,
 		};
@@ -1254,10 +1324,9 @@ export class Harness {
 			if (pictureId === null) {
 				throw new Refused("gone");
 			}
-			const instruction = changeOf(asked, batch.instruction ?? "");
 			return {
 				...common,
-				prompt: fixPrompt(recipe, shown, instruction, reference !== undefined),
+				prompt: fixPrompt(recipe, shown, { asked, repair: batch.instruction ?? "", revised }),
 				pictures: [modelPicture(db, pictureId), ...(reference === undefined ? [] : [reference])],
 			};
 		}
@@ -1277,16 +1346,18 @@ export class Harness {
 		};
 	}
 
-	/** What people asked to change in the pictures a batch starts from, the oldest first. */
-	#changesBefore({ parentId, modelId }: Pick<Batch, "parentId" | "modelId">): string[] {
-		const db = this.#db;
-		const model = modelId === null ? undefined : candidateOfPicture(db, modelId);
-		const from = parentId === null ? model : candidateOf(db, parentId);
-		const batch = from === undefined ? undefined : batchOf(db, from.batchId);
-		if (batch === undefined) {
-			return [];
-		}
-		return [...this.#changesBefore(batch), ...(isEdit(batch) && batch.asked !== null ? [batch.asked] : [])];
+	/** The batch of the picture that `batch` starts from, when the app drew it. */
+	#startOf({ parentId, modelId }: Batch): Batch | undefined {
+		const model = modelId === null ? undefined : candidateOfPicture(this.#db, modelId);
+		const from = parentId === null ? model : candidateOf(this.#db, parentId);
+		return from === undefined ? undefined : batchOf(this.#db, from.batchId);
+	}
+
+	/** What people asked to change in the pictures of `batch`, the oldest first, and its scene does not say. */
+	#changesIn(batch: Batch | undefined): string[] {
+		return batch === undefined || batch.revised === 1
+			? []
+			: [...this.#changesIn(this.#startOf(batch)), ...(isEdit(batch) && batch.asked !== null ? [batch.asked] : [])];
 	}
 
 	/** Draws a candidate and keeps its picture, or writes why there is none. */
@@ -1348,8 +1419,9 @@ export class Harness {
 		let problem: Text | null = null;
 		if (reviewer !== undefined) {
 			try {
+				const asked = { picture, reference, label, kind, scene, clothes, guard, language: this.#language() };
 				const answer = await this.#spending.pay("reviewer", reviewer.model, reviewer.highest, () =>
-					reviewer.review({ picture, reference, label, kind, scene, clothes, guard, language: this.#language() }),
+					reviewer.review(asked),
 				);
 				({ checks, cost } = answer);
 			} catch (error) {
@@ -1399,8 +1471,8 @@ export class Harness {
 				writer.tighten(concept.label, scene.text, problems, this.#language()),
 			);
 			const [adult, sibling] = [relativeIn("adult", scene.text), relativeIn("sibling", scene.text)];
-			const text = this.#accompanied(value.scene, concept.label, { adult, sibling });
-			keepWording(db, this.#language(), text, value.shown);
+			const text = withPlaceOf(scene.text, this.#accompanied(value.scene, concept.label, { adult, sibling }));
+			keepWording(db, this.#language(), text, value.shown && withPlaceOf(scene.text, value.shown, "le lieu"));
 			return keepScene(db, conceptId, sceneOf(concept.label, text, scene.withCharacter), "tightened");
 		} catch (error) {
 			if (error instanceof LimitReached) {

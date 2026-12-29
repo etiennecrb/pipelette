@@ -73,7 +73,7 @@ A try that stopped, or that gave no picture, waits in the bank too: open it to s
 
 When none is right, the choices are under the pictures. What you ask for takes a while, so you go on with the next word, and it waits for you in the bank.
 
-- **Edit a detail**, on one picture: say it in your own words, such as "remove the lamp" or "the bowl is blue", or select what is wrong. The rest of the picture stays the same, and the one you had is kept.
+- **Edit a detail**, on one picture: say it in your own words, such as "remove the lamp", "the bowl is blue" or "they are inside, and look at the tables", or select what is wrong. The rest of the picture stays the same, and the one you had is kept.
 - **Create 3 new pictures**: other ideas of the same thing, unlike those you have seen. Without a writer, or with a photo, it is **Create a new picture**: the same scene once more.
 - **Describe a picture**: say what you have in mind, and one new picture is drawn from it. The names of your family are understood.
 - **Discard the card**: you want none of them, and the word waits no more.

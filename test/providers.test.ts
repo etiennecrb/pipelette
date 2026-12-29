@@ -378,6 +378,30 @@ test("the writer is given the framings that work, and its ideas say each whether
 	assert.match(bodyOf<{ messages: { content: string }[] }>(jump.sent).messages[1]?.content ?? "", /in each of them/);
 });
 
+test("the writer gives the scene of a picture as it is once it is changed, and says if the child is in it", async () => {
+	const answer = {
+		shows_child: true,
+		scene: "The child eats inside {place_3}.",
+		translation: "L’enfant mange dans {place_3}.",
+	};
+	const from = {
+		scene: "The child holds the door of {place_3}.",
+		withCharacter: true,
+		place: { name: "resto", description: "a room with round tables" },
+	};
+	const { send, sent } = sender(says(JSON.stringify(answer)));
+	const { value } = await new ChatWriter(CHAT, send).revise("aller au restaurant", from, "ils sont à table", "fr");
+	assert.deepEqual(value, { scene: answer.scene, withCharacter: true, shown: answer.translation });
+	const asked = bodyOf<{ messages: { content: string }[] }>(sent).messages[1]?.content ?? "";
+	assert.match(asked, /was drawn from this scene:\nThe child holds the door of \{place_3\}\./);
+	assert.match(asked, /a room with round tables/);
+	assert.match(asked, /asks for this change: "ils sont à table"/);
+	for (const bad of [{}, { ...answer, scene: " " }, { ...answer, shows_child: "yes" }]) {
+		const writer = new ChatWriter(CHAT, sender(says(JSON.stringify(bad))).send);
+		await assert.rejects(writer.revise("x", from, "y", "fr"), failure("unreadable"));
+	}
+});
+
 test("the assistant keeps to the fields it was asked for, and a translation too few is no answer", async () => {
 	const answer = {
 		fields: { description: "  un homme  brun ", pronoun: "it", top: "x".repeat(400), shoes: 3, other: "no" },

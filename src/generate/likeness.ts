@@ -3,6 +3,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { activeCards, type Card } from "../bank/bank.ts";
+import { pictureOf } from "../bank/pictures.ts";
 import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import { englishOf, saysTheSame } from "../recipe/english.ts";
@@ -22,11 +23,21 @@ import {
 	type StarterConcept,
 	starterConcepts,
 	starterFamily,
+	starterPicture,
 	starterRecipe,
 } from "../recipe/recipes.ts";
 import { onOneLine } from "../shared/language.ts";
 import { compared, type SpokenLanguage } from "../shared/speech/index.ts";
-import { batchOf, type Candidate, candidateOf, candidatesOf, isEdit, openBatches, sceneById } from "./batches.ts";
+import {
+	batchOf,
+	type Candidate,
+	candidateOf,
+	candidatesOf,
+	isEdit,
+	openBatches,
+	sceneById,
+	scenesOf,
+} from "./batches.ts";
 
 const line = (text: string) => onOneLine(text).toLowerCase();
 
@@ -91,10 +102,22 @@ function drawableAs(label: string, text: string, withCharacter: boolean): Checke
 	}
 }
 
+/** `starter` as it was when `card` got its picture: an update may bring another picture and scene, and leaves the card's. */
+function asOnCard(db: Database, card: Card, starter: StarterConcept): StarterConcept {
+	const { former = [], picture } = starter;
+	const data = former.length === 0 || picture === undefined ? undefined : pictureOf(db, card.pictureId)?.data;
+	if (picture === undefined || data === undefined || Buffer.compare(data, starterPicture(picture)) === 0) {
+		return starter;
+	}
+	const kept = new Set(scenesOf(db, card.conceptId).map(({ text }) => text));
+	return { ...starter, ...former.find(({ scene }) => kept.has(scene)) };
+}
+
 export function originOf(db: Database, card: Card, language: SpokenLanguage): Origin | undefined {
 	if (card.source === "starter") {
 		// A card that was given another word still answers to the one it came with.
-		const starter = starterFor([card.label, ...card.aliases], language);
+		const today = starterFor([card.label, ...card.aliases], language);
+		const starter = today && asOnCard(db, card, today);
 		const scene = starter && drawableAs(card.label, starter.scene, starter.child);
 		return scene && { scene, starter };
 	}
@@ -106,22 +129,25 @@ export function originOf(db: Database, card: Card, language: SpokenLanguage): Or
 
 /**
  * What a card's picture, which is `first`'s, was first drawn from. A change to one thing keeps everyone as they were, whatever the family is
- * by then: it is the picture it started from that says who is in it.
+ * by then: it is the picture it started from that says who is in it. `people` has the requests of its changes too, for whom
+ * one of them brought in.
  */
 function drawnFrom(
 	db: Database,
 	card: Card,
 	first: Candidate | undefined,
-): { prompt: string | null; version: number | null } {
+): { prompt: string | null; people: string; version: number | null } {
+	const changes: string[] = [];
 	let candidate = first;
 	let batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
 	while (batch !== undefined && isEdit(batch) && batch.parentId !== null) {
+		changes.push(candidate?.prompt ?? "");
 		candidate = candidateOf(db, batch.parentId);
 		batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
 	}
 	// A change to a picture that came with the app says nothing of who is in it.
 	const prompt = batch === undefined || isEdit(batch) ? null : (candidate?.prompt ?? null);
-	return { prompt, version: batch?.recipeVersion ?? card.recipeVersion };
+	return { prompt, people: [prompt, ...changes].join("\n"), version: batch?.recipeVersion ?? card.recipeVersion };
 }
 
 /** Whether `prompt` described someone or a place in today's words, as they were typed or in English. */
@@ -149,7 +175,7 @@ export function cardFits(
 	if (starter !== undefined) {
 		return starterFits(db, starter, language);
 	}
-	const { prompt, version } = drawnFrom(db, card, origin.candidate);
+	const { prompt, people: described, version } = drawnFrom(db, card, origin.candidate);
 	const place = placeIn(db, scene.text);
 	if (prompt !== null && place !== undefined && !said(db, prompt, place.description)) {
 		return false;
@@ -159,7 +185,7 @@ export function cardFits(
 	const shows = (role: Role, { id, description }: Relative) =>
 		prompt === null
 			? then?.character[`${role}s`].some((one) => one.id === id && saysTheSame(db, one.description, description))
-			: said(db, prompt, description);
+			: said(db, described, description);
 	return (
 		!scene.withCharacter ||
 		then === undefined ||
