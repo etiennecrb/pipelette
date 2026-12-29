@@ -295,6 +295,17 @@ test("every framing gives a scene that may be drawn, with words for any characte
 	}
 });
 
+test("the face of the reference is kept, but its expression comes from the scene", () => {
+	const scene = sceneOf("tu es triste", "The child kneels, the corners of the mouth turned down.", true);
+	assert.match(picturePrompt(recipe, scene, "action"), /the pose and the expression from the scene, not from the ref/);
+	assert.match(
+		picturePrompt(recipe, scene, "action", { model: true }),
+		/the pose from the first picture and the expression from the scene, not from the reference/,
+	);
+	const alone = picturePrompt(recipe, sceneOf("la pomme", "A red apple.", false), "object");
+	assert.doesNotMatch(alone, /expression/);
+});
+
 test("outside, in a shop or in a vehicle, no framing and no scene of the starter shows the child alone", () => {
 	const scenes = [
 		...FRAMINGS.map(({ name, example, child }) => ({ name, scene: example, child })),

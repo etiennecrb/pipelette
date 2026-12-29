@@ -252,7 +252,7 @@ export function picturePrompt(
 			: "the same face, the same hair and the same clothes.";
 		parts.push(
 			`Character: ${character.description}, in ${clothes}. This is the child of the ${model ? "second picture, the reference" : "reference picture"}: keep ${kept} ` +
-				`Take the pose from ${model ? "the first picture" : "the scene"}, not from the reference.`,
+				`Take ${model ? "the pose from the first picture and the expression from the scene" : "the pose and the expression from the scene"}, not from the reference.`,
 		);
 	}
 	if (photo) {
