@@ -43,6 +43,20 @@ It then wrote its reasons in French, in five looks at each picture. It flagged t
 
 Its questions changed once more, for a screen or a book whose picture stands out: see [the framings](#the-framings). In four looks at each picture, it flagged the rejected ones 7 times out of 8, 6 of them for the hands, and no approved one in 20 looks. The one it missed was again the impossible hand. It cost $0.05.
 
+On 2026-12-29 its questions changed for feelings, for objects shown alone, for people cut off by the edge and for bodies out of proportion. A first wording was too strict: it flagged an approved picture 2 times out of 3, since the child's legs fade out at the bottom, and four fruits side by side for "un fruit", which were then drawn again as one large apple.
+
+The wording that followed was right about those, but looked less well at hands. So the two rejected pictures were looked at 20 times each, with five wordings:
+
+| Wording | Rejected pictures flagged |
+| --- | --- |
+| Before the change | 38 of 40 |
+| With all the new rules | 34 of 40 |
+| The same, with the rules on edges and proportions made shorter | 35 of 40 |
+| The same, without the rules on edges and proportions | 32 of 40 |
+| **All the new rules, the one on feelings only for a scene that says one** | **38 of 40** |
+
+**A rule that most pictures don't need makes the reviewer worse at the others.** The last wording is the one kept. It flagged one approved picture in 20 looks. For a feeling, it flagged the wrong face 6 times out of 6, and the right one not once in 6. The five wordings cost $0.44. No picture here has someone cut off or a body out of proportion, so nothing says that it finds them.
+
 Add the pictures you reject to make it say more: only ones of an invented child, never a photo.
 
 ## The framings
@@ -150,3 +164,18 @@ Each run has a folder in `evals/out/`, which git ignores:
 - `index.html`, one file to open or to send. At the top are the provider, the models, the date, the cost, and how many first tries were flagged. Below, each new picture is beside the approved one, with its scene, its cost and the reviewer's flags with their reasons. One that was flagged and drawn again shows both. One that never came says why.
 - Each picture as a file, under a name that is the same in every run.
 - `results.json`, with all the page says and each prompt as it was sent, to compare two runs.
+
+### What was measured
+
+On 2026-12-29, `muse-image-2.0` drew the whole set once, with `mistral-5-flash` at `low` as the writer and the reviewer: 27 pictures for $0.33, all included, so about $0.012 a picture. The reviewer flagged one first try out of 26, "un fruit", and was wrong: see [the reviewer](#the-reviewer).
+
+- **The style** is the same in all, on a background that measures white at the four corners of each picture.
+- **The child** is the starter's in every scene, and the second child kept their own face, hair and clothes in the three scenes, with nothing of the starter's.
+- **Nobody is cut off**, adults included, but for the scene that shows the child from the waist up.
+- **The correction** changed the colour of the toothbrush, and nothing else that one can see. So did another, tried apart, on the ice cream of a sad child, who stayed sad.
+- **"tu as peur"** showed a flat dark rectangle, more a blackboard than a door. The writer is now told of a half-open door with its handle. Drawn 3 times more, it is a door each time.
+- **"un fruit"**, drawn 3 times more, shows four fruits each time, with no flag.
+
+**One model picture does as well as three.** Before that, 18 pictures compared what to send for the style: three pictures of the starter with its child in them, or the portrait and one page with nobody. There was no difference to see, so the app sends the one page, which cannot lend its face to another child.
+
+**What this does not say.** Each scene was drawn once, and by one model: the new style and the page that goes with it were not tried on Gemini. Several pictures in one request were not tried on OpenAI's own API either.
