@@ -470,6 +470,11 @@ test("the reviewer is told what a feeling and an object need, and a place with n
 	// Asked of every picture, it made the reviewer miss hands.
 	const action = await told("action", "a yellow t-shirt");
 	assert.doesNotMatch(action, /feels|felt|expression/);
+	assert.match(
+		action,
+		/cuts off the head of someone in front.*unless the scene asks for a closer view.*legs that fade out or stop at the bottom of the picture.*are no fault/,
+	);
+	assert.match(action, /People small in the background, a body partly hidden by a table, .* are no fault/);
 	const another = /the object could as well be another one/;
 	assert.match(await told("object"), another);
 	assert.match(await told("object", "a yellow t-shirt"), another);

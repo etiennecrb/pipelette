@@ -43,7 +43,9 @@ const REPAIRS: Record<Defect, string> = {
 	text: "every letter, number and word is gone",
 	not_same_character: "the child has the face and the hair of the reference picture, and wears the clothes named below",
 	unclear: "the pose shows the scene at a glance, with the face and the hands fully visible",
-	impossible: "nothing goes through anything else, and each object is held and used as in real life",
+	impossible:
+		"nothing goes through anything else, each object is held and used as in real life, each body has the proportions of its " +
+		"age, and nobody in front is cut by the edge, unless the scene asks for a closer view, such as from the waist up",
 };
 
 /** The defect each failed question is. A child not fully dressed is never fixed: the picture is gone. */
