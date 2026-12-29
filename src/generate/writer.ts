@@ -165,7 +165,7 @@ const WRITTEN = {
 				type: "string",
 				enum: KINDS,
 				description:
-					"action, place, object, or core only for an abstract word with nothing to see, such as again, wait, no or finished. A feeling, such as being afraid, is an action, since a face shows it. Night or rain is a place",
+					"action, place, object, or core only for an abstract word with nothing to see, such as again, wait, no or finished. A feeling, such as being afraid, is an action, since a face shows it. Night or rain is a place, and so is the bath, the shower or the toilet, even said as what one does there, such as taking a bath or doing a wee. A potty is an object",
 			},
 			...IDEA,
 			aliases: {

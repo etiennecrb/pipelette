@@ -7,6 +7,7 @@ import { changeSettings, DEFAULT_SETTINGS, readSettings } from "../src/bank/sett
 import { backUp, Database, DataInUse, lockData } from "../src/db/database.ts";
 import { MIGRATIONS } from "../src/db/migrations.ts";
 import { keepWording, shownIn } from "../src/recipe/wording.ts";
+import { compared } from "../src/shared/speech/index.ts";
 
 const dir = process.env.DATA_DIR ?? "";
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -135,6 +136,41 @@ test("migration 8 keeps every batch from before, none of whose scenes say a chan
 	const db = new Database(path);
 	assert.deepEqual(db.all("SELECT wanted, revised FROM batches"), [{ wanted: 3, revised: 0 }]);
 	assert.throws(() => db.run("UPDATE batches SET revised = 2"), /CHECK constraint/);
+	db.close();
+});
+
+test("migration 9 makes the bath and the toilet places, and leaves the other objects and what a person chose", () => {
+	const path = join(dir, "bath.sqlite");
+	const old = new Database(path, 8);
+	const words = [
+		"toilettes",
+		"Prendre le bain",
+		"prendre une douche",
+		"maillot de bain",
+		"vélo",
+		"aller aux toilettes",
+	];
+	for (const label of words) {
+		old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES (:label, :normal, :kind, :NOW)", {
+			label,
+			normal: compared(label, "fr"),
+			kind: label === "aller aux toilettes" ? "action" : "object",
+			NOW,
+		});
+	}
+	old.close();
+	const db = new Database(path);
+	assert.deepEqual(
+		db.all<{ label: string; kind: string }>("SELECT label, kind FROM concepts").map(({ label, kind }) => [label, kind]),
+		[
+			["toilettes", "place"],
+			["Prendre le bain", "place"],
+			["prendre une douche", "place"],
+			["maillot de bain", "object"],
+			["vélo", "object"],
+			["aller aux toilettes", "action"],
+		],
+	);
 	db.close();
 });
 

@@ -226,4 +226,12 @@ export const MIGRATIONS: readonly string[] = [
 	-- Whether the scene of a batch already says what was asked to be changed: 1 once the writer wrote it again so.
 	ALTER TABLE batches ADD COLUMN revised INTEGER NOT NULL DEFAULT 0 CHECK (revised IN (0, 1));
 	`,
+	`
+	-- The bath, the shower and the toilet are where one goes. The starter and the writer said objects, since nobody is
+	-- drawn there. What a person called an action stays one.
+	UPDATE concepts SET kind = 'place' WHERE kind = 'object' AND normal IN (
+		'bain', '(le) bain', 'prendre un bain', 'prendre (le) bain', 'douche', '(le) douche', 'prendre une douche',
+		'prendre (le) douche', '(se) doucher', 'toilettes', '(le) toilettes', 'aller aux toilettes', 'faire pipi', 'faire caca'
+	);
+	`,
 ];

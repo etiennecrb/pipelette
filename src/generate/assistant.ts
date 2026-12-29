@@ -176,7 +176,7 @@ function wordsQuestion(label: string, language: SpokenLanguage): Question {
 		system: `An adult speaks to a young child, and a screen shows a picture card when it hears the words of the card. You say what the card is, and which words lead to it. A wrong picture is worse than none.`,
 		text: `The card, in ${name}: ${JSON.stringify(label)}
 
-Say what it is: an action the child does, a place, an object, or core for an abstract word such as again, wait or no. Then list, in ${name}, up to 12 short forms an adult says to the child for it: the infinitive, the imperative said to one child ("mets tes chaussures"), the present, and the other names of the same thing. Never a past form, which speaks of something done. Never one word that often means something else, never a full sentence, and never a form that names another thing.`,
+Say what it is: an action the child does, a place, an object, or core for an abstract word such as again, wait or no. The bath, the shower and the toilet are places, even said as what one does there, such as taking a bath or doing a wee, and a potty is an object. Then list, in ${name}, up to 12 short forms an adult says to the child for it: the infinitive, the imperative said to one child ("mets tes chaussures"), the present, and the other names of the same thing. Never a past form, which speaks of something done. Never one word that often means something else, never a full sentence, and never a form that names another thing.`,
 		schema: {
 			name: "words",
 			schema: {
