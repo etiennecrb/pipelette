@@ -133,7 +133,7 @@ test("what opens over a page has a title and one way back, but for what asks to 
 		assert.equal(back.length, asks ? 0 : 1, id);
 		found[asks ? "asked" : "opened"].add(id.replace(/-\d+$/, ""));
 	}
-	const opened = ["add", "crop", "edit", "first", "import", "import-crop", "wish"];
+	const opened = ["add", "crop", "edit", "first", "import", "import-crop", "whole", "wish"];
 	assert.deepEqual(found, { opened: new Set(opened), asked: new Set(["remove"]) });
 });
 
@@ -268,6 +268,21 @@ test("a card loses only the words someone takes away, even from a page that does
 	// Taken away, then added again.
 	await post(`/studio/cards/${id}/words`, { alias: ["voiture", "caisse"], aliasGone: ["voiture"] });
 	assert.deepEqual(words(), ["bagnole", "caisse", "voiture"]);
+});
+
+test("an open card is shown to the child as large as the screen, and one that was taken out is not", async () => {
+	const { get, post, db } = start({ adults: starterFamily("en") });
+	await post("/studio/starter", { label: ["dormir"] });
+	const [card] = activeCards(db);
+	const whole = async () =>
+		(await get(`/studio/cards/${card?.id}`)).text.match(/<dialog id="whole".*?<\/dialog>/s)?.[0];
+	assert.match((await whole()) ?? "", new RegExp(`/studio/pictures/${card?.pictureId}".*<figcaption>dormir<`, "s"));
+	// The word is under it only when the live display has it too.
+	await post("/studio/settings", { appName: "Pipelette", dailyLimit: "2", spokenLanguage: "fr" });
+	assert.equal(readSettings(db).showWord, false);
+	assert.doesNotMatch((await whole()) ?? "", /figcaption/);
+	await post(`/studio/cards/${card?.id}/archive`);
+	assert.equal(await whole(), undefined);
 });
 
 test("a card is given another word on its page, and a ready picture that has one is not offered again", async () => {

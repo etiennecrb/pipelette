@@ -49,17 +49,25 @@ const kept = () => new Promise((resolve) => panel.addEventListener("htmx:afterRe
 async function draw({ again = false } = {}) {
 	const before = topOf(mark());
 	// Looked at as it is drawn, not as it is asked for: one goes on meanwhile.
-	let [scrolled, field, early] = [0, "", false];
+	let [scrolled, field, early, whole] = [0, "", false, false];
 	const arrives = ({ target, detail }) => {
 		if (target === panel) {
 			scrolled = panel.scrollTop;
 			field = panel.contains(document.activeElement) ? document.activeElement.id : "";
+			whole = panel.querySelector("#whole[open]") !== null;
 			// It would come without what is just being kept.
 			early = again && panel.querySelector("[data-saves].htmx-request") !== null;
 			detail.shouldSwap &&= !early;
 		}
 	};
+	// The child is looking at the card alone: it stays on the screen, as it is now.
+	const stays = ({ target }) => {
+		if (target === panel && whole) {
+			panel.querySelector("[data-open=whole]").click();
+		}
+	};
 	panel.addEventListener("htmx:beforeSwap", arrives);
+	panel.addEventListener("htmx:afterSwap", stays);
 	// It hears what one does from the moment it is there.
 	const swap = "innerHTML settle:0ms";
 	try {
@@ -69,6 +77,7 @@ async function draw({ again = false } = {}) {
 		return;
 	} finally {
 		panel.removeEventListener("htmx:beforeSwap", arrives);
+		panel.removeEventListener("htmx:afterSwap", stays);
 	}
 	if (early) {
 		await kept();
@@ -90,13 +99,19 @@ async function draw({ again = false } = {}) {
 	panel.focus({ preventScroll: true });
 }
 
+/** Takes the card out of the panel. What is open over it is told that it closes: the screen may rest again. */
+function clear() {
+	panel.querySelector("dialog[open]")?.close();
+	panel.replaceChildren();
+}
+
 /** Takes the card away, and leaves one at its place among the others. */
 function empty() {
 	// What one was writing in it is kept first.
 	document.activeElement.blur();
 	const tile = document.querySelector("#cards [aria-current]");
 	const before = topOf(tile);
-	panel.replaceChildren();
+	clear();
 	mark();
 	hold(tile, before);
 	tile?.focus({ preventScroll: true });
@@ -175,13 +190,13 @@ if (panel !== null) {
 	// What the server refused to keep is shown again as it has it.
 	document.addEventListener("htmx:responseError", ({ detail }) => {
 		if (isCard() && detail.elt.matches("[data-saves]")) {
-			draw({ again: true });
+			leave(() => draw({ again: true }));
 		}
 	});
 	// A search changes the address, for Back or a link to find it again, and closes the card.
 	document.addEventListener("htmx:afterSwap", ({ detail }) => {
 		if (detail.requestConfig?.elt.matches(".search")) {
-			panel.replaceChildren();
+			clear();
 			history.replaceState(null, "", address());
 		}
 	});

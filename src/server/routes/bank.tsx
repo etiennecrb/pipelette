@@ -218,6 +218,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			card={card}
 			earlier={earlierCards(db, card.conceptId).filter(({ id }) => id !== card.id)}
 			ways={waysOf(c, card)}
+			word={c.get("settings").showWord}
 			language={c.get("language")}
 		/>
 	);

@@ -1,6 +1,7 @@
 // The live display: it listens while the parent holds the button, or keeps listening when the family allows it, sends
 // what was said to this app, and shows the picture it answers. When in doubt, the screen stays as it is.
 
+import { stayAwake } from "./awake.js";
 import { BEFORE, ear, heightOf, open, PER_SECOND, send as sendPhrase, VOICED_MIN, whyNot } from "./microphone.js";
 
 /** The button held for fewer chunks was tapped: nobody says a phrase that fast. */
@@ -348,14 +349,7 @@ transcript?.addEventListener("click", () => {
 	}
 });
 
-// The screen stays awake while the page is in front. The browser drops the lock when it is hidden.
-async function stayAwake() {
-	if (document.visibilityState === "visible") {
-		await navigator.wakeLock?.request("screen").catch(() => {});
-	}
-}
 document.addEventListener("visibilitychange", () => {
-	stayAwake();
 	// A page nobody sees does not listen.
 	if (document.visibilityState === "hidden") {
 		stopHolding();
@@ -364,5 +358,6 @@ document.addEventListener("visibilitychange", () => {
 		}
 	}
 });
+// Some browsers want a touch first.
 document.addEventListener("pointerdown", stayAwake, { once: true });
 stayAwake();

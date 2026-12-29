@@ -3,6 +3,7 @@
 // a phone's screen clear of its keyboard. The crop is in `crop.js`, and the bank in `bank.js`. Everything else is the
 // server's.
 
+import { mayRest, stayAwake } from "./awake.js";
 import { openDialog } from "./dialog.js";
 
 /** The page is on its way to another, as the server asked. */
@@ -316,7 +317,14 @@ function removed(person, out) {
 let added = 0;
 /** What a button of the page does, by the attribute it has. */
 const ACTIONS = {
-	open: (button) => openDialog(document.getElementById(button.dataset.open)),
+	open(button) {
+		const dialog = document.getElementById(button.dataset.open);
+		openDialog(dialog);
+		if (dialog.dataset.awake !== undefined) {
+			stayAwake();
+			dialog.addEventListener("close", mayRest, { once: true });
+		}
+	},
 	close: (button) => button.closest("dialog").close(),
 	add(button) {
 		const piece = document.getElementById(button.dataset.add).content.cloneNode(true);
@@ -369,7 +377,8 @@ document.addEventListener("click", ({ target }) => {
 	if (target.matches("dialog:not([data-keeps])") && pressed === target) {
 		target.close();
 	}
-	const button = target.closest("button");
+	// A picture that opens is one too, beside a button that says so.
+	const button = target.closest("button, [data-open]");
 	for (const [name, act] of Object.entries(ACTIONS)) {
 		if (button?.dataset[name] !== undefined) {
 			act(button);
