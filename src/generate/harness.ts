@@ -24,7 +24,7 @@ import { LimitReached, type Spending } from "../bank/spending.ts";
 import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
 import { type Remark, remarksOn } from "../recipe/advice.ts";
-import { neverWithAChild, showsSomeone, takesClothesOff, undresses } from "../recipe/decency.ts";
+import { isAboutSwimming, neverWithAChild, showsSomeone, takesClothesOff, undresses } from "../recipe/decency.ts";
 import { englishOf, keepEnglish, notInEnglish } from "../recipe/english.ts";
 import { meantBy } from "../recipe/kin.ts";
 import {
@@ -32,6 +32,7 @@ import {
 	hasPlace,
 	keepPlace,
 	knownPlaces,
+	type Place,
 	placed,
 	placeIn,
 	placeNamed,
@@ -40,20 +41,22 @@ import {
 	withPlaceOf,
 } from "../recipe/places.ts";
 import {
+	type Cast,
+	castOf,
 	changed,
 	characterPrompt,
 	clothesIn,
 	fillScene,
 	fixPrompt,
 	guardedWith,
-	hasRelative,
 	inOrder,
 	picturePrompt,
-	relativeIn,
+	relativesIn,
 	type Scene,
 	sceneOf,
 	withAnyone,
-	withRelative,
+	withCast,
+	withRelatives,
 	wordsFor,
 } from "../recipe/prompt.ts";
 import {
@@ -83,9 +86,11 @@ import {
 	batchesOf,
 	batchOf,
 	type Candidate,
+	type Company,
 	candidateOf,
 	candidateOfPicture,
 	candidatesOf,
+	companyKept,
 	currentScene,
 	draftOf,
 	isEdit,
@@ -93,6 +98,7 @@ import {
 	isSuggestion,
 	keepScene,
 	runningBatches,
+	type SceneRow,
 	SUGGESTION,
 	sceneById,
 	scenesOf,
@@ -120,11 +126,6 @@ const WRITER_TRIES = 2;
 const KEPT_REFERENCE = "(SELECT id FROM pictures WHERE id = :referenceId)";
 /** How many requests are out at once, over all batches. */
 const AT_ONCE = 4;
-
-const companyOf = ({ adult, sibling }: Batch): Company => ({
-	adult: adult ?? undefined,
-	sibling: sibling ?? undefined,
-});
 
 /** Runs at most `count` jobs at a time, the others in order. */
 export function gate(count: number): <T>(job: () => Promise<T>) => Promise<T> {
@@ -196,6 +197,17 @@ const OWN_PLACE: Wording = {
 	shown: "Le lieu est {place}, quoi que disent les mots d’avant.",
 };
 
+/** Refuses `place` for a picture of `label` with `people` in it, as those there are never drawn in one. */
+function drawableIn({ name, description }: Place, label: string, people: People): void {
+	const place = `${name}, ${description}`;
+	if (neverWithAChild(place) && !neverWithAChild(label)) {
+		throw new Refused("placeWithoutChild");
+	}
+	if (isAboutSwimming(place) && ROLES.some((role) => people[role].length > 0)) {
+		throw new Refused("placeWithoutOthers");
+	}
+}
+
 /** What a batch starts from. */
 type NewBatch = {
 	conceptId?: number;
@@ -230,8 +242,12 @@ export type HarnessOptions = {
 /** The longest picture or change a person may ask for in their own words. */
 export const ASKED_MAX = 600;
 
-/** Who a person chose to be with the child, by their number in the recipe. */
-export type Company = { [role in Role]?: number | undefined };
+/** The people of the family who must be in a picture, by their numbers in the recipe. */
+type People = { [role in Role]: readonly number[] };
+const NOBODY: People = { adult: [], sibling: [] };
+/** Whether a person chose who is with the child in a picture of `label`: a scene without the child has nowhere for them. */
+const isPeopled = (label: string, company: Company): boolean =>
+	!takesClothesOff(label) && ROLES.some((role) => (company[role] ?? []).length > 0);
 
 /** What a person asks for: a concept alone is enough. */
 export type Order = {
@@ -244,10 +260,12 @@ export type Order = {
 	scene?: { text: string; withCharacter: boolean };
 	/** The picture they have in mind, in their own words: one is drawn, and the writer makes its scene. */
 	wish?: string | undefined;
-	/** Otherwise the adults take turns where one is needed, and another child is there when the words name them. */
+	/** Whom they want in the picture, beside those the words name, and where: a photo already says the place. */
 	company?: Company;
 	/** A photo of their own place or object, which goes to the picture provider. */
 	photo?: Bytes;
+	/** An abstract word is drawn too: they were told of signs, or they asked for this one picture. */
+	isSure?: boolean;
 };
 
 export class Harness {
@@ -396,13 +414,15 @@ export class Harness {
 		this.#aside.add(finding);
 	}
 
-	#told(label: string, kind: Kind | undefined, company: Company): Told {
+	#told(label: string, kind: Kind | undefined, { company, photoId }: Pick<Batch, "company" | "photoId">): Told {
+		const people = this.#peopleFor(label, company);
 		return {
 			label,
 			kind,
-			namesAdult: this.#namedIn(label, "adult") !== undefined,
-			withAdult: this.#adultFor(label, company) !== undefined,
-			withSibling: this.#siblingFor(label, company) !== undefined,
+			adultsNamed: this.#whoIn("adult", askedOf(this.#db, label)).length,
+			adults: people.adult.length,
+			siblings: people.sibling.length,
+			place: photoId === null ? this.#placeOf(company) : undefined,
 			places: knownPlaces(this.#db, this.#language()).map(({ name, description }) => ({
 				name,
 				description: englishOf(this.#db, description),
@@ -420,7 +440,8 @@ export class Harness {
 		// A bath has nobody in it, whatever the writer says of its kind.
 		const emptyPlace = withPhoto && !asksForSomeone(told);
 		const withCharacter = value.withCharacter && !neverWithAChild(told.label) && !emptyPlace;
-		return { ...value, withCharacter, scene: this.#settled(told.label, { ...value, withCharacter }, withPhoto) };
+		const idea = { ...value, withCharacter };
+		return { ...idea, scene: this.#settled(told.label, idea, { withPhoto, chosen: told.place }) };
 	}
 
 	/** What `writer` answers to `request`, asked again while nobody can read it. Each try is paid for. */
@@ -437,13 +458,20 @@ export class Harness {
 	}
 
 	/**
-	 * The text of an idea, its place remembered. It is checked as it will be drawn, so before the place is kept. With a
-	 * photo the place is the one of the photo.
+	 * The text of an idea, in the place a person `chose`, or in the writer's own, which is remembered. It is checked as it
+	 * will be drawn, so before the place is kept. With a photo the place is the one of the photo.
 	 */
-	#settled(label: string, { scene, shown, withCharacter, place: named }: Idea, withPhoto = false): string {
+	#settled(
+		label: string,
+		{ scene, shown, withCharacter, place: named }: Idea,
+		{ withPhoto = false, chosen }: { withPhoto?: boolean; chosen: Place | undefined },
+	): string {
 		const [db, language] = [this.#db, this.#language()];
-		const place = withPhoto || !hasPlace(scene) ? undefined : placeNamed(db, language, named);
-		sceneOf(label, describePlace(scene, place?.description ?? "the place"), withCharacter);
+		const own = withPhoto || !hasPlace(scene) ? undefined : placeNamed(db, language, named);
+		const place = chosen ?? own;
+		const isSaid = place === undefined || hasPlace(scene);
+		const whole = isSaid ? scene : `${scene} ${OWN_PLACE.text}`;
+		sceneOf(label, describePlace(whole, place?.description ?? "the place"), withCharacter);
 		if (place === undefined) {
 			const text = sceneOf(label, describePlace(scene, "the place"), withCharacter).text;
 			keepWording(db, language, text, shown === undefined ? undefined : describePlace(shown, "le lieu"));
@@ -453,11 +481,18 @@ export class Harness {
 			keepWording(db, language, place.description, named.shown);
 		}
 		keepWording(db, language, scene, shown);
-		return sceneOf(label, withPlace(scene, keepPlace(db, language, place)), withCharacter).text;
+		return sceneOf(label, this.#inPlace(scene, place), withCharacter).text;
+	}
+
+	/** `scene` in `place`, which is said after a scene that is nowhere, or that describes another in full. */
+	#inPlace(scene: string, place: Place): string {
+		const [db, language] = [this.#db, this.#language()];
+		const whole = hasPlace(scene) ? scene : withSentence(db, language, scene, OWN_PLACE);
+		return withPlace(whole, keepPlace(db, language, place));
 	}
 
 	/** What an order comes to, or the refusal of one that cannot be drawn, before anything of it is written. */
-	#plan({ label, conceptId, wish, photo, company = {}, ...given }: Omit<Order, "by">) {
+	#plan({ label, conceptId, wish, photo, ...given }: Omit<Order, "by">) {
 		const db = this.#db;
 		const language = this.#language();
 		labelOf(label, language);
@@ -493,17 +528,31 @@ export class Harness {
 		// Typed again before anyone said to draw it: the same suggestion, with what they ask for now.
 		const stillAbstract = !alone && known?.kind === "core";
 		const suggested = stillAbstract ? suggestionOf(batchesOf(db, known.id)) : undefined;
-		const sibling = this.#siblingFor(word, company);
-		const adult = this.#adultFor(word, company);
-		if (chosen !== undefined && scene === undefined && this.writer !== undefined) {
-			// A scene for the child alone is not one for two.
-			const missing =
-				(sibling !== undefined && !hasRelative("sibling", chosen.text)) ||
-				(adult !== undefined && !hasRelative("adult", chosen.text));
-			chosen = missing ? undefined : chosen;
+		const company = this.#companyIn(asked, given.company);
+		// Who wrote the scene said who is in it.
+		const people = given.scene === undefined ? this.#peopleFor(word, company) : NOBODY;
+		const place = photo === undefined ? this.#placeOf(company) : undefined;
+		if (place !== undefined) {
+			drawableIn(place, word, people);
+		}
+		if (chosen !== undefined && scene === undefined) {
+			if (this.writer !== undefined) {
+				chosen = this.#suits(chosen, people, place) ? chosen : undefined;
+			} else if (!chosen.withCharacter && isPeopled(word, company)) {
+				// Only another scene has a place for them, and nobody writes one.
+				throw new Refused("sceneNeeded");
+			}
 		}
 		const cleanPhoto = photo === undefined ? undefined : withoutMetadata(photo);
-		return { word, asked, scene, wanted, recipe, starter, known, chosen, suggested, sibling, adult, cleanPhoto };
+		const what = { word, asked, scene, wanted, recipe, starter, known, chosen, suggested, cleanPhoto };
+		return { ...what, company, people, place };
+	}
+
+	/** Whether a scene that is there already has everyone asked for, and no one more, in the place asked for. */
+	#suits({ text }: Scene, people: People, place: Place | undefined): boolean {
+		const isTheirs = (role: Role) =>
+			people[role].length === 0 || relativesIn(role, text).length === people[role].length;
+		return ROLES.every(isTheirs) && (place === undefined || placeIn(this.#db, text)?.name === place.name);
 	}
 
 	/** Why an order would be refused, or `undefined`: a person is told before they send it, with others. */
@@ -520,20 +569,18 @@ export class Harness {
 	}
 
 	/** Starts a batch for a concept, new or not, and gives its id. It runs by itself from there: see `settled`. */
-	order({ by, ...order }: Order): number {
+	order({ by, isSure = false, ...order }: Order): number {
 		const db = this.#db;
 		const language = this.#language();
-		const { company = {} } = order;
-		const { word, asked, scene, wanted, recipe, starter, known, suggested, sibling, adult, cleanPhoto, ...plan } =
-			this.#plan(order);
+		const { word, asked, scene, wanted, recipe, starter, known, suggested, cleanPhoto, ...plan } = this.#plan(order);
+		const { company, people, place } = plan;
 		let { chosen } = plan;
 		const id = db.transaction(() => {
 			const concept =
 				known ?? keepConcept(db, { label: word, kind: starter?.kind, aliases: starter?.aliases ?? [] }, language);
 			const source = scene === undefined ? "starter" : "person";
 			if (chosen !== undefined) {
-				const text = scene === undefined ? this.#joined(chosen, { adult, sibling }) : chosen.text;
-				chosen = { ...chosen, text: this.#accompanied(text, word, company) };
+				chosen = this.#staged(word, chosen, people, place);
 			}
 			const photoId =
 				cleanPhoto === undefined
@@ -545,9 +592,9 @@ export class Harness {
 			const sceneId = chosen === undefined ? null : keepScene(db, concept.id, chosen, source);
 			if (suggested !== undefined) {
 				db.run(
-					`UPDATE batches SET scene_id = :sceneId, adult = :adult, sibling = :sibling, wanted = :wanted,
-						dropped_at = NULL WHERE id = :id`,
-					{ id: suggested.id, sceneId, adult: company.adult ?? null, sibling: company.sibling ?? null, wanted },
+					`UPDATE batches SET scene_id = :sceneId, company = :company, wanted = :wanted, dropped_at = NULL
+					 WHERE id = :id`,
+					{ id: suggested.id, sceneId, company: companyKept(company), wanted },
 				);
 				return suggested.id;
 			}
@@ -556,14 +603,16 @@ export class Harness {
 				sceneId,
 				recipeVersion: recipe.version,
 				photoId,
-				company: this.#companyIn(asked, company),
+				company,
 				asked: scene === undefined ? asked : undefined,
 				wanted,
 				by,
 			});
 		});
 		if (suggested === undefined) {
-			this.#start(id);
+			this.#start(id, isSure);
+		} else if (isSure) {
+			this.goOn(id);
 		}
 		return id;
 	}
@@ -588,19 +637,35 @@ export class Harness {
 		return text;
 	}
 
-	/** `company`, with whom of the family `text` names. */
-	#companyIn(text = "", company: Company = {}): Company {
-		const who = (role: Role) => relativeIn(role, text) ?? company[role] ?? this.#namedIn(text, role);
-		return { adult: who("adult"), sibling: who("sibling") };
+	/** `company`, with whom of the family a picture they describe names. */
+	#companyIn(asked: string | undefined, company: Company = {}): Company {
+		const who = (role: Role) => this.#whoIn(role, asked ?? "", company[role]);
+		return { ...company, adult: who("adult"), sibling: who("sibling") };
 	}
 
-	/** Draws one picture of a concept that is there, from what a person has in mind. */
-	imagine(conceptId: number, by: string, wish: string, company: Company = {}): number {
+	/** Whom the words of a picture bring in it whatever one chooses, beside those of `company`. */
+	namedIn({ label, wish = "", company = {} }: Pick<Order, "label" | "wish" | "company">): People {
+		const [said, asked] = [askedOf(this.#db, label), askedOf(this.#db, wish)];
+		const named = (role: Role) => {
+			const everyone = (currentRecipe(this.#db)?.character[`${role}s`] ?? []).map(({ id }) => id);
+			// Even with everyone else chosen: of two brothers, neither is for sure "ton grand frère".
+			const isNamed = (id: number) => {
+				const others = everyone.filter((one) => one !== id);
+				return this.#whoIn(role, said, this.#whoIn(role, asked, others)).includes(id);
+			};
+			return everyone.filter((id) => !company[role]?.includes(id) && isNamed(id));
+		};
+		return { adult: named("adult"), sibling: named("sibling") };
+	}
+
+	/** Draws one picture of a concept that is there, from what a person has in mind: in words, or only who and where. */
+	imagine(conceptId: number, by: string, words: string, company: Company = {}): number {
 		const concept = conceptOf(this.#db, conceptId);
 		if (concept === undefined) {
 			throw new Refused("gone");
 		}
-		return this.order({ label: concept.label, conceptId, by, wish, company });
+		const wish = words.trim() === "" && companyKept(company) !== null ? undefined : words;
+		return this.order({ label: concept.label, conceptId, by, wish, company, wanted: 1, isSure: true });
 	}
 
 	/** How many pictures another try brings: other ideas, or without a writer or with a photo, the same scene again. */
@@ -637,11 +702,7 @@ export class Harness {
 		if (!canRefresh(scene) && place === undefined) {
 			throw new Refused("nobodyToChange");
 		}
-		const text =
-			place === undefined
-				? scene.text
-				: withPlace(withSentence(this.#db, this.#language(), scene.text, OWN_PLACE), place.id);
-		return this.#fromModel(model, by, { text });
+		return this.#fromModel(model, by, { text: place === undefined ? scene.text : this.#inPlace(scene.text, place) });
 	}
 
 	/** Changes one thing in the picture of a card. */
@@ -663,7 +724,8 @@ export class Harness {
 	#fromModel(model: Model, by: string, { text, asked }: { text: string; asked?: string }): number {
 		const { recipe, concept, scene, modelId, starter } = model;
 		const adult = starter === undefined ? undefined : adultInsteadOf(this.#db, recipe.character, starter);
-		const withAdult = { ...scene, text: this.#accompanied(text, concept.label, { adult }, recipe.character) };
+		const there = { ...NOBODY, adult: adult === undefined ? [] : [adult] };
+		const withAdult = { ...scene, text: this.#accompanied(text, concept.label, there, recipe.character) };
 		return this.#launch({
 			conceptId: concept.id,
 			sceneId: keepScene(this.#db, concept.id, withAdult, "starter"),
@@ -822,69 +884,77 @@ export class Harness {
 		return recipe;
 	}
 
-	/** Who a person last chose for a concept: other ideas keep them. */
+	/** Whom and where a person last chose for a concept: other ideas keep them. */
 	#companyOf(conceptId: number): Company {
-		const last = batchesOf(this.#db, conceptId);
-		return {
-			adult: last.find(({ adult }) => adult !== null)?.adult ?? undefined,
-			sibling: last.find(({ sibling }) => sibling !== null)?.sibling ?? undefined,
-		};
+		return batchesOf(this.#db, conceptId).find(({ company }) => companyKept(company) !== null)?.company ?? {};
 	}
 
-	/** Whom of the family `words` name, such as "papa" in "faire un câlin à papa". */
-	#namedIn(words: string, role: Role): number | undefined {
-		return meantBy(words, role, currentRecipe(this.#db)?.character[`${role}s`] ?? [])?.id;
-	}
-
-	/** The other child to draw: chosen, or named by the words. There is none at the water, where only the character is. */
-	#siblingFor(label: string, { sibling }: Company): number | undefined {
-		if (takesClothesOff(label)) {
-			return undefined;
-		}
-		const known = currentRecipe(this.#db)?.character.siblings.some(({ id }) => id === sibling);
-		return known === true ? sibling : this.#namedIn(label, "sibling");
-	}
-
-	/** The adult a person asked to see in the picture. There is none at the water either. */
-	#adultFor(label: string, { adult }: Company): number | undefined {
-		if (takesClothesOff(label)) {
-			return undefined;
-		}
-		return currentRecipe(this.#db)?.character.adults.find(({ id }) => id === adult)?.id;
-	}
-
-	/** The text of `scene` with everyone who was asked for, whom a scene written for them may still have left out. */
-	#joined({ text, withCharacter }: Scene, asked: Company): string {
-		return ROLES.reduce(
-			(scene, role) =>
-				asked[role] === undefined || !withCharacter || hasRelative(role, scene)
-					? scene
-					: withSentence(this.#db, this.#language(), scene, BESIDE[role]),
-			text,
-		);
-	}
-
-	/** What the writer wrote for `batch`, with the family's own people in it. */
-	#companied(batch: Batch, label: string, scene: Scene): string {
-		const company = companyOf(batch);
-		const asked = { adult: this.#adultFor(label, company), sibling: this.#siblingFor(label, company) };
-		return this.#accompanied(this.#joined(scene, asked), label, company);
+	/** The place a person chose, unless they renamed it or took it away since. */
+	#placeOf({ place }: Company): Place | undefined {
+		return place === undefined ? undefined : placeNamed(this.#db, this.#language(), { name: place, description: "" });
 	}
 
 	/**
-	 * `text` with the people of the family it needs. Each is the one asked for, or already there, or whom the words name,
-	 * or else the next in turn, so that a family sees each of its own: the count of scenes gives whose turn it is. Nobody
-	 * is left without a look, or the model would invent one.
+	 * Whom of the family some words name, then whom they only mean, such as "ton grand frère", and then those `chosen`,
+	 * who may be whom the words mean. The words are those of `askedOf`, which has a word of its own for each name.
 	 */
-	#accompanied(text: string, label: string, asked: Company, character = currentRecipe(this.#db)?.character): string {
+	#whoIn(role: Role, words: string, chosen: readonly number[] = []): number[] {
+		const people = currentRecipe(this.#db)?.character[`${role}s`] ?? [];
+		const named = relativesIn(role, words);
+		const meant = meantBy(words, role, people, [...named, ...chosen]).map(({ id }) => id);
+		const theirs = [...new Set([...named, ...meant, ...chosen])];
+		return theirs.flatMap((id) => people.find((one) => one.id === id)?.id ?? []);
+	}
+
+	/** Who must be in a picture of `label`. There is nobody at the water, where only the character is. */
+	#peopleFor(label: string, company: Company): People {
+		if (takesClothesOff(label)) {
+			return NOBODY;
+		}
+		const words = askedOf(this.#db, label);
+		const who = (role: Role) => this.#whoIn(role, words, company[role]);
+		return { adult: who("adult"), sibling: who("sibling") };
+	}
+
+	/** The text of `scene` with everyone who was asked for, whom a scene written for them may still have left out. */
+	#joined({ text, withCharacter }: Scene, people: People): string {
+		const missing = ROLES.flatMap((role) =>
+			people[role].filter((id) => !relativesIn(role, text).includes(id)).map((id) => ({ role, id })),
+		);
+		return (withCharacter ? missing : []).reduce((scene, { role, id }) => {
+			const { text: said, shown } = BESIDE[role];
+			const theirs = { text: withRelatives(role, said, [id]), shown: withRelatives(role, shown, [id]) };
+			return withSentence(this.#db, this.#language(), scene, theirs);
+		}, text);
+	}
+
+	/** A scene that is there already, for a picture of `label` with others in it than it was written for, or in another place. */
+	#staged(label: string, scene: Scene, people: People, place: Place | undefined): Scene {
+		const there = place === undefined ? scene.text : this.#inPlace(scene.text, place);
+		const text = this.#accompanied(there, label, people);
+		return { ...scene, text: this.#joined({ ...scene, text }, people) };
+	}
+
+	/** What the writer wrote for `batch`, with the family's own people in it. */
+	#companied(batch: Batch, label: string, { text, withCharacter }: Scene): string {
+		const people = this.#peopleFor(label, batch.company);
+		return this.#joined({ text: this.#accompanied(withCast(text, people), label, people), withCharacter }, people);
+	}
+
+	/**
+	 * `text` with the people of the family it needs. Each is one who was asked for, or who is there already, or whom the
+	 * words name, or else the next in turn, so that a family sees each of its own: the count of scenes gives whose turn it
+	 * is. Nobody is left without a look, or the model would invent one.
+	 */
+	#accompanied(text: string, label: string, asked: Cast, character = currentRecipe(this.#db)?.character): string {
 		const count = this.#db.get<{ count: number }>("SELECT count(*) AS count FROM scenes")?.count ?? 0;
+		const words = askedOf(this.#db, label);
 		return ROLES.reduce((scene, role) => {
-			const people = character?.[`${role}s`] ?? [];
-			const id =
-				[asked[role], relativeIn(role, text), this.#namedIn(label, role)].find((one) =>
-					people.some((person) => person.id === one),
-				) ?? people[count % people.length]?.id;
-			return id === undefined ? scene : withRelative(role, scene, id);
+			const ids = (character?.[`${role}s`] ?? []).map(({ id }) => id);
+			const next = count % Math.max(ids.length, 1);
+			const wanted = asked[role].flatMap((id) => ids.find((one) => one === id) ?? []);
+			const others = [...this.#whoIn(role, words), ...ids.slice(next), ...ids.slice(0, next)];
+			return withRelatives(role, scene, [...wanted, ...others], wanted.length > 0 ? wanted : ids);
 		}, text);
 	}
 
@@ -906,9 +976,9 @@ export class Harness {
 
 	#insert(batch: NewBatch): number {
 		return this.#db.insert(
-			`INSERT INTO batches (concept_id, draft_id, scene_id, recipe_version, photo_id, parent_id, adult, sibling,
+			`INSERT INTO batches (concept_id, draft_id, scene_id, recipe_version, photo_id, parent_id, company,
 				instruction, asked, model_id, wanted, created_by, created_at)
-			 VALUES (:conceptId, :draftId, :sceneId, :recipeVersion, :photoId, :parentId, :adult, :sibling,
+			 VALUES (:conceptId, :draftId, :sceneId, :recipeVersion, :photoId, :parentId, :company,
 				:instruction, :asked, :modelId, :wanted, :by, :now)`,
 			{
 				conceptId: batch.conceptId ?? null,
@@ -917,8 +987,7 @@ export class Harness {
 				recipeVersion: batch.recipeVersion ?? null,
 				photoId: batch.photoId ?? null,
 				parentId: batch.parentId ?? null,
-				adult: batch.company?.adult ?? null,
-				sibling: batch.company?.sibling ?? null,
+				company: companyKept(batch.company ?? {}),
 				instruction: batch.instruction ?? null,
 				asked: batch.asked ?? null,
 				modelId: batch.modelId ?? null,
@@ -929,11 +998,12 @@ export class Harness {
 		);
 	}
 
-	#start(id: number): void {
+	/** `isSure`: see `Order`. After a stop of the app, a person is asked. */
+	#start(id: number, isSure = false): void {
 		if (this.#running.has(id)) {
 			return;
 		}
-		const run = this.#run(id)
+		const run = this.#run(id, isSure)
 			.catch((error: unknown) => {
 				if (!(error instanceof Refused)) {
 					this.#log(`batch ${id} stopped`, error);
@@ -948,12 +1018,13 @@ export class Harness {
 	}
 
 	/** Runs a batch from where it is to its end. What throws pauses it. */
-	async #run(id: number): Promise<void> {
+	async #run(id: number, isSure: boolean): Promise<void> {
 		const db = this.#db;
 		if (candidatesOf(db, id).length === 0) {
 			const batch = this.#batch(id);
 			const { conceptId, wanted } = batch;
-			const scenes = conceptId === null ? Array<null>(wanted).fill(null) : await this.#scenesFor(batch, conceptId);
+			const scenes =
+				conceptId === null ? Array<null>(wanted).fill(null) : await this.#scenesFor(batch, conceptId, isSure);
 			// The photo may have gone while the writer wrote: the batch then has its one candidate, which failed.
 			if (candidatesOf(db, id).length === 0) {
 				this.#addCandidates(batch, scenes);
@@ -975,10 +1046,10 @@ export class Harness {
 	/**
 	 * The scenes of a batch's ideas, each drawn once: its own when it has one, or the first the concept ever gets, or
 	 * that of a photo, and then others from the writer. Without any other, there is one idea, never the same one twice.
-	 * An abstract word stops here the first time, for a person to sign it instead: its scene is kept, so that going on
-	 * draws it.
+	 * An abstract word stops here the first time, for a person to sign it instead, unless they are sure: its scene is
+	 * kept, so that going on draws it.
 	 */
-	async #scenesFor(batch: Batch, conceptId: number): Promise<number[]> {
+	async #scenesFor(batch: Batch, conceptId: number, isSure: boolean): Promise<number[]> {
 		const db = this.#db;
 		const concept = conceptOf(db, conceptId) as Concept;
 		if (isEdit(batch) && batch.sceneId !== null) {
@@ -989,7 +1060,8 @@ export class Harness {
 		if (own === undefined && (known.length === 0 || batch.photoId !== null || batch.asked !== null)) {
 			own = await this.#firstScene(batch, concept);
 			// Read again: the writer has just said what the concept is, unless a person had.
-			if (batch.photoId === null && batch.asked === null && conceptOf(db, conceptId)?.kind === "core") {
+			const isTheirs = isSure || batch.photoId !== null || batch.asked !== null;
+			if (!isTheirs && conceptOf(db, conceptId)?.kind === "core") {
 				throw new Refused(SUGGESTION);
 			}
 		}
@@ -997,18 +1069,30 @@ export class Harness {
 		if (ideas.length < batch.wanted) {
 			ideas.push(...(await this.#others(batch, concept, batch.wanted - ideas.length)));
 		}
-		const scenes = ideas.length > 0 ? ideas : known.slice(0, 1).map(({ id }) => id);
+		const scenes = ideas.length > 0 ? ideas : [this.#sameAgain(batch, concept, known)];
 		db.run("UPDATE batches SET scene_id = :sceneId WHERE id = :id", { id: batch.id, sceneId: scenes[0] ?? null });
 		return scenes;
+	}
+
+	/** One of the scenes a concept has, when no other came, with whom and where a person chose for this batch. */
+	#sameAgain({ company, photoId }: Batch, { id, label }: Concept, known: readonly SceneRow[]): number {
+		const scene = known.find(({ withCharacter }) => withCharacter || !isPeopled(label, company));
+		if (scene === undefined) {
+			throw new Error(`no scene of concept ${id} has the child, for those a person chose to be with them`);
+		}
+		const people = this.#peopleFor(label, company);
+		const place = photoId === null ? this.#placeOf(company) : undefined;
+		return keepScene(this.#db, id, this.#staged(label, scene, people, place), "writer");
 	}
 
 	/** Has the writer make the concept's first scene, or that of its photo, and say what the concept is. */
 	async #firstScene(batch: Batch, concept: Concept): Promise<number> {
 		const db = this.#db;
+		const people = this.#peopleFor(concept.label, batch.company);
 		const { kind, aliases, scene, withCharacter } = await this.#written(
 			{
-				...this.#told(concept.label, chosenKind(db, concept.id), companyOf(batch)),
-				wish: batch.asked === null ? undefined : withAnyone(batch.asked),
+				...this.#told(concept.label, chosenKind(db, concept.id), batch),
+				wish: batch.asked === null ? undefined : withAnyone(batch.asked, people),
 			},
 			batch.photoId !== null,
 		);
@@ -1039,8 +1123,8 @@ export class Harness {
 		const from = { scene: shown, withCharacter: scene.withCharacter, place: placeIn(db, scene.text) };
 		try {
 			const value = await this.#ofWriter(writer, () => writer.revise(concept.label, from, asked, this.#language()));
-			const who = (role: Role) =>
-				relativeIn(role, value.scene) ?? relativeIn(role, asked) ?? relativeIn(role, scene.text);
+			// Whom the new scene names, and then whom the change does, before whoever was there.
+			const who = (role: Role) => [value.scene, asked, scene.text].flatMap((text) => relativesIn(role, text));
 			const drawn = recipeVersion(db, batch.recipeVersion ?? 0)?.character;
 			const people = { adult: who("adult"), sibling: who("sibling") };
 			const text = withPlaceOf(scene.text, this.#accompanied(value.scene, concept.label, people, drawn));
@@ -1093,17 +1177,17 @@ export class Harness {
 		if (writer === undefined || concept === undefined) {
 			return [];
 		}
+		const told = this.#told(concept.label, concept.kind, batch);
+		const people = this.#peopleFor(concept.label, batch.company);
 		try {
 			const shown = known
 				.slice(0, SCENES_SHOWN)
-				.map(({ text, withCharacter }) => ({ ...withoutPlace(db, withAnyone(text)), withCharacter }));
-			const value = await this.#ofWriter(writer, () =>
-				writer.others(this.#told(concept.label, concept.kind, companyOf(batch)), shown, count, this.#language()),
-			);
+				.map(({ text, withCharacter }) => ({ ...withoutPlace(db, withAnyone(text, people)), withCharacter }));
+			const value = await this.#ofWriter(writer, () => writer.others(told, shown, count, this.#language()));
 			const kept = value.flatMap(({ withCharacter: withChild, ...idea }) => {
 				try {
 					const withCharacter = withChild && !neverWithAChild(concept.label);
-					const scene = this.#settled(concept.label, { ...idea, withCharacter });
+					const scene = this.#settled(concept.label, { ...idea, withCharacter }, { chosen: told.place });
 					const text = this.#companied(batch, concept.label, { text: scene, withCharacter });
 					return keepScene(db, id, sceneOf(concept.label, text, withCharacter), "writer");
 				} catch (error) {
@@ -1227,7 +1311,7 @@ export class Harness {
 		if (drawn?.checks === undefined || conceptId === null || sceneId === null || !isRedrawn(batch, drawn)) {
 			return;
 		}
-		const next = await this.#tighten(conceptId, sceneId, drawn.checks);
+		const next = await this.#tighten(batch, sceneId, drawn.checks);
 		const again = this.#addCandidate({ id: batch.id, round: 2, place, sceneId: next });
 		await this.#drawIdea(batch, candidateOf(this.#db, again) as Candidate);
 	}
@@ -1459,11 +1543,11 @@ export class Harness {
 	}
 
 	/** The scene again, on what was wrong: by the writer, or as it was when there is none or it fails. */
-	async #tighten(conceptId: number, sceneId: number, checks: Checks): Promise<number> {
+	async #tighten({ conceptId, company }: Batch, sceneId: number, checks: Checks): Promise<number> {
 		const db = this.#db;
 		const { writer } = this;
 		const scene = sceneById(db, sceneId);
-		const concept = conceptOf(db, conceptId);
+		const concept = conceptOf(db, conceptId ?? 0);
 		if (writer === undefined || scene === undefined || concept === undefined) {
 			return sceneId;
 		}
@@ -1472,10 +1556,10 @@ export class Harness {
 			const value = await this.#ofWriter(writer, () =>
 				writer.tighten(concept.label, scene.text, problems, this.#language()),
 			);
-			const [adult, sibling] = [relativeIn("adult", scene.text), relativeIn("sibling", scene.text)];
-			const text = withPlaceOf(scene.text, this.#accompanied(value.scene, concept.label, { adult, sibling }));
+			const text = withPlaceOf(scene.text, this.#accompanied(value.scene, concept.label, castOf(scene.text)));
 			keepWording(db, this.#language(), text, value.shown && withPlaceOf(scene.text, value.shown, "le lieu"));
-			return keepScene(db, conceptId, sceneOf(concept.label, text, scene.withCharacter), "tightened");
+			const whole = this.#joined({ ...scene, text }, this.#peopleFor(concept.label, company));
+			return keepScene(db, concept.id, sceneOf(concept.label, whole, scene.withCharacter), "tightened");
 		} catch (error) {
 			if (error instanceof LimitReached) {
 				throw error;

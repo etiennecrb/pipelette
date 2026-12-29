@@ -579,7 +579,7 @@ input[type="range"].input {
 		@apply rounded-2xl border;
 
 		& > li {
-			@apply flex items-center gap-3 border-t py-2.5 ps-3 pe-1.5 first:border-t-0;
+			@apply flex flex-wrap items-center gap-3 border-t py-2.5 ps-3 pe-1.5 first:border-t-0;
 		}
 		& > li:has(.input) {
 			@apply items-start;
@@ -612,6 +612,20 @@ input[type="range"].input {
 		}
 		[data-fate="refused"] > & > p {
 			@apply font-medium text-attention;
+		}
+	}
+	/* The same for each card of that list, on as few lines as there may be. */
+	.want-company {
+		@apply -mt-1 flex w-full flex-wrap items-center gap-x-4 gap-y-2 pe-1.5 pb-1;
+
+		& > .company > span {
+			@apply w-auto font-normal text-muted-foreground;
+		}
+		& > .company > .select {
+			@apply h-9 w-auto;
+		}
+		& .chip {
+			@apply min-h-9 px-3;
 		}
 	}
 	.want-drop {
@@ -1227,6 +1241,17 @@ input[type="range"].input {
 	/* One choice among a few, all in sight. */
 	.chip {
 		@apply inline-flex min-h-10 cursor-pointer items-center rounded-full border border-input bg-card px-4 py-1.5 text-sm font-medium transition-colors select-none hover:border-primary has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-50;
+	}
+	/* Whom of the family a picture shows, and where. */
+	.company {
+		@apply flex flex-wrap items-center gap-2 text-sm font-medium;
+
+		& > span {
+			@apply w-full;
+		}
+		& > .select {
+			@apply w-full sm:w-64;
+		}
 	}
 	/* Words to add one by one, in what looks like one field. */
 	.word-chips {

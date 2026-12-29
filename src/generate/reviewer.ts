@@ -6,7 +6,7 @@ import type { Kind } from "../bank/bank.ts";
 import type { Picture } from "../bank/pictures.ts";
 import type { ChatSetting } from "../config.ts";
 import { HIDDEN, SUIT, showsSomeoneElse } from "../recipe/decency.ts";
-import { type Guard, hasItsOwnPeople } from "../recipe/prompt.ts";
+import { type Guard, hasItsOwnPeople, isCrowded } from "../recipe/prompt.ts";
 import { ask, type Question as ChatQuestion, type Fields, highestCost } from "../shared/chat.ts";
 import type { Send } from "../shared/request.ts";
 import { SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "../shared/speech/index.ts";
@@ -140,6 +140,12 @@ const OF_A_FEELING =
 	"makes it false. What is felt in the body, such as tired, hungry, cold or hurt, has no cause to show: its sign, such as " +
 	"a yawn, is enough. In matches_reference, an expression other than the reference's is no fault.";
 
+/** Asked of a scene with several adults of the family, or several of its other children, alone. */
+const OF_SEVERAL =
+	"The scene describes several people of the family in brackets. In matches_reference, each of them is there once, beside " +
+	"the main child, and is told from the others: someone who is missing, drawn twice, or drawn with the hair or the " +
+	"clothes of another makes it false. Name who.";
+
 function questionOf(asked: ToReview): ChatQuestion {
 	const { picture, reference, label, kind, scene, written, clothes, guard, language } = asked;
 	const parts = [`The picture should show: ${JSON.stringify(label)}`, `Its scene: ${scene}`];
@@ -156,6 +162,7 @@ function questionOf(asked: ToReview): ChatQuestion {
 			showsSomeoneElse(written) ? OF_PEOPLE_TOGETHER : OF_ONE_ALONE,
 			...(GETS_DRESSED.test(written) ? [OF_A_GARMENT] : []),
 			...(SAYS_A_FEELING.test(written) ? [OF_A_FEELING] : []),
+			...(isCrowded(written) ? [OF_SEVERAL] : []),
 		);
 	}
 	if (guard === "nobody") {
@@ -207,7 +214,7 @@ export class ChatReviewer implements Reviewer {
 			label: "",
 			kind: "place",
 			scene: "x".repeat(2_600),
-			written: "The child is sad, and puts on a coat.",
+			written: "The child is sad, and puts on a coat with {adult_1} and {adult_2}.",
 			clothes: "x".repeat(1_000),
 			guard: "swimwear",
 			language: "fr",

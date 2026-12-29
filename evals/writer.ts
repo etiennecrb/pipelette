@@ -40,10 +40,10 @@ await command(async () => {
 				reviewer: undefined,
 				log: (what, error) => say(`${what}: ${(error as Error).message}`),
 			});
-		const ideas = await inTurn(words, ({ label }) =>
+		const ideas = await inTurn(words, ({ label, company }) =>
 			run.answer(label, async () => {
 				const bank = ready();
-				const candidates = await resultOf(bank, bank.harness.order({ label, by: BY, wanted: WANTED }));
+				const candidates = await resultOf(bank, bank.harness.order({ label, by: BY, wanted: WANTED, company }));
 				return candidates.flatMap((candidate): Idea[] => {
 					const scene = sceneOfCandidate(bank.db, candidate);
 					return scene?.source === "writer" ? [{ label, scene: scene.text, withChild: scene.withCharacter }] : [];

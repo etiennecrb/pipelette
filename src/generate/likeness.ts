@@ -9,7 +9,7 @@ import type { Database } from "../db/database.ts";
 import { englishOf, saysTheSame } from "../recipe/english.ts";
 import { meantBy } from "../recipe/kin.ts";
 import { familyPlace, hasPlace, placeIn } from "../recipe/places.ts";
-import { type CheckedScene, clothesIn, hasRelative, relativeIn, sceneOf } from "../recipe/prompt.ts";
+import { type CheckedScene, clothesIn, relativesIn, sceneOf } from "../recipe/prompt.ts";
 import {
 	type Character,
 	currentRecipe,
@@ -56,7 +56,7 @@ export function starterAdultIn(db: Database, character: Character, { adult }: St
 /** The adult of `character` who takes their place when the picture is drawn again: a mother for a mother, if there is one. */
 export function adultInsteadOf(db: Database, character: Character, concept: StarterConcept): number | undefined {
 	const shown = starterFamily("en").find(({ id }) => id === concept.adult);
-	return starterAdultIn(db, character, concept) ?? (shown && meantBy(shown.name, "adult", character.adults)?.id);
+	return starterAdultIn(db, character, concept) ?? (shown && meantBy(shown.name, "adult", character.adults)[0]?.id);
 }
 
 const sameChild = (db: Database, scene: CheckedScene, one: Character, other: Character) =>
@@ -193,14 +193,14 @@ export function cardFits(
 			sameChild(db, scene, then.character, now.character) &&
 			ROLES.every((role) => {
 				const people = now.character[`${role}s`];
-				const id = relativeIn(role, scene.text);
-				const person = people.find((one) => one.id === id || id === undefined);
+				const there = relativesIn(role, scene.text);
+				const isAlone = people.every(({ id }) => there.includes(id));
 				// One who left the family is in no new picture, unless there is nobody to take their place. One nobody ever
 				// described may look like anybody.
-				return (
-					!hasRelative(role, scene.text) ||
-					(person === undefined ? id === undefined || people.length === 0 : shows(role, person))
-				);
+				return there.every((id) => {
+					const person = people.find((one) => one.id === id || id === undefined);
+					return person === undefined ? id === undefined || isAlone : shows(role, person);
+				});
 			}))
 	);
 }

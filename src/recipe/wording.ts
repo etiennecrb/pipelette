@@ -8,7 +8,9 @@ import { appDir } from "../config.ts";
 import type { Database } from "../db/database.ts";
 import { type Text, t } from "../i18n.ts";
 import { LANGUAGES, type Language, onOneLine } from "../shared/language.ts";
-import { isNamed, withoutName } from "./kin.ts";
+import { withoutNamesOf } from "./kin.ts";
+import { withPlace } from "./places.ts";
+import { castOf, withAnyone, withCast } from "./prompt.ts";
 import {
 	type Character,
 	currentRecipe,
@@ -20,8 +22,10 @@ import {
 	starterRecipe,
 } from "./recipes.ts";
 
-/** `scene` with nobody and no place chosen: a sentence says the same whoever is in it. */
-const generic = (scene: string) => onOneLine(scene).replaceAll(/\{(adult|sibling|place)_\d+\}/gi, "{$1}");
+const PLACE = /\{(p)lace_(\d+)\}/gi;
+/** `scene` with nobody and no place chosen: a sentence says the same whoever is in it. Several people are told apart. */
+const generic = (scene: string, cast = castOf(scene)) =>
+	withAnyone(onOneLine(scene), cast).replaceAll(PLACE, "{$1lace}");
 
 /** A text for the models, and what it is in the language of whoever reads it. */
 export type Wording = { text: string; shown: string };
@@ -85,19 +89,24 @@ export function keepWording(db: Database, language: Language, text: string, show
 	db.run(
 		`INSERT INTO wordings (language, text, shown) VALUES (:language, :text, :shown)
 		 ON CONFLICT (language, text) DO UPDATE SET shown = excluded.shown`,
-		{ language, text: generic(text), shown: generic(shown) },
+		{ language, text: generic(text), shown: generic(shown, castOf(text)) },
 	);
 }
 
-/** `text` in `language`, when it is known there. */
+/** `text` in `language`, when it is known there, with the people and the place it has. */
 export function wordingOf(db: Database, language: Language, text: string): string | undefined {
 	const wanted = generic(text);
-	return (
+	const known =
 		db.get<Wording>(
 			"SELECT text, shown FROM wordings WHERE language = :language AND text = :wanted COLLATE NOCASE LIMIT 1",
 			{ language, wanted },
-		) ?? starterWordings(language).text.get(keyOf(text))
-	)?.shown;
+		) ?? starterWordings(language).text.get(keyOf(text));
+	if (known === undefined) {
+		return undefined;
+	}
+	const [[, , place] = []] = text.matchAll(PLACE);
+	const shown = withCast(known.shown, castOf(text));
+	return place === undefined ? shown : withPlace(shown, Number(place));
 }
 
 /** `scene` with one more sentence, in both languages when it has both. */
@@ -172,45 +181,37 @@ function nameOf(db: Database, kind: string, id: number): string | undefined {
 /** A scene for a person to read: in their language, with their own clothes, people and places in it, and no brace. */
 export function sceneRead(db: Database, language: Language, scene: string): string {
 	const character = currentRecipe(db)?.character ?? starterRecipe().character;
-	const names = new Map<string, string>();
-	for (const [, kind = "", id] of scene.matchAll(/\{(adult|sibling|place)_(\d+)\}/gi)) {
-		names.set(kind.toLowerCase(), nameOf(db, kind.toLowerCase(), Number(id)) ?? "");
-	}
 	const { top, bottom, shoes, pyjamas, coat, hat, gloves } = character;
 	const clothes: Record<string, string> = { top, bottom, shoes, pyjamas, coat, hat, gloves };
 	const shown = wordingOf(db, language, scene);
 	// A translation keeps "{their}" at times, before clothes that need no such word in another language than English.
 	const words = language === "en" ? shown : shown?.replaceAll(/\{their\} /gi, "");
-	return (words ?? scene).replaceAll(/\{(\w+?)(?:_\d+)?\}/g, (_, said: string) => {
+	return (words ?? scene).replaceAll(/\{(\w+?)(?:_(\d+))?\}/g, (_, said: string, id?: string) => {
 		const kind = said.toLowerCase();
 		const piece = Object.hasOwn(clothes, kind) ? clothes[kind] : undefined;
 		const word = Object.hasOwn(WORDS, kind) ? t(language, WORDS[kind as keyof typeof WORDS]) : kind;
-		const text = piece === undefined ? names.get(kind) || word : shownIn(db, language, piece);
+		const name = id === undefined ? undefined : nameOf(db, kind, Number(id));
+		const text = piece === undefined ? (name ?? word) : shownIn(db, language, piece);
 		return kind === said ? text : text.charAt(0).toUpperCase() + text.slice(1);
 	});
 }
 
 /**
  * A picture a person describes, or a change they ask for, in their own words. The people they name become the app's own
- * words for them, one of each role, or else what they look like: no name leaves the app. `drawn` is the family a picture
- * to change was drawn with: only who was there then has a word for them, and looks as they did.
+ * words for them: no name leaves the app. `drawn` is the family a picture to change was drawn with: only who was there
+ * then has a word for them, and anyone else is what they look like.
  */
 export function askedOf(db: Database, typed: string, drawn?: Character): string {
 	const now = currentRecipe(db)?.character;
-	return ROLES.reduce(
-		(asked, role) => {
-			const today = now?.[`${role}s`] ?? [];
-			const then = drawn?.[`${role}s`] ?? today;
-			const main = [...then, ...today].find(
-				({ id, name }) => then.some((one) => one.id === id) && isNamed(asked, name),
-			);
-			return [...then, ...today].reduce((text, { id, name, description }) => {
-				const looks = `(${then.find((one) => one.id === id)?.description ?? description})`;
-				return withoutName(text, name, id === main?.id ? `{${role}_${id}}` : looks, looks);
-			}, asked);
-		},
-		onOneLine(typed).replaceAll(/[{}]/g, ""),
-	);
+	const people = ROLES.flatMap((role) => {
+		const today = now?.[`${role}s`] ?? [];
+		const then = drawn?.[`${role}s`] ?? today;
+		return [...then, ...today].map(({ id, name, description }) => ({
+			name,
+			word: then.some((one) => one.id === id) ? `{${role}_${id}}` : `(${description})`,
+		}));
+	});
+	return withoutNamesOf(onOneLine(typed).replaceAll(/[{}]/g, ""), people);
 }
 
 /**
@@ -220,19 +221,13 @@ export function askedOf(db: Database, typed: string, drawn?: Character): string 
 export function withoutNames(db: Database, said: string): { text: string; named: (told: string) => string } {
 	const character = currentRecipe(db)?.character;
 	const people = ROLES.flatMap((role) =>
-		(character?.[`${role}s`] ?? []).map(({ id, name }) => ({ word: `${role}_${id}`, name })),
+		(character?.[`${role}s`] ?? []).map(({ id, name }) => ({ word: `{${role}_${id}}`, name })),
 	);
 	return {
-		text: people.reduce(
-			(text, { word, name }) => withoutName(text, name, `{${word}}`, `{${word}}`),
-			onOneLine(said).replaceAll(/[{}]/g, ""),
-		),
+		text: withoutNamesOf(onOneLine(said).replaceAll(/[{}]/g, ""), people),
 		named: (told) =>
 			told
-				.replaceAll(
-					/\{(\w+)\}/g,
-					(_, word: string) => people.find((one) => one.word === word.toLowerCase())?.name ?? word,
-				)
+				.replaceAll(/\{\w+\}/g, (word) => people.find((one) => one.word === word.toLowerCase())?.name ?? word)
 				.replaceAll(/[{}]/g, ""),
 	};
 }

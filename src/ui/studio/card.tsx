@@ -4,12 +4,12 @@
 import type { Child } from "hono/jsx";
 import { type Card, KINDS, LABEL_MAX } from "../../bank/bank.ts";
 import { t } from "../../i18n.ts";
-import type { Family } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { LiveCard } from "../live.tsx";
 import { ListedPicture, PictureView } from "../picture.tsx";
 import { Credits, kindName } from "./bank.tsx";
+import type { Choices } from "./company.tsx";
 import { PickPictures } from "./import.tsx";
 import { Around, BackTo, CropDialog, DialogHead, Field, Notice, Warning, WordChips } from "./layout.tsx";
 import { EditDialog, WishDialog } from "./review.tsx";
@@ -34,7 +34,8 @@ export type CardWays = {
 	canDraw: boolean;
 	/** Something can write down what one says. */
 	speaks: boolean;
-	family: Family;
+	/** Whom and where another picture may show. */
+	choices: Choices;
 };
 
 /** The way back to the bank, and the card before and after this one there (`bank.js` knows them). */
@@ -173,7 +174,7 @@ export function CardPanel({
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long" }).format(new Date(card.approvedAt));
 	const base = `/studio/cards/${card.id}`;
 	const concept = `/studio/concepts/${card.conceptId}`;
-	const { known, outdated, waiting, more, canDraw, speaks, family } = ways;
+	const { known, outdated, waiting, more, canDraw, speaks, choices } = ways;
 	return (
 		<>
 			<Head language={language} />
@@ -273,7 +274,7 @@ export function CardPanel({
 						{canDraw && known && (
 							<EditDialog id="edit" path={`${concept}/change`} shown={card} speaks={speaks} language={language} />
 						)}
-						{canDraw && <WishDialog conceptId={card.conceptId} family={family} speaks={speaks} language={language} />}
+						{canDraw && <WishDialog conceptId={card.conceptId} choices={choices} speaks={speaks} language={language} />}
 					</>
 				)}
 				<p class="text-sm text-muted-foreground">

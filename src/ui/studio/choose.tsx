@@ -8,11 +8,11 @@ import { isEdit, SUGGESTION, suggestionOf } from "../../generate/batches.ts";
 import { defectsOf } from "../../generate/checks.ts";
 import { isBusy, slotsOf } from "../../generate/slots.ts";
 import { t } from "../../i18n.ts";
-import type { Family } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
 import { bankAddress, CardTile, Credits } from "./bank.tsx";
+import type { Choices } from "./company.tsx";
 import { IMPORT_SCRIPT, PickPictures } from "./import.tsx";
 import { Around, BackTo, Dialog, type Frame, Studio } from "./layout.tsx";
 import {
@@ -371,13 +371,14 @@ export function ChoosePage({
 	frame,
 	view,
 	closest,
-	family,
+	choices,
 	importing,
 }: {
 	frame: Frame;
 	view: ChooseView;
 	closest: ReturnType<typeof closestCards>;
-	family: Family;
+	/** Whom and where another picture may show. */
+	choices: Choices;
 	/** The dialog that takes in a picture of theirs. */
 	importing: Child;
 }) {
@@ -433,7 +434,7 @@ export function ChoosePage({
 					</section>
 				)}
 				<Credits cards={[...(card === undefined ? [] : [card]), ...closest]} />
-				{canDraw && <WishDialog conceptId={concept.id} family={family} speaks={view.speaks} language={language} />}
+				{canDraw && <WishDialog conceptId={concept.id} choices={choices} speaks={view.speaks} language={language} />}
 				{importing}
 				<Poller view={view} language={language} />
 			</div>

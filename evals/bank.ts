@@ -10,6 +10,7 @@ import { Database } from "../src/db/database.ts";
 import {
 	batchOf,
 	type Candidate,
+	type Company,
 	candidatesOf,
 	isSuggestion,
 	keepScene,
@@ -29,6 +30,8 @@ export type Held = { needs: Patterns; never?: Patterns };
 /** A word that families type. */
 export type Word = Held & {
 	label: string;
+	/** Whom a person chose to be there, by their numbers in the family of a new bank. */
+	company?: Company;
 	/** What its picture may be called by someone who is not told the word: one is enough. Without any, it is not drawn. */
 	named?: string[];
 	/** What must be true of its picture. */

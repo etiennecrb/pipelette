@@ -242,14 +242,48 @@ test("a person reads their own clothes and people in a scene, never a word betwe
 	);
 });
 
-test("no name leaves the app in what a person asks for: whoever they name is described", () => {
+test("several people of a scene are each described once, then told apart, and the French has their names", () => {
 	const db = new Database(":memory:");
 	useStarterRecipe(db, BY, { adults: ADULTS, siblings: SIBLINGS });
-	const asked = askedOf(db, "Mamie donne un livre à Bébé, près de la mamie de Tonton");
-	assert.doesNotMatch(asked, /mamie|bébé|tonton/i);
-	assert.match(asked, /^\{adult_1\} donne un livre à \{sibling_2\}, près de la \(.+\) de \(.+\)$/);
+	const scene = "{Adult_2} holds {sibling_2}. {Adult_1} sits near {sibling_1}, and {adult_2} waves at {sibling_1}.";
+	keepWording(db, "fr", scene, "{Adult_2} porte {sibling_2}. {Adult_1} s’assoit près de {sibling_1}.");
+	assert.equal(sceneRead(db, "fr", scene), "Tonton porte Bébé. Mamie s’assoit près de Grand frère.");
+	const told = fillScene(scene, character);
+	const [mamie, tonton, brother, baby] = [...ADULTS, ...SIBLINGS].map(({ description }) => description);
+	assert.equal(
+		told,
+		`An adult (${tonton}) holds another child (${baby}). A second adult (${mamie}) sits near a third child (${brother}), ` +
+			"and the first adult waves at the third child.",
+	);
+	const prompt = picturePrompt(recipe, sceneOf("jouer", scene, true), "action");
+	assert.match(prompt, /Each adult the scene describes.*The other children the scene describes.*each of them once/s);
+	const alone = picturePrompt(recipe, sceneOf("jouer", "The child and {adult_1} play.", true), "action");
+	assert.match(alone, /The adult the scene describes/);
+	assert.doesNotMatch(alone, /each of them once/);
+});
+
+test("no name leaves the app in what a person asks for: whoever they name has a word of the app's own", () => {
+	const db = new Database(":memory:");
+	useStarterRecipe(db, BY, { adults: ADULTS, siblings: SIBLINGS });
+	assert.equal(
+		askedOf(db, "Mamie donne un livre à Bébé, près de la mamie de Tonton"),
+		"{adult_1} donne un livre à {sibling_2}, près de la {adult_1} de {adult_2}",
+	);
 	assert.doesNotMatch(askedOf(db, "MAMIE et bebe, puis {Tonton}"), /mamie|bebe|tonton/i, "whatever the accents");
 	assert.equal(askedOf(db, "Les bébés de la {forêt}"), "Les bébés de la forêt", "a longer word is another");
+	const then = { ...character, adults: ADULTS.slice(0, 1) };
+	assert.equal(
+		askedOf(db, "Tonton pousse Mamie", then),
+		`(${ADULTS[1]?.description}) pousse {adult_1}`,
+		"someone who was not of the family of a picture is described",
+	);
+});
+
+test("who is called by a longer name is never taken for someone else", () => {
+	const db = new Database(":memory:");
+	const adults = [...ADULTS, { id: 3, name: "Mamie Lou", description: "a woman with long red hair, blue dress" }];
+	useStarterRecipe(db, BY, { adults, siblings: SIBLINGS });
+	assert.equal(askedOf(db, "avec Mamie Lou et mamie"), "avec {adult_3} et {adult_1}");
 });
 
 test("a name that is a word too is someone's only with its capital letter", () => {

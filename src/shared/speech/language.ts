@@ -63,7 +63,7 @@ export type SpeechRules = {
 	links: ReadonlySet<string>;
 	/** What the live display writes over the two frames of an ordered phrase. */
 	frames: { first: string; second: string };
-	/** The cards that `text` asks for, after those of `before`, each once. */
+	/** The cards that `text` asks for, after those of `before`, which stay as they are, each once. */
 	lines(text: string, before?: readonly Line[]): Line[];
 	/** Some cards as one asks for them aloud, for a child who is a girl, a boy, or neither of these. */
 	asked(who: "she" | "he" | "they"): string;

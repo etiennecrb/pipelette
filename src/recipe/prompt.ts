@@ -35,31 +35,109 @@ export const PLACEHOLDERS = [
 	"{place}",
 ] as const;
 
-/** Who stands beside the child for the command line, before a family has said who they are. */
-const ANY_ADULT = "with short brown hair, in a plain grey jumper, black trousers and black shoes";
-
-/** Another child the family has not described, or no longer has. */
-const ANY_SIBLING = "with other hair and other clothes";
+/** The people of a family who are in a scene, by their numbers in the recipe. `undefined` is one nobody chose yet. */
+export type Cast = { [role in Role]: readonly (number | undefined)[] };
 
 /** Someone of the family in a scene: `{adult}` is any of the adults, `{adult_2}` the one of that number. */
 const relative = (role: Role) => new RegExp(`\\{(${role[0]})${role.slice(1)}(?:_(\\d+))?\\}`, "gi");
+/** The word a scene has for them, whose first letter is `first`. */
+const wordOf = (role: Role, id: number | undefined, first = role.charAt(0)) =>
+	`${first}${role.slice(1)}${id === undefined ? "" : `_${id}`}`;
+
+const numberOf = (id: string | undefined) => (id === undefined ? undefined : Number(id));
+/** `scene` with, for each number it has in `role`, the one that `to` gives. */
+const renamed = (role: Role, scene: string, to: (id: number | undefined) => number | undefined) =>
+	scene.replaceAll(relative(role), (_, first: string, id?: string) => `{${wordOf(role, to(numberOf(id)), first)}}`);
+
+/** Everyone who has that role in a scene, in the order it names them. */
+export const relativesIn = (role: Role, scene: string): Cast[Role] => [
+	...new Set([...scene.matchAll(relative(role))].map(([, , id]) => numberOf(id))),
+];
+
+export const castOf = (scene: string): Cast => ({
+	adult: relativesIn("adult", scene),
+	sibling: relativesIn("sibling", scene),
+});
+
+/** Whether several adults, or several other children, of the family are in a scene. */
+export const isCrowded = (scene: string): boolean => ROLES.some((role) => relativesIn(role, scene).length > 1);
 
 /** Whether `scene` has someone of that role, whoever it is. */
-export const hasRelative = (role: Role, scene: string): boolean => relative(role).test(scene);
+export const hasRelative = (role: Role, scene: string): boolean => relativesIn(role, scene).length > 0;
 
-/** The number of whoever has that role in a scene, once it is chosen. */
-export function relativeIn(role: Role, scene: string): number | undefined {
-	const found = [...scene.matchAll(relative(role))].find(([, , id]) => id !== undefined)?.[2];
-	return found === undefined ? undefined : Number(found);
+/**
+ * `scene` with the people of `ids` in that role. Those of `staying` who are there keep their place, and each of the others
+ * gives theirs to the first of `ids` who is not there yet.
+ */
+export function withRelatives(
+	role: Role,
+	scene: string,
+	ids: readonly number[],
+	staying: readonly number[] = ids,
+): string {
+	const there = relativesIn(role, scene);
+	const kept = there.filter((id) => id !== undefined && staying.includes(id));
+	const free = [...new Set(ids)].filter((id) => !kept.includes(id));
+	const now = new Map(there.map((id) => [id, kept.includes(id) ? id : (free.shift() ?? id)]));
+	return renamed(role, scene, (id) => now.get(id));
 }
 
-/** `scene` with number `id` in that role. */
-export const withRelative = (role: Role, scene: string, id: number): string =>
-	scene.replaceAll(relative(role), `{$1${role.slice(1)}_${id}}`);
+/**
+ * `scene` with no one chosen, as the writer reads and writes it: `{adult}` when there is one, or else `{adult_1}` for the
+ * first of `cast`, `{adult_2}` for the second. Without several there, they are those of the scene, as it names them.
+ */
+export const withAnyone = (scene: string, cast = castOf(scene)): string =>
+	ROLES.reduce((text, role) => {
+		const ids = cast[role].length > 1 ? cast[role] : relativesIn(role, text);
+		return renamed(role, text, (id) => (ids.length > 1 && ids.includes(id) ? ids.indexOf(id) + 1 : undefined));
+	}, scene);
 
-/** `scene` with no one chosen yet, as the writer writes it. */
-export const withAnyone = (scene: string): string =>
-	ROLES.reduce((text, role) => text.replaceAll(relative(role), `{$1${role.slice(1)}}`), scene);
+/** The way back: `scene` as the writer wrote it, with the people of `cast` in it. */
+export const withCast = (scene: string, cast: Cast): string =>
+	ROLES.reduce((text, role) => renamed(role, text, (rank = 1) => cast[role][rank - 1]), scene);
+
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"];
+/** How a scene speaks of the family: `look` is for someone they have not described, or no longer have. */
+const CALLED = {
+	// Who stands beside the child for the command line, before a family has said who they are.
+	adult: {
+		first: "an adult",
+		again: "the adult",
+		noun: "adult",
+		look: "with short brown hair, in a plain grey jumper, black trousers and black shoes",
+	},
+	sibling: {
+		first: "another child",
+		again: "the other child",
+		noun: "child",
+		look: "with other hair and other clothes",
+	},
+} as const satisfies Record<Role, object>;
+
+/** What a scene calls someone: whole, with their look, and then in short. */
+type Called = { whole: string; short: string };
+
+/**
+ * What a scene calls each of those it has in `role`. In short, they are told apart by their place among them, so that
+ * two adults are never taken for one. The child of the bank is the first of the children.
+ */
+function calledIn(scene: string, role: Role, character: Character): Map<string, Called> {
+	const there = relativesIn(role, scene);
+	const people = character[`${role}s`];
+	const { first, again, noun, look } = CALLED[role];
+	const free = people.filter(({ id }) => !there.includes(id));
+	return new Map(
+		there.map((id, at) => {
+			const ordinal = ORDINALS[role === "adult" ? at : at + 1] ?? "next";
+			// Any adult may take the place of one who left the family. Another child is another one.
+			const instead = id === undefined || role === "adult" ? free.shift() : undefined;
+			const { description } = people.find((one) => one.id === id) ?? instead ?? { description: look };
+			const named = at === 0 ? first : `${/^[aeiou]/.test(ordinal) ? "an" : "a"} ${ordinal} ${noun}`;
+			const short = there.length === 1 ? again : `the ${ordinal} ${noun}`;
+			return [wordOf(role, id), { whole: `${named} (${description})`, short }];
+		}),
+	);
+}
 
 /** `scene` with no article before someone of the family: "the {adult_1}", for "la maman", would be "the an adult". */
 const withoutArticle = (scene: string): string =>
@@ -79,20 +157,17 @@ export function fillScene(scene: string, character: Character): string {
 		...{ their, them, they: "the child" },
 		...{ top, bottom, shoes, pyjamas, coat, hat, gloves, sunsuit },
 	};
-	const [anyone] = character.adults;
-	const relatives: Record<string, (id: string | undefined) => string> = {
-		adult: (id) => {
-			const adult = character.adults.find((one) => String(one.id) === id) ?? anyone;
-			return `an adult (${adult?.description ?? ANY_ADULT})`;
-		},
-		sibling: (id) => {
-			const sibling = character.siblings.find((one) => String(one.id) === id || id === undefined);
-			return `another child (${sibling?.description ?? ANY_SIBLING})`;
-		},
+	const family = new Map(ROLES.flatMap((role) => [...calledIn(scene, role, character)]));
+	const met = new Set<Called>();
+	const callOf = (someone: Called): string => {
+		const known = met.has(someone);
+		met.add(someone);
+		return known ? someone.short : someone.whole;
 	};
 	return withoutArticle(scene).replaceAll(/\{(\w+)\}/g, (whole, name: string) => {
-		const [, role = "", id] = /^([a-z]+?)(?:_(\d+))?$/.exec(name.toLowerCase()) ?? [];
-		const value = Object.hasOwn(relatives, role) ? relatives[role]?.(id) : values[name.toLowerCase()];
+		const said = name.toLowerCase();
+		const someone = family.get(said);
+		const value = someone === undefined ? values[said] : callOf(someone);
 		if (value === undefined) {
 			return whole;
 		}
@@ -231,10 +306,31 @@ const SAME_CLOTHES =
 const SAME_ADULT =
 	"The adult the scene describes is of the child's family, and is the same person in every picture: exactly that hair " +
 	"and exactly those clothes, in those colours.";
+const SAME_ADULTS =
+	"Each adult the scene describes is of the child's family, and is the same person in every picture: exactly that hair " +
+	"and exactly those clothes, in those colours.";
 const SAME_SIBLING =
 	"The other child the scene describes is of the same family, and is the same in every picture: exactly that age, that " +
 	"hair and those clothes, fully dressed. That child is not the one of the reference picture: never the same face, " +
 	"hair or clothes, and a little less in view.";
+const SAME_SIBLINGS =
+	"The other children the scene describes are of the same family, and each is the same in every picture: exactly that " +
+	"age, that hair and those clothes, fully dressed. None of them is the child of the reference picture: never the same " +
+	"face, hair or clothes, and a little less in view.";
+/** Several people are easily drawn as one, or one of them twice. */
+const EACH_ONCE =
+	"Everyone the scene describes is there, each of them once, and is told from the others at a glance: nobody has the " +
+	"hair or the clothes of another.";
+
+/** What keeps the family of `scene` the same in every picture. */
+function familyRules(scene: string): string[] {
+	const [adults, siblings] = ROLES.map((role) => relativesIn(role, scene).length);
+	return [
+		...(adults === 0 ? [] : [adults === 1 ? SAME_ADULT : SAME_ADULTS]),
+		...(siblings === 0 ? [] : [siblings === 1 ? SAME_SIBLING : SAME_SIBLINGS]),
+		...(isCrowded(scene) ? [EACH_ONCE] : []),
+	];
+}
 
 /**
  * A body as it is at that age: some models draw a doll's head on it. Not one of the recipe's rules, which a version
@@ -333,10 +429,8 @@ export function picturePrompt(
 	const withChild = kind === "place" || kind === "object" ? HELPED_RULES[kind] : recipe.rules;
 	const rules = [
 		...(scene.withCharacter
-			? [withChild, SAME_CLOTHES]
+			? [withChild, SAME_CLOTHES, ...familyRules(scene.text)]
 			: [hasItsOwnPeople(scene) ? ITS_OWN_PEOPLE : NOBODY, ...PLACE_RULES]),
-		...(scene.withCharacter && hasRelative("adult", scene.text) ? [SAME_ADULT] : []),
-		...(scene.withCharacter && hasRelative("sibling", scene.text) ? [SAME_SIBLING] : []),
 		...(swimming ? [COVERED] : []),
 		// One drawn from a picture keeps what that picture shows.
 		...(!model && HAS_A_PICTURE.test(scene.text) ? [QUIET_PICTURE] : []),

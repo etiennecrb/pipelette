@@ -116,6 +116,19 @@
       ]
     },
     {
+      "label": "faire un pique-nique",
+      "company": { "adult": [1, 2] },
+      "needs": {
+        "both adults": "\\{adult_1[^]*\\{adult_2|\\{adult_2[^]*\\{adult_1",
+        "a meal on the ground": "\\b(?:blanket|rug|cloth|picnic)\\b"
+      },
+      "named": ["pique.nique"],
+      "seen": [
+        "The child is with two adults, a woman and a man, each of them there once",
+        "They have a meal on the ground, such as on a blanket"
+      ]
+    },
+    {
       "label": "tu es triste",
       "needs": {
         "a sad face": "\\beyebrows?\\b[^]*\\bmouth\\b|\\bmouth\\b[^]*\\beyebrows?\\b",

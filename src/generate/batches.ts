@@ -7,11 +7,14 @@ import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
 import type { Scene } from "../recipe/prompt.ts";
-import { addRecipe, type Character, currentRecipe, storedCharacter } from "../recipe/recipes.ts";
+import { addRecipe, type Character, currentRecipe, type Role, storedCharacter } from "../recipe/recipes.ts";
 import type { SpokenLanguage } from "../shared/speech/index.ts";
 import { type Checks, type Defect, failed, isFaulty } from "./checks.ts";
 
 export type SceneRow = Scene & { id: number; number: number; source: "starter" | "writer" | "person" | "tightened" };
+
+/** Whom a person chose to be with the child, by their numbers in the recipe, and where, by the name of the place. */
+export type Company = { [role in Role]?: readonly number[] } & { place?: string };
 
 export type Batch = {
 	id: number;
@@ -21,10 +24,8 @@ export type Batch = {
 	recipeVersion: number | null;
 	photoId: number | null;
 	parentId: number | null;
-	/** The adult chosen for its scenes, or `null` for each in turn. */
-	adult: number | null;
-	/** The other child chosen for them, or `null` for whom the words name. */
-	sibling: number | null;
+	/** Chosen for its scenes. Otherwise the adults take turns, and another child is there when the words name them. */
+	company: Company;
 	instruction: string | null;
 	/** What a person asked for in their own words: the whole picture, or a change to the one it starts from. */
 	asked: string | null;
@@ -124,9 +125,26 @@ export function keepScene(db: Database, conceptId: number, scene: Scene, source:
 }
 
 const BATCH = `SELECT id, concept_id AS conceptId, draft_id AS draftId, scene_id AS sceneId,
-	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, adult, sibling, instruction, asked,
+	recipe_version AS recipeVersion, photo_id AS photoId, parent_id AS parentId, company, instruction, asked,
 	model_id AS modelId, revised, wanted, state, problem
 	FROM batches`;
+type BatchRecord = Omit<Batch, "company"> & { company: string | null };
+const batchRow = ({ company, ...row }: BatchRecord): Batch => ({
+	...row,
+	company: company === null ? {} : (JSON.parse(company) as Company),
+});
+const batchRows = (db: Database, where: string, values = {}): Batch[] =>
+	db.all<BatchRecord>(`${BATCH} WHERE ${where}`, values).map(batchRow);
+
+/** `company` as a batch keeps it: `null` when nothing was chosen. */
+export function companyKept({ adult = [], sibling = [], place = "" }: Company): string | null {
+	const chosen = {
+		...(adult.length > 0 && { adult }),
+		...(sibling.length > 0 && { sibling }),
+		...(place !== "" && { place }),
+	};
+	return Object.keys(chosen).length === 0 ? null : JSON.stringify(chosen);
+}
 
 /** Whether a batch changes a picture that is there, rather than draw a scene. */
 export const isEdit = ({ instruction, modelId, asked }: Batch): boolean =>
@@ -139,22 +157,16 @@ const startsFromPicture = (batch: Batch): boolean => isEdit(batch) || batch.mode
 export const isRedrawn = (batch: Batch, { checks, round, sceneId }: Candidate): boolean =>
 	isFaulty(checks) && round === 1 && sceneId !== null && batch.conceptId !== null && !startsFromPicture(batch);
 
-export function batchOf(db: Database, id: number): Batch | undefined {
-	return db.get<Batch>(`${BATCH} WHERE id = :id`, { id });
-}
+export const batchOf = (db: Database, id: number): Batch | undefined => batchRows(db, "id = :id", { id })[0];
 
 /** A concept's batches, the latest first. */
-export function batchesOf(db: Database, conceptId: number): Batch[] {
-	return db.all<Batch>(`${BATCH} WHERE concept_id = :conceptId ORDER BY id DESC`, { conceptId });
-}
+export const batchesOf = (db: Database, conceptId: number): Batch[] =>
+	batchRows(db, "concept_id = :conceptId ORDER BY id DESC", { conceptId });
 
-export function draftBatches(db: Database, draftId: number): Batch[] {
-	return db.all<Batch>(`${BATCH} WHERE draft_id = :draftId ORDER BY id DESC`, { draftId });
-}
+export const draftBatches = (db: Database, draftId: number): Batch[] =>
+	batchRows(db, "draft_id = :draftId ORDER BY id DESC", { draftId });
 
-export function runningBatches(db: Database): Batch[] {
-	return db.all<Batch>(`${BATCH} WHERE state = 'running' ORDER BY id`);
-}
+export const runningBatches = (db: Database): Batch[] => batchRows(db, "state = 'running' ORDER BY id");
 
 const REPLACED = `EXISTS (SELECT 1 FROM candidates AS other
 	WHERE other.batch_id = candidates.batch_id AND other.place = candidates.place
@@ -209,9 +221,8 @@ export const suggestionOf = ([latest]: readonly Batch[]): Batch | undefined =>
 	latest !== undefined && isSuggestion(latest) ? latest : undefined;
 
 /** The batches of a concept that nobody is done with, the latest first. */
-export function openBatches(db: Database, conceptId: number): Batch[] {
-	return db.all<Batch>(`${BATCH} WHERE concept_id = :conceptId AND NOT ${CLOSED} ORDER BY id DESC`, { conceptId });
-}
+export const openBatches = (db: Database, conceptId: number): Batch[] =>
+	batchRows(db, `concept_id = :conceptId AND NOT ${CLOSED} ORDER BY id DESC`, { conceptId });
 
 /** How good a candidate looks to the reviewer: 0 for no flag, and one not checked comes after those. */
 function rank({ state, checks }: Candidate): number {

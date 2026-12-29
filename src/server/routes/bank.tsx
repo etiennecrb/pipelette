@@ -58,7 +58,7 @@ const FRESH_MS = 60 * 60 * 1000;
 
 export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): void {
 	const { db, harness } = services;
-	const { spoken, frameOf, recipeNow, openIdeas, starterView } = pagesOf(services);
+	const { spoken, frameOf, openIdeas, starterView, choicesFor } = pagesOf(services);
 
 	function cardAt(c: Context): Card {
 		const card = cardOf(db, pathId(c));
@@ -223,7 +223,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			more: harness.moreFor(card.conceptId),
 			canDraw: harness.images !== undefined,
 			speaks: services.providers.transcription !== undefined,
-			family: recipeNow().character,
+			choices: choicesFor(c, card),
 		};
 	}
 

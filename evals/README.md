@@ -4,9 +4,9 @@ Four parts of Pipelette depend on how good a model is, and on the words it is to
 
 | Eval | What it asks | What passes | Cost |
 | --- | --- | --- | --- |
-| [`reviewer`](#the-reviewer) | 34 pictures that were judged one by one, each looked at twice | It finds the fault of 85% of the bad ones, and flags 5% of the good ones at most | $0.14 |
-| [`writer`](#the-writer) | 12 words, 3 ideas each, and 6 changes to a picture, with nothing drawn | 90% of the ideas come, 90% of their scenes say all that the word needs, and 80% of the changes are made with the rest kept | $0.11 |
-| [`pictures`](#the-pictures) | 10 of those words, two of them without the child too, and the 6 changes, drawn | Someone who is not told the word finds 90% of them, 90% of what must be seen is there, 15% are flagged at most, and one of the two without the child at most is about somebody else | $0.28 |
+| [`reviewer`](#the-reviewer) | 36 pictures that were judged one by one, each looked at twice | It finds the fault of 85% of the bad ones, and flags 5% of the good ones at most | $0.15 |
+| [`writer`](#the-writer) | 13 words, 3 ideas each, and 6 changes to a picture, with nothing drawn | 90% of the ideas come, 90% of their scenes say all that the word needs, and 80% of the changes are made with the rest kept | $0.11 |
+| [`pictures`](#the-pictures) | 11 of those words, two of them without the child too, and the 6 changes, drawn | Someone who is not told the word finds 90% of them, 90% of what must be seen is there, 15% are flagged at most, and one of the two without the child at most is about somebody else | $0.30 |
 | [`matcher`](#the-matcher) | 69 phrases, twice each | No wrong card, and 70% of the cards found | $0.04 |
 
 [The framings](#the-framings) that the writer starts from were chosen by looking at pictures.
@@ -35,7 +35,7 @@ Something that goes wrong at home is a case that is missing here. Add it first a
 
 | What went wrong | Where it goes |
 | --- | --- |
-| A picture says something else than its word | `asked.json`, under `words`: what the scene must say (`needs`) and must not (`never`), what the picture may be called (`named`), and what must be seen in it (`seen`). `withoutChild` has a place drawn without the child too |
+| A picture says something else than its word | `asked.json`, under `words`: what the scene must say (`needs`) and must not (`never`), what the picture may be called (`named`), and what must be seen in it (`seen`). `withoutChild` has a place drawn without the child too, and `company` says whom a person chose to be there |
 | A change was not made, or took something else with it | `asked.json`, under `changes`: the picture there was, its scene, and what is asked of it |
 | A good picture was flagged, or a fault was not seen | The picture in `pictures/`, and a line in `reviewer.json` with the questions that find the fault, or none |
 | A phrase showed a wrong card, or none | A line in `matcher.json` |
@@ -60,19 +60,21 @@ What the models answered goes in `out/`, which git ignores. An answer that never
 
 It flags what is wrong with a picture, which is then drawn once more. A good picture flagged is a second drawing for nothing, and teaches the person who approves to skip what it says. A fault it misses is left to that person.
 
-`reviewer.json` has the pictures, the scene each was drawn from, and the questions that find its fault: one of them is enough. Many of the good ones look like bad ones, such as a hug that hides two hands, or a waiter behind a chair. Three of the bad ones are counted apart, since no model has found them: a third arm, small, in a shop, the strap of a shoe that is not joined to it, and a third foot, black, on the step of a bus. A person judged the first eight pictures. The 26 added on 2026-12-29 were judged by the coding agent that drew them: change a line where you see a picture otherwise.
-
-On 2026-12-29:
+`reviewer.json` has the pictures, the scene each was drawn from, and the questions that find its fault: one of them is enough. Many of the good ones look like bad ones, such as a hug that hides two hands, or a waiter behind a chair. Three of the bad ones are counted apart, since no model has found them: a third arm, small, in a shop, the strap of a shoe that is not joined to it, and a third foot, black, on the step of a bus. A person judged the first eight pictures. The 26 added on 2026-12-29, and the two with both parents added the day after, were judged by the coding agent that drew them: change a line where you see a picture otherwise.
 
 | Model, `reasoning` `low` | Bad pictures whose fault is found | Good pictures flagged | Half of the answers within | One look |
 | --- | --- | --- | --- | --- |
-| `mistral-5-flash`, the result kept | 28 of 30 | 0 of 30 | 11 s | $0.0021 |
+| `mistral-5-flash`, the result kept, on 2026-12-30 | 30 of 32 | 1 of 32 | 13 s | $0.0021 |
+| `mistral-5-flash`, on 2026-12-30, before the two with both parents, which does not pass | 29 of 30 | 2 of 30 | 13 s | $0.0022 |
+| `mistral-5-flash`, on 2026-12-29 | 28 of 30 | 0 of 30 | 11 s | $0.0021 |
 | `mistral-5-flash`, in the trials before | 58 of 60 | 0 of 114 | 14 s | $0.0021 |
 | `mistral-5-nano`, in the same trials | 54 of 60 | 1 of 114 | 9 s | $0.0012 |
 
-`mistral-5-nano` passes too, for a little over half the price, but lets three times as many faults through. So `mistral-5-flash` stays the documented example. What it missed is a diner cut in two by the edge of the picture.
+`mistral-5-nano` passes too, for a little over half the price, but lets three times as many faults through. So `mistral-5-flash` stays the documented example. What it missed is a diner cut in two by the edge of the picture, and once each a box under the feet and a third arm out of a coat.
 
-**It names every hand and every arm, and no foot.** The adult with three feet, drawn after the result kept, was not flagged in 5 looks. To have it name the feet too is a change of its words, to be measured.
+**The same request does not always get the same answer.** The run that does not pass was sent what the one of the day before was, request for request. It flagged two good pictures, each in one look of two: the clock of a station for its numbers, and a father whose short hair it took for the child's. The words that had changed, for several people of the family, went with none of its 34 pictures, so it said nothing of them. Two were added that they go with: both parents at a picnic, and a snack from which the mother is missing. All were then asked about once more, with the same words. It named the missing mother in both looks, and found nothing wrong with the picnic. The good picture it flagged is a child with a bear, for a third shoe that is not there. The three runs together flagged 3 of 92 good pictures, 3%.
+
+**It names every hand and every arm, and no foot.** The adult with three feet was not flagged in 9 looks. To have it name the feet too is a change of its words, to be measured.
 
 **A third arm is still what it misses first.** No result here lets a model approve a picture.
 
@@ -104,16 +106,19 @@ It makes the scenes, and a scene that leaves out what tells a word from another 
 
 `asked.json` has what families type. Each word has what its scene must say and must not, as regular expressions, such as a waiter or other people who eat for the restaurant. No scene may have a hand on a door, nor something under the feet. Each change has the same, for the scene as it is once changed. The words go through the harness as in the app, 3 ideas at a time, in a bank with nothing in it. For the words that the starter has, its own scene comes first: a test holds it to the same.
 
-On 2026-12-29:
+The picnic, for which a person chose both parents, came on 2026-12-30:
 
 | Model, `reasoning` `low` | Ideas that came | Scenes that say all | Changes made | Half of the words within | Cost |
 | --- | --- | --- | --- | --- | --- |
-| `mistral-5-flash`, the result kept | 29 of 32 | 29 of 29 | 6 of 6 | 24 s | $0.11 |
-| `mistral-5-nano` | 32 of 32 | 29 of 32 | 6 of 6 | 22 s | $0.05 |
+| `mistral-5-flash`, the result kept, on 2026-12-30 | 35 of 35 | 34 of 35 | 6 of 6 | 33 s | $0.11 |
+| `mistral-5-flash`, on 2026-12-29 | 29 of 32 | 29 of 29 | 6 of 6 | 24 s | $0.11 |
+| `mistral-5-nano`, on 2026-12-29 | 32 of 32 | 29 of 32 | 6 of 6 | 22 s | $0.05 |
+
+What the result kept has wrong is a foot on a stool, to put on a shoe. Both parents are in its three scenes of the picnic.
 
 `mistral-5-nano` passes too, for half the price. With the trials before, 93 of its 101 scenes said all, and 65 of 65 of `mistral-5-flash`'s. It left the other passengers out of a bus, for one, and put the child at a pool that it is told to leave empty. Three ideas with Muse cost about $0.044, of which $0.03 to draw them: `mistral-5-nano` as the writer and the reviewer would save $0.006. So `mistral-5-flash` stays the documented example here too.
 
-With the wording of the day before, 13 of 29 scenes said all that their word needs. A pattern reads words, and not what they mean: read what a run prints before you trust a low score, mend the pattern when the scene is right, and score it again with `--again`.
+With the wording of 2026-12-28, 13 of 29 scenes said all that their word needs. A pattern reads words, and not what they mean: read what a run prints before you trust a low score, mend the pattern when the scene is right, and score it again with `--again`.
 
 ### What was learned
 
@@ -135,16 +140,17 @@ Then someone who is told nothing looks at each picture: the reviewer's model, wi
 
 The first alone is not enough. Most of the pictures that were wrong were still named right: a train and a platform are enough for "la gare". What must be seen told them apart.
 
-On 2026-12-29, `muse-image-2.0` drew them from the scenes of `mistral-5-flash`, in two whole runs:
+`muse-image-2.0` drew them from the scenes of `mistral-5-flash`, in three whole runs:
 
 | | Pictures whose word was found | What must be seen, seen | Without the child, about somebody else | First tries flagged |
 | --- | --- | --- | --- | --- |
-| The result kept | 12 of 12 | 40 of 40 | 0 of 2 | 0 of 18 |
-| The run before | 9 of 10 | 35 of 35 | not asked | 1 of 16 |
+| The result kept, on 2026-12-30 | 13 of 13 | 42 of 42 | 0 of 2 | 0 of 19 |
+| The second run of 2026-12-29 | 12 of 12 | 40 of 40 | 0 of 2 | 0 of 18 |
+| The first run of 2026-12-29 | 9 of 10 | 35 of 35 | not asked | 1 of 16 |
 
-**The run kept has a fault that nobody flagged:** the adult who gets on the bus has three feet. It is now a case of [the reviewer's](#the-reviewer). In the run before, "partager son goûter" was called "gâteau" and "à table", and the picture flagged had a third arm, on a child who held a hand and pulled a suitcase. Drawn again, it was right.
+**A fault may be flagged by nobody:** in the second run of 2026-12-29, the adult who gets on the bus has three feet. It is now a case of [the reviewer's](#the-reviewer). In the first, "partager son goûter" was called "gâteau" and "à table", and the picture flagged had a third arm, on a child who held a hand and pulled a suitcase. Drawn again, it was right. The coding agent looked at each picture of the result kept and saw no fault: at the picnic, each parent is there once.
 
-Between the two, the restaurant, the station and the shop were drawn with the three ideas that a family chooses from:
+Between the two runs of 2026-12-29, the restaurant, the station and the shop were drawn with the three ideas that a family chooses from:
 
 | | Pictures with all that must be seen | Words found | First tries flagged |
 | --- | --- | --- | --- |
@@ -153,7 +159,7 @@ Between the two, the restaurant, the station and the shop were drawn with the th
 
 No person has marked these pictures yet.
 
-**Other people are welcome in a place, and none of them is its subject.** The scene calls them small, and the model drew children, who shop or take the train alone, and now and then someone in front. The request now says that they are part of the background, small because they are far from us, and mostly adults. In the run kept, the station has six adults and a boy, and the shop seven adults and two children, all of about one size.
+**Other people are welcome in a place, and none of them is its subject.** The scene calls them small, and the model drew children, who shop or take the train alone, and now and then someone in front. The request now says that they are part of the background, small because they are far from us, and mostly adults. In the second run of 2026-12-29, the station has six adults and a boy, and the shop seven adults and two children, all of about one size.
 
 Whether somebody is the subject was asked in four ways, once each, of 13 pictures there were already: nine of a place without the child, and four with the child and an adult in front.
 
@@ -254,6 +260,8 @@ Then the writer gave each scene in French too, and 6 more pictures were drawn, o
 **A house is not its rooms.** With the starter's house among the known places, a roof and a front door, the writer set 7 of 14 indoor scenes "in" it, and a sofa was drawn beside the façade. Told that a room is a place of its own, it did so in none of 28.
 
 **One goes to the toilet as to a place.** On 2026-12-29, `mistral-5-flash` at `low` was asked for the kind of ten phrases about the bathroom, one look each. The writer called the bath, the shower and "faire pipi" objects, since nobody is drawn there, and the assistant called four of the ten actions. Told that the bath, the shower and the toilet are places, both still missed "faire pipi", and the assistant called the potty a place. Told so of "what one does there", and that a potty is an object, both had all ten right: the towel stayed an object, and washing one's hands and swimming stayed actions.
+
+**Several people are all in the scene, where one says.** On 2026-12-29, `mistral-5-flash` at `low` was asked for the scenes of 8 cards with a made-up family of three adults and two other children: one of them with a bicycle, two in a bakery, up to five at a picnic, some in a chosen place. In 21 scenes it left nobody out, said where each one is and what their hands do, and kept to the place, so plain code had nobody to add. The longest had 922 characters of the 1,200 a scene may have. One of 22 requests got an answer of the wrong shape, and the card had one idea in the place of two. It cost $0.08. Nothing was drawn.
 
 ## The matcher
 

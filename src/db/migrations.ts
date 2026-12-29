@@ -234,4 +234,14 @@ export const MIGRATIONS: readonly string[] = [
 		'prendre (le) douche', '(se) doucher', 'toilettes', '(le) toilettes', 'aller aux toilettes', 'faire pipi', 'faire caca'
 	);
 	`,
+	`
+	-- Whom of the family a person chose for a batch, and where, as JSON: the numbers of the adults and of the other
+	-- children, and the name of the place. NULL: nothing was chosen. It takes the place of one adult and one child.
+	ALTER TABLE batches ADD COLUMN company TEXT;
+	UPDATE batches SET company = json_patch('{}', json_object(
+		'adult', json('[' || adult || ']'), 'sibling', json('[' || sibling || ']')
+	)) WHERE adult IS NOT NULL OR sibling IS NOT NULL;
+	ALTER TABLE batches DROP COLUMN adult;
+	ALTER TABLE batches DROP COLUMN sibling;
+	`,
 ];

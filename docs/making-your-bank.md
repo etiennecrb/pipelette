@@ -21,10 +21,10 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 **Family and places**, in the menu, has a page for each person and each place.
 
-- **Adults** are in a picture when your words name them, such as "un câlin à papi". When a scene needs an adult and you name none, the app takes one of them, each in turn. To choose one without a name, press **Describe a picture** and pick them under **Adult**.
+- **Adults** are in a picture when your words name them, such as "un câlin à papi", or when you choose them under **People**. When a scene needs an adult and you choose none, the app takes one of them, each in turn.
 - **Other children** are in a picture only when your words name them, or when you choose them. They are never at the pool, where your character is alone.
 - **The clothes** are chosen once, with the child: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the suit for the pool. They are then the same in every picture. Let each colour carry one idea, as the ready child does: green to go outside, pink for the cold, purple for the night, orange for the water.
-- **A place** keeps its look from the first time a picture shows it. Change it on **Places**, or describe your own kitchen or your own park there before any picture is drawn.
+- **A place** keeps its look from the first time a picture shows it. Change it on **Places**, or describe your own kitchen or your own park there before any picture is drawn. The app finds the place that suits your words, unless you choose one under **Place**.
 
 **Replace the character** changes nothing until you have chosen the portrait of the new one. Those you had before stay at the bottom of **Family**, and you can go back to any of them.
 
@@ -43,6 +43,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 The cards are listed as you go, and nothing is drawn before you have looked them over:
 
 - A new card shows its name, which is what you say to the child. Correct it there: "elle fait du toboggan au parc" is first the card "faire du toboggan".
+- **People** and **Place** say who is with your child in its pictures, several at once if you like, and where they happen. Whoever your words name is chosen already. Leave the rest as it is and the app decides.
 - What you have already is not drawn again: the card is there, with a button that opens it. A picture that comes with the app is added for nothing, and a card you removed comes back as it was.
 - The cross leaves a card out.
 
@@ -52,7 +53,7 @@ Each picture has its place on the page from the start, and says what is happenin
 
 A ring at the top of a large screen fills up as the day's budget is spent. The amounts are in **Settings**, under **Spending**.
 
-For a place or a thing, such as "la gare", some ideas show the child there, and at least one does not: a place is then drawn with the people one finds there, in the background, or with nobody when it is often empty. When a picture is about somebody, it is about your child. Choose the one your child understands.
+For a place or a thing, such as "la gare", some ideas show the child there, and at least one does not: a place is then drawn with the people one finds there, in the background, or with nobody when it is often empty. When you chose who is there, all of them show the child. When a picture is about somebody, it is about your child. Choose the one your child understands.
 
 A child is never drawn in the bath, on the toilet or undressed: the place or the object is drawn, with nobody. At the pool or the beach, the child wears a one-piece suit with short sleeves, from the neck to the knees. Only its colour can be chosen.
 
@@ -75,7 +76,7 @@ When none is right, the choices are under the pictures. What you ask for takes a
 
 - **Edit a detail**, on one picture: say it in your own words, such as "remove the lamp", "the bowl is blue" or "they are inside, and look at the tables", or select what is wrong. The rest of the picture stays the same, and the one you had is kept.
 - **Create 3 new pictures**: other ideas of the same thing, unlike those you have seen. Without a writer, or with a photo, it is **Create a new picture**: the same scene once more.
-- **Describe a picture**: say what you have in mind, and one new picture is drawn from it. The names of your family are understood.
+- **Describe a picture**: say what you have in mind, or only choose who is there and where, and one new picture is drawn from it. The names of your family are understood.
 - **Discard the card**: you want none of them, and the word waits no more.
 
 To crop a picture, open its card once it is in the bank: pinch or use the wheel to zoom, and drag it under the frame.

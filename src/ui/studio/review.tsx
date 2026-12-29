@@ -7,11 +7,11 @@ import { DEFECTS, type Defect, failed, type Question } from "../../generate/chec
 import { ASKED_MAX } from "../../generate/harness.ts";
 import type { Slot } from "../../generate/slots.ts";
 import { type Text, t } from "../../i18n.ts";
-import type { Family, Role } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { Choice, Dialog, Field, Warning } from "./layout.tsx";
+import { type Choices, CompanyFields } from "./company.tsx";
+import { Dialog, Field, Warning } from "./layout.tsx";
 import { SaidField } from "./speak.tsx";
 
 const DEFECT_TEXT = {
@@ -147,31 +147,16 @@ export function EditDialog({
 	);
 }
 
-/** Who may be with the child, as choices all in sight. `none` is when nobody was chosen in particular. */
-function WhoChips({ who: role, family, language }: { who: Role; family: Family; language: Language }) {
-	const people = family[`${role}s`];
-	return people.length === 0 ? null : (
-		<Choice
-			name={role}
-			label={t(language, role)}
-			options={[
-				{ value: "", label: t(language, "whoAuto") },
-				...people.map(({ id, name }) => ({ value: String(id), label: name })),
-			]}
-			chosen=""
-		/>
-	);
-}
-
 /** Draws the picture a person has in mind of a concept, from their own words. */
 export function WishDialog({
 	conceptId,
-	family,
+	choices,
 	speaks,
 	language,
 }: {
 	conceptId: number;
-	family: Family;
+	/** Whom and where it may show. */
+	choices: Choices;
 	/** Something can write down what one says. */
 	speaks: boolean;
 	language: Language;
@@ -191,13 +176,11 @@ export function WishDialog({
 							rows={3}
 							maxlength={ASKED_MAX}
 							placeholder={t(language, "wishExample")}
-							required
 							autofocus
 						/>
 					</SaidField>
 				</Field>
-				<WhoChips who="adult" family={family} language={language} />
-				<WhoChips who="sibling" family={family} language={language} />
+				<CompanyFields choices={choices} language={language} />
 				<footer>
 					<button class="btn" data-variant="outline" type="button" data-close>
 						{t(language, "cancel")}

@@ -4,8 +4,10 @@
 import { plain } from "../shared/language.ts";
 import type { Relative, Role } from "./recipes.ts";
 
-/** What one says of someone, and what their name or their look then says. In both languages, without accents. */
-const KIN: Record<Role, readonly { said: RegExp; are: RegExp }[]> = {
+/** What one says of someone, or of `all` such people, and what their name or their look then says. */
+type Kin = { said: RegExp; all?: RegExp; are: RegExp };
+/** In both languages, without accents. */
+const KIN: Record<Role, readonly Kin[]> = {
 	adult: [
 		{
 			said: /(?<!\b(?:grand|beau)[ -])\b(?:papa|pere|dad|daddy|father)\b/,
@@ -17,8 +19,8 @@ const KIN: Record<Role, readonly { said: RegExp; are: RegExp }[]> = {
 		},
 	],
 	sibling: [
-		{ said: /\b(?:frere|brother)\b/, are: /\b(?:garcon|frere|boy|brother)\b/ },
-		{ said: /\b(?:soeur|sister)\b/, are: /\b(?:fille|soeur|girl|sister)\b/ },
+		{ said: /\b(?:frere|brother)\b/, all: /\b(?:freres|brothers)\b/, are: /\b(?:garcon|frere|boy|brother)\b/ },
+		{ said: /\b(?:soeur|sister)\b/, all: /\b(?:soeurs|sisters)\b/, are: /\b(?:fille|soeur|girl|sister)\b/ },
 		{ said: /\b(?:bebe|baby)\b/, are: /\b(?:bebe|baby)\b/ },
 	],
 };
@@ -40,34 +42,38 @@ const THINGS =
 	/^(?:rose|rosie|violette?|olive|prune|cerise|marine?|ambre|amber|jade|perle|pearl|ruby|iris|lys|lily|daisy|poppy|marguerite|capucine|jasmine?|clementine|basile|pierre|ange|noel|aime|victoire|grace|hope|joy|faith|may|june|summer|autumn)$/;
 const isMeant = (said: string, name: string) => !THINGS.test(plain(name)) || /^\p{Lu}/u.test(said);
 
-/** Whether `text` says `name`. */
-export const isNamed = (text: string, name: string): boolean =>
+const isNamed = (text: string, name: string): boolean =>
 	[...text.normalize("NFD").matchAll(saidAs(name))].some(([said]) => isMeant(said, name));
 
-/** `text` with `first` where `name` is said first, and `next` wherever it is said again. */
-export function withoutName(text: string, name: string, first: string, next: string): string {
-	let count = 0;
-	const told = text.normalize("NFD").replaceAll(saidAs(name), (said) => {
-		if (!isMeant(said, name)) {
-			return said;
-		}
-		return count++ === 0 ? first : next;
-	});
-	return told.normalize("NFC");
-}
+/** `text` with the `word` of each of `people` wherever it says their name. Who is called "Mamie Lou" is not "Mamie". */
+export const withoutNamesOf = (text: string, people: readonly { name: string; word: string }[]): string =>
+	people
+		.toSorted((one, other) => other.name.length - one.name.length)
+		.reduce(
+			(told, { name, word }) =>
+				told.normalize("NFD").replaceAll(saidAs(name), (said) => (isMeant(said, name) ? word : said)),
+			text,
+		)
+		.normalize("NFC");
 
-/** The one of `people` that `words` mean, by name first. */
-export function meantBy(words: string, role: Role, people: readonly Relative[]): Relative | undefined {
-	const named = people.find(({ name }) => isNamed(words, name));
-	if (named !== undefined) {
+/** Those of `people` whom `words` mean, by name first. Of two brothers, "ton grand frère" is one who is `there` already. */
+export function meantBy(
+	words: string,
+	role: Role,
+	people: readonly Relative[],
+	there: readonly (number | undefined)[] = [],
+): Relative[] {
+	const named = people.filter(({ name }) => isNamed(words, name));
+	if (named.length > 0) {
 		return named;
 	}
 	const said = plain(words);
-	for (const kin of KIN[role].filter((one) => one.said.test(said))) {
-		const found = people.find(({ name, description }) => kin.are.test(plain(`${name} ${description}`)));
-		if (found !== undefined) {
+	const kin = KIN[role].flatMap((one) => {
+		const found = people.filter(({ name, description }) => one.are.test(plain(`${name} ${description}`)));
+		if (one.all?.test(said)) {
 			return found;
 		}
-	}
-	return undefined;
+		return one.said.test(said) ? (found.find(({ id }) => there.includes(id)) ?? found[0] ?? []) : [];
+	});
+	return [...new Set(kin)];
 }
