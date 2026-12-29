@@ -309,20 +309,47 @@ test("a picture is counted at what its provider says it used, not at the most it
 });
 
 test("an answer nobody can read is counted at what it cost, and one that never came at its highest", async () => {
-	const failing = (error: Error) => ({
-		...writer().provider,
-		highest: 0.5,
-		write: () => Promise.reject(error),
-	});
-	for (const [error, cost] of [
-		[new Unreadable("writer.example", 0.002), 0.002],
-		[new ProviderFailed("writer.example", "refused", "HTTP 400"), 0],
-		[new ProviderFailed("writer.example", "unknown", "TimeoutError"), 0.5],
+	for (const [error, cost, tries] of [
+		[new Unreadable("writer.example", 0.002), 0.004, 2],
+		[new ProviderFailed("writer.example", "refused", "HTTP 400"), 0, 1],
+		[new ProviderFailed("writer.example", "unknown", "TimeoutError"), 0.5, 1],
 	] as const) {
-		const { harness, spending } = bench({ images: images().provider, writer: failing(error) });
+		let asked = 0;
+		const write = () => {
+			asked++;
+			return Promise.reject(error);
+		};
+		const failing = { ...writer().provider, highest: 0.5, write };
+		const { harness, spending } = bench({ images: images().provider, writer: failing });
 		await harness.settled(harness.order({ label: "sauter", by: BY }));
-		assert.equal(spending.today(), cost, error.message);
+		assert.deepEqual([spending.today(), asked], [cost, tries], error.message);
 	}
+});
+
+test("a card goes on when the writer answers what nobody can read once, for any scene it is asked for", async () => {
+	const write = writer();
+	const once = <A extends unknown[], R>(answer: (...given: A) => Promise<R>) => {
+		let failed = false;
+		return async (...given: A): Promise<R> => {
+			if (!failed) {
+				failed = true;
+				throw new Unreadable("writer.example", 0.0001);
+			}
+			return await answer(...given);
+		};
+	};
+	const { write: first, others, tighten } = write.provider;
+	Object.assign(write.provider, { write: once(first), others: once(others), tighten: once(tighten) });
+	const { db, harness, logged } = bench({
+		images: images().provider,
+		reviewer: reviewer([checksBut("plausible")]).provider,
+		writer: write.provider,
+	});
+	const id = harness.order({ label: "sauter", by: BY });
+	await harness.settled(id);
+	assert.equal(states(candidatesOf(db, id)), "ready ready ready ready");
+	assert.deepEqual([write.asked.length, write.others.length, write.tightened.length], [1, 1, 1]);
+	assert.deepEqual(logged, []);
 });
 
 test("a batch that paused after a second drawing failed goes on to its end, and draws that idea no more", async () => {
@@ -1010,7 +1037,8 @@ test("the cost shown at the start includes a second drawing of each idea, and no
 		reviewer: reviewer(all).provider,
 		writer: writer().provider,
 	});
-	assert.ok(Math.abs(harness.highestCost(3) - (2 * 0.001 + 3 * (2 * 0.011 + 0.001))) < 1e-9);
+	// The writer is asked twice when nobody can read its answer.
+	assert.ok(Math.abs(harness.highestCost(3) - (2 * 0.002 + 3 * (2 * 0.011 + 0.002))) < 1e-9);
 	await harness.settled(harness.order({ label: "sauter", by: BY }));
 	assert.ok(spending.today() <= harness.highestCost());
 	assert.throws(() => harness.order({ label: "sauter", by: BY, wanted: 9 }), refusal("wrongCount"));
