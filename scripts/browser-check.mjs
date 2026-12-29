@@ -150,7 +150,7 @@ async function firstSteps() {
 	await page.waitForFunction(() => document.querySelector("[name=top]")?.value !== "");
 	await page.getByLabel("Haut", { exact: true }).fill("pull bleu");
 	await page.getByLabel("Bas", { exact: true }).fill("pantalon bleu");
-	await button("Créer 4 portraits").click();
+	await button("Créer 3 portraits").click();
 	await page.locator("[data-check]:not(:empty)").waitFor();
 	await shoot("02-start-own-child");
 	await page.goto("/studio/start");
@@ -660,14 +660,14 @@ async function family() {
 	await shoot("15-person");
 	await button("Enregistrer").click();
 	await page.waitForURL("**/studio/family");
-	await portray(looks, { create: "Créer 4 portraits", choose: "Choisir ce portrait" }, "15-portraits");
+	await portray(looks, { create: "Créer 3 portraits", choose: "Choisir ce portrait" }, "15-portraits");
 	await shoot("16-family");
 	await page.goto("/studio/places/new");
 	await page.getByLabel("Nom", { exact: true }).fill("Jardin");
 	await page.getByLabel("Description").fill("un jardin avec une clôture blanche et un grand pommier vert");
 	await button("Enregistrer").click();
 	await page.waitForURL("**/studio/places");
-	await portray("Jardin", { create: "Créer 4 images", choose: "Choisir cette image" }, "16-place-pictures");
+	await portray("Jardin", { create: "Créer 3 images", choose: "Choisir cette image" }, "16-place-pictures");
 	await shoot("17-places");
 
 	await page.goto("/studio/family/child");

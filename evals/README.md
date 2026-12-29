@@ -189,7 +189,7 @@ npm run evals:pictures -- --only "words,la gare" --ideas 3 --limit 0.1
 | `scenes` | 10 scenes of the starter, each beside the approved picture | The same child, the style, the proportions, everyone whole |
 | `feelings` | 5 feelings, whose scene the writer makes | The face, and what caused the feeling |
 | `objects` | 3 objects, whose scene the writer makes | The object, and no other word |
-| `child` | 4 portraits of a second, made-up child, then 3 scenes with them | Nothing of the starter's child |
+| `child` | 3 portraits of a second, made-up child, then 3 scenes with them | Nothing of the starter's child |
 
 ```bash
 npm run evals:pictures -- --only scenes,child --limit 0.4
@@ -210,7 +210,7 @@ Without `REVIEWER`, nothing is flagged, drawn again or scored. With no provider 
 - The mother stood behind the bicycle as straight as in her portrait, 3 times of 3. She now bends over the child, 3 times of 3.
 - The hug had the rest of the living room around it. It now has only what the scene names.
 
-That was 24 pictures, for $0.24. Then the app's own harness drew it all as a family would: four portraits of the mother who comes with the app, from a page that shows her, four pictures of a kitchen described in French, and with one of each, a cake, a soup with the little sister, the hens at the farm, whose picture was the one of its card, and a hug. The four portraits are the woman of that page, alone and whole. She is the same in the four scenes, the kitchen in the two that happen there, and the barn is the one of the card. The reviewer flagged none of the eight proposals, and one scene, which was drawn again. Four proposals took 12 seconds, and a scene drawn once half a minute. The 13 pictures cost $0.16, all included.
+That was 24 pictures, for $0.24. Then the app's own harness drew it all as a family would: four portraits of the mother who comes with the app, from a page that shows her, four pictures of a kitchen described in French, and with one of each, a cake, a soup with the little sister, the hens at the farm, whose picture was the one of its card, and a hug. The four portraits are the woman of that page, alone and whole. She is the same in the four scenes, the kitchen in the two that happen there, and the barn is the one of the card. The reviewer flagged none of the eight proposals, and one scene, which was drawn again. Four proposals took 12 seconds, and a scene drawn once half a minute. The 13 pictures cost $0.16, all included. The four portraits were nearly the same and any of the four kitchens would do, so the app now proposes three, for the child as well: as many as the ideas of a word.
 
 **One model picture does as well as three.** 18 pictures compared what to send for the style: three pictures of the starter with its child in them, or the portrait and one page with nobody. There was no difference to see, so the app sends the one page, which cannot lend its face to another child.
 

@@ -592,6 +592,8 @@ export function Portraits({
 	const { of = "person", name = t(language, "portrait"), shown: now } = about ?? {};
 	const { choose, keep, more } = PICTURE_TEXT[of];
 	const isAmong = slots.some((candidate) => candidate?.pictureId === now?.pictureId);
+	// The one they have is beside the others, to compare with.
+	const isBeside = now !== undefined && !isAmong;
 	const Keep = () => (
 		<a class="btn text-center" data-variant="outline" href={backTo(of, language).href}>
 			{t(language, keep)}
@@ -607,7 +609,9 @@ export function Portraits({
 			hx-swap={running ? "outerHTML" : undefined}
 		>
 			<Paused batch={batch} limit={limit} language={language} />
-			<div class={`grid grid-cols-2 gap-4 ${now === undefined || isAmong ? "lg:grid-cols-4" : "lg:grid-cols-5"}`}>
+			<div
+				class={`grid grid-cols-2 gap-4 ${slots.length + Number(isBeside) > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+			>
 				{slots.map((candidate) =>
 					candidate?.shown === undefined ? (
 						<div class="tile">
@@ -633,8 +637,7 @@ export function Portraits({
 						</div>
 					),
 				)}
-				{/* The one they have, to compare with. */}
-				{now !== undefined && !isAmong && (
+				{isBeside && (
 					<div class="tile grid content-start gap-2">
 						<PictureView shown={now} label={name} from="/studio" />
 						<Keep />
@@ -650,7 +653,7 @@ export function Portraits({
 					hx-disabled-elt="this"
 				>
 					<Icon name="redraw" />
-					{t(language, more, { count: batch.wanted })}
+					{t(language, more, { count: PROPOSALS })}
 				</button>
 			)}
 		</div>

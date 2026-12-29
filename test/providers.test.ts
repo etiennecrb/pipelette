@@ -217,7 +217,7 @@ test("the page of the app's book goes to the providers that take several picture
 		const { character, style } = currentRecipe(db) ?? assert.fail();
 		harness.propose({ character, style, by: BY });
 		await harness.idle();
-		assert.equal(sent.length, 6);
+		assert.equal(sent.length, 5);
 		return sent.slice(0, 3).map(({ url, body }) => {
 			const files = body instanceof FormData ? [...body].filter(([, value]) => value instanceof File) : [];
 			const text = body instanceof FormData ? String(body.get("prompt")) : JSON.stringify(body);

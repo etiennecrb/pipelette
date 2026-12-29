@@ -9,7 +9,7 @@ The first time, the studio asks for three things, in this order, and opens once 
 **Character.** The child in the pictures is an invented one, never yours: give a description or a drawing, never a photo.
 
 - **Ready-made character** comes with more than forty pictures that you can use at once.
-- **Custom character**: write a few words under **Quick description**, and press **Fill in the form** to have the rest written. Four portraits are drawn, and you choose one. Every picture is drawn from it.
+- **Custom character**: write a few words under **Quick description**, and press **Fill in the form** to have the rest written. Three portraits are drawn, and you choose one. Every picture is drawn from it.
 
 **Family.** One adult at least, whoever is with the child day to day: a parent, a grandparent, a nanny. Then other children if you like: a brother, a sister, a cousin. Two adults come with the ready pictures: keep them, change them or remove them.
 
@@ -21,7 +21,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 **Family and places**, in the menu, has a page for each person and each place.
 
-- **A portrait for each person, and a picture for each place.** Press **Create 4 portraits**, or **Create 4 pictures** for a place, and choose one. It then goes with every request that shows them, so they keep the same face, the same clothes and the same furniture from one picture to the next. Without it, the app has only your words, and each picture may differ a little.
+- **A portrait for each person, and a picture for each place.** Press **Create 3 portraits**, or **Create 3 pictures** for a place, and choose one. It then goes with every request that shows them, so they keep the same face, the same clothes and the same furniture from one picture to the next. Without it, the app has only your words, and each picture may differ a little.
 - **Adults** are in a picture when your words name them, such as "un câlin à papi", or when you choose them under **People**. When a scene needs an adult and you choose none, the app takes one of them, each in turn.
 - **Other children** are in a picture only when your words name them, or when you choose them. They are never at the pool, where your character is alone.
 - **The clothes** are chosen once, with the child: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the suit for the pool. They are then the same in every picture. Let each colour carry one idea, as the ready child does: green to go outside, pink for the cold, purple for the night, orange for the water.
