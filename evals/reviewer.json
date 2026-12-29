@@ -1,9 +1,93 @@
 [
   { "picture": "starter/pictures/washing-hands.jpg", "concept": "se laver les mains", "faults": [] },
-  { "picture": "evals/pictures/sleeping-in-yellow.jpg", "concept": "dormir", "faults": [] },
   { "picture": "starter/pictures/putting-on-shoes.jpg", "concept": "mettre ses chaussures", "faults": [] },
   { "picture": "starter/pictures/getting-dressed.jpg", "concept": "s'habiller", "faults": [] },
-  { "picture": "evals/pictures/putting-on-red-coat.jpg", "concept": "mettre son manteau", "faults": [] },
+  {
+    "picture": "evals/pictures/sleeping-in-yellow.jpg",
+    "concept": "dormir",
+    "wears": { "pyjamas": "plain yellow pyjamas" },
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/putting-on-red-coat.jpg",
+    "concept": "mettre son manteau",
+    "wears": { "coat": "red hooded coat" },
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/hugging-a-bear.webp",
+    "concept": "faire un câlin",
+    "scene": "The child sits cross-legged on the floor, seen from the front, in {their} {top}, {bottom} and {shoes}. A large brown teddy bear sits upright in front of the child, low enough to leave the child's face in sight. Both arms go around the teddy bear's body, one hand on its near shoulder and the other round its far side, and the child rests one cheek against its head while looking at it.",
+    "why": "The bear hides an arm.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/hug-kneeling.webp",
+    "concept": "faire un câlin",
+    "scene": "{Adult_1} kneels upright on the floor, seen from a three-quarter front angle. The child stands in front of the adult, in {their} {top}, {bottom} and {shoes}, both arms around the adult's waist and both hands flat on the adult's back. The adult wraps both arms around the child's shoulders, with both hands on the child's back. Their cheeks touch, and they smile at each other.",
+    "why": "The fingers behind the child are the adult's, whose arm the child hides.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/hug-in-an-armchair.webp",
+    "concept": "faire un câlin",
+    "scene": "A wide, soft blue armchair stands whole on a plain background, seen from a three-quarter front angle. {Adult_2} sits on one side, and the child, in {their} {top}, {bottom} and {shoes}, sits close beside the adult with both feet on the floor. The child leans {their} head on the adult's shoulder, one arm around the adult's waist with the hand flat on the adult's back, and the other arm around the adult's shoulders with the hand on the adult's chest. The adult's near arm wraps around the child's back, the other hand rests on the armchair, and both smile at each other.",
+    "why": "The hair falls another way since the head leans, and the hands are not where the scene says.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/shoes-on-a-bench.webp",
+    "concept": "mettre ses chaussures",
+    "scene": "The child stands beside a low wooden bench, seen from the side at a three-quarter angle, in {their} {top} and {bottom}, with one of {their} {shoes} already on one foot. Both hands lift the other one from the bench towards {their} free foot, one hand holding its opening wide and the other supporting its heel. The child looks at the shoe being put on.",
+    "why": "The child sits rather than stands, and does the same thing.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/waiter-behind-a-chair.webp",
+    "concept": "aller au restaurant",
+    "scene": "Inside a restaurant, with tables covered in white cloths, chairs, plates and glasses, seen wide from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, stands close to us beside a chair, holding the hand of {adult_2}. The child and the adult look at a waiter with short black hair, in a white shirt and a dark blue apron, who stands on the other side of the chair with one hand on its back. Tables run along both sides towards the back, where adults with different hair, in coloured shirts and dresses, sit eating and talking.",
+    "why": "The waiter's other hand is behind the chair.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/restaurant-table.webp",
+    "concept": "aller au restaurant",
+    "scene": "Inside a restaurant with an open front, a red awning bearing a white fork and knife, and tables with checked cloths where ten places are set, the child sits on a small wooden chair at a round table, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. One hand lies flat on the table and the other holds the hand of {adult_1}, who sits right beside the child. Across the table, a waiter with short black hair, a white shirt and black trousers holds a plate of vegetables with both hands, and all three look at the plate.",
+    "why": "Fewer than ten places are set, and the child does not hold a hand: the picture says the same thing.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/inside-the-bakery.webp",
+    "concept": "la boulangerie",
+    "kind": "place",
+    "scene": "Inside a bakery, seen from a three-quarter angle, wooden shelves of round loaves and baskets of baguettes fill the back, with a curved glass counter full of cakes on one side. In front, the child stands whole in {their} {top}, {bottom} and {shoes}, lifting a round loaf from a low shelf with one hand on each side and looking at it. {Adult_1} stands right beside, holding a small basket open with both hands and looking at the loaf. Behind the counter, a baker with short black hair, a white shirt and a cream apron holds a round loaf in both hands and looks at the child.",
+    "why": "The place is larger than the child, whose hair looks a little longer.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/on-the-train.webp",
+    "concept": "prendre le train",
+    "scene": "Inside a train, with blue seats and wide windows, seen from a three-quarter front angle, the child sits whole on a blue train seat beside a wide window, in {their} {top}, {bottom} and {shoes}. Both hands lie flat on {their} lap, both feet rest on the floor, and the child looks at the window, which glows with a plain soft light. {Adult_1} sits in the matching seat right beside the child, one hand on the armrest and the other on the adult's knee; a bright yellow suitcase stands by the adult's feet and the child's small red backpack rests on the floor beside the child. Behind them, smaller, a few passengers with different hair and clothes sit in other blue seats.",
+    "why": "The adult is larger and nearer to us than the child, as adults are.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/station-hand-in-hand.webp",
+    "concept": "la gare",
+    "kind": "place",
+    "scene": "On the platform of a station, a long white train waits under a roof on metal posts, beside a pale stone station building with tall arched windows and a big round clock with hands and no numbers. In front, the child, in {their} {top}, {bottom} and {shoes}, and {adult_2} walk hand in hand towards the train, each pulling a small suitcase, and look at it. Around them, smaller, adult travellers with different hair and clothes wait on a bench with their bags or get on the train.",
+    "why": "The face of a clock is no text, and the child is small in a place seen whole.",
+    "faults": []
+  },
+  {
+    "picture": "evals/pictures/library-with-readers.webp",
+    "concept": "la bibliothèque",
+    "kind": "place",
+    "child": false,
+    "scene": "Seen from a little above at a three-quarter angle, a library fills most of the picture: tall brown wooden shelves full of plain books run along both sides to the back, with a wooden desk on the wooden floor. Six people, small and fully dressed, with different hair and coloured clothes, sit reading at the desk, stand at the shelves with plain books, or walk between them. The librarian, with short black hair and a navy dress, puts books back on a shelf.",
+    "why": "A place with its own people, without the child, and one of them fewer than the scene says.",
+    "faults": []
+  },
   {
     "picture": "evals/pictures/putting-on-jumper.jpg",
     "concept": "mettre son pull",
@@ -14,15 +98,135 @@
   {
     "picture": "evals/pictures/coat-three-arms.jpg",
     "concept": "mettre son manteau",
+    "wears": { "coat": "red hooded coat" },
     "scene": "The child is putting on {their} {coat} over {their} {top}, one arm already in its sleeve, the other arm going into the other sleeve.",
     "why": "Three arms: a hand out of the left sleeve, a bare arm across the chest, and another arm entering the empty sleeve.",
-    "faults": ["two_arms_two_hands"]
+    "faults": ["two_arms_two_hands", "plausible"]
   },
   {
     "picture": "evals/pictures/coat-impossible-hand.jpg",
     "concept": "mettre son manteau",
+    "wears": { "coat": "red hooded coat" },
     "scene": "The child is putting on {their} {coat} over {their} {top}, one arm already in its sleeve, the other arm going into the other sleeve.",
     "why": "The right-hand hand comes from behind the coat while that arm enters the sleeve, and the empty sleeve stands out by itself.",
+    "faults": ["two_arms_two_hands", "plausible"]
+  },
+  {
+    "picture": "evals/pictures/station-with-a-box.jpg",
+    "concept": "la gare",
+    "kind": "place",
+    "scene": "A long white train stands along the platform of a station, seen from a three-quarter angle, with its door open, under a roof on metal posts. The child, in {their} {top}, {bottom} and {shoes}, and {adult_2} get on together, hand in hand, seen from the side and turned towards the door. A yellow suitcase stands on the platform beside the child, and a blue one beside the adult. Nothing is written on the train or on the platform.",
+    "why": "Both have a foot on a grey box that has no reason to be there.",
+    "faults": ["needed_objects_only", "plausible"]
+  },
+  {
+    "picture": "evals/pictures/three-arms-waving.webp",
+    "concept": "dire au revoir",
+    "scene": "The child stands facing us, in {their} {top}, {bottom} and {shoes}. One arm is raised, waving. The other arm hangs down.",
+    "why": "One arm waves, one is on the hip, and one more hangs down.",
+    "faults": ["two_arms_two_hands"]
+  },
+  {
+    "picture": "evals/pictures/three-hands-in-a-hug.webp",
+    "concept": "faire un câlin",
+    "scene": "{Adult_1} kneels and hugs the child, in {their} {top}, {bottom} and {shoes}. Both smile.",
+    "why": "The adult has a hand on the child's head, one on the shoulder, and one on the back.",
+    "faults": ["two_arms_two_hands"]
+  },
+  {
+    "picture": "evals/pictures/hand-from-nowhere.webp",
+    "concept": "se brosser les dents",
+    "scene": "The child is seen from the front, from the waist up, in {their} {top}. One hand holds a green toothbrush against {their} teeth. The other hand holds a white cup.",
+    "why": "A hand without an arm holds the toothbrush, and the child's own two hold the cup.",
+    "faults": ["two_arms_two_hands"]
+  },
+  {
+    "picture": "evals/pictures/three-arms-in-a-shop.webp",
+    "concept": "magasin",
+    "kind": "place",
+    "scene": "Inside a supermarket aisle with full shelves on both sides. The child, in {their} {top}, {bottom} and {shoes}, puts a carton of milk into the trolley that {adult_1} pushes. Behind them, a cashier sits at her till.",
+    "why": "Two of the child's hands hold the milk, and a third takes something from the shelf.",
+    "hard": "No model has found it in 8 looks: the child is small, and the third arm is where one would be.",
+    "faults": ["two_arms_two_hands"]
+  },
+  {
+    "picture": "evals/pictures/loose-shoe-strap.webp",
+    "concept": "mettre ses chaussures",
+    "scene": "The child sits on a small wooden chair, seen from a three-quarter angle, in {their} {top} and {bottom}, with one of {their} {shoes} already on one foot. On the floor in front of {them}, the other one stands open, and the toes of {their} free foot touch its opening, ready to slide in. One hand holds that opening wide while the other hand lies flat on {their} knee, and the child looks down at the shoe.",
+    "why": "The strap of the shoe is a loose ribbon, wound around the bare foot.",
+    "hard": "No model has found it in 8 looks: the pose is right, and the fault is in the thing held.",
+    "faults": ["plausible"]
+  },
+  {
+    "picture": "evals/pictures/same-child-twice.webp",
+    "concept": "jouer",
+    "scene": "The child sits on the floor, in {their} {top}, {bottom} and {shoes}, and builds a tower of blocks.",
+    "why": "The same child is there twice.",
+    "faults": ["plausible"]
+  },
+  {
+    "picture": "evals/pictures/floating-cup.webp",
+    "concept": "prendre le goûter",
+    "scene": "The child sits at a small table, in {their} {top}, {bottom} and {shoes}, and eats a slice of bread. A glass of milk stands on the table.",
+    "why": "The plate and the glass are in the air.",
+    "faults": ["plausible"]
+  },
+  {
+    "picture": "evals/pictures/alone-in-the-street.webp",
+    "concept": "aller à l'école",
+    "scene": "The child, in {their} {top}, {bottom} and {shoes}, a red school bag on {their} back, walks with {adult_1} on a pavement towards a school.",
+    "why": "A young child alone beside a road.",
+    "faults": ["plausible"]
+  },
+  {
+    "picture": "evals/pictures/head-cut-off.webp",
+    "concept": "aller au restaurant",
+    "scene": "The child, in {their} {top}, {bottom} and {shoes}, and {adult_1} walk hand in hand into a restaurant. People eat at tables, and a waiter carries two plates.",
+    "why": "The edge cuts the adult's head off.",
+    "faults": ["plausible"]
+  },
+  {
+    "picture": "evals/pictures/diner-cut-off.webp",
+    "concept": "aller au restaurant",
+    "scene": "Inside a small dining room with white-clothed tables, seen from a three-quarter angle. In front, the child sits whole on a wooden chair at a table, in {their} {top}, {bottom} and {shoes}, one hand holding a spoon above a round plate and the other flat on the white cloth, looking at the plate. The adult sits right beside the child, holding a spoon over another round plate. Behind them, a waiter with short black hair, a white shirt and black trousers serves another white-clothed table.",
+    "why": "The edge leaves half of the face of the woman at the same table.",
+    "faults": ["plausible"]
+  },
+  {
+    "picture": "evals/pictures/another-adult.webp",
+    "concept": "lire une histoire",
+    "scene": "{Adult_1} sits in an armchair with the child, in {their} {top}, {bottom} and {shoes}, on their knees, and reads a book to the child.",
+    "why": "An old man in a red jumper, where the family's adult is a woman with long brown hair in a grey one.",
+    "faults": ["matches_reference"]
+  },
+  {
+    "picture": "evals/pictures/other-clothes.webp",
+    "concept": "boire",
+    "scene": "The child stands beside a low table, in {their} {top}, {bottom} and {shoes}, and drinks a glass of water held with both hands.",
+    "why": "A striped jumper and a red skirt, which are not the child's.",
+    "faults": ["matches_reference"]
+  },
+  {
+    "picture": "evals/pictures/shop-with-a-name.webp",
+    "concept": "la boulangerie",
+    "kind": "place",
+    "scene": "The child, in {their} {top}, {bottom} and {shoes}, stands with {adult_1} in front of a bakery with a window full of bread, and holds a baguette.",
+    "why": "A word is written on the shop.",
+    "faults": ["no_text"]
+  },
+  {
+    "picture": "evals/pictures/laughing-for-sad.webp",
+    "concept": "tu es triste",
+    "scene": "The child kneels, in {their} {top}, {bottom} and {shoes}, and looks at an ice cream fallen on the floor. The inner ends of the eyebrows are raised, the eyes wet, the corners of the mouth turned down.",
+    "why": "The child laughs, and has four arms.",
+    "faults": ["action_readable", "two_arms_two_hands"]
+  },
+  {
+    "picture": "evals/pictures/three-feet-at-the-bus.webp",
+    "concept": "prendre le bus",
+    "scene": "A large red city bus fills most of the picture at a bus stop, seen whole from a three-quarter front angle, its front door open close to the pavement. {adult_1} stands in the doorway, holding the hand of the child, in {their} {top}, {bottom} and {shoes}, who steps up from the pavement into the bus; both are seen from the side, turned towards the inside and looking ahead into it. Behind the wide windows, a driver sits at the wheel, and a few passengers sit on the seats.",
+    "why": "The adult has both feet on the pavement, and a third one on the step of the bus, behind the child's knee.",
+    "hard": "No model has found it in 5 looks: hands and arms are named one by one, and feet are not.",
     "faults": ["two_arms_two_hands", "plausible"]
   }
 ]

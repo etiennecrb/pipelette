@@ -14,7 +14,7 @@ Pipelette is a self-hosted picture bank for a young child: an adult makes and ap
 - `src/live/`: from sound to cards. `src/shared/`: what both halves use, `speech/` with one module per language included.
 - `src/db/`: the database and its migrations. `src/cli/`: `doctor`, `generate`, `backup`.
 - `src/server/`: HTTP, sign-in, and the routes of each half. `src/ui/`: the pages. `public/app/`: the browser's scripts. `styles/`: the theme.
-- `starter/`: the starter character, its pictures, and the list of concepts. `evals/`: the evals of the reviewer, the matcher and the pictures, run by hand.
+- `starter/`: the starter character, its pictures, and the list of concepts. `evals/`: what measures the reviewer, the writer, the matcher and the pictures. They are billed, and run by hand.
 - `docs/`: for the person who hosts it. `docker/` and `compose.yaml`: how.
 
 ## Commands
@@ -32,6 +32,7 @@ npm run check:browser   # the whole app in a browser, on the fakes; pictures of 
 npm run doctor          # reads the settings and tries each provider
 npm run generate -- "se brosser les dents" --n 4 --starter
 npm run backup -- /tmp/copy.sqlite
+npm run evals           # what each eval last said, and which is due, for nothing
 ```
 
 The image, with Docker:
@@ -92,6 +93,8 @@ bash -c 'set -m; dir=$(mktemp -d /tmp/pipelette-agent.XXXXXX); DATA_DIR=$dir POR
 - A change a person sees is tried in a browser, at desktop width and at 390 px, and its pictures are looked at.
 - `docs/` changes with a button, a command, a setting or a limit it names, and [docs/your-data.md](docs/your-data.md) with anything that leaves the machine. `ARCHITECTURE.md` changes with a decision, `README.md` only with what Pipelette is.
 - A default of the harness, such as the number of pictures or the reviewer's model, changes only for a result measured in `evals/`.
+- A change to what a model is told is measured: `npm test` fails until the eval it names was run with `--keep`. An eval is billed, so say first what it costs, set `--limit`, and make the wording final before: `--again` scores the last answers once more for nothing. See [evals/README.md](evals/README.md).
+- A picture that came out wrong becomes a case of an eval, with made-up people, before what caused it is mended.
 
 ## Data and writing
 

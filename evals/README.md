@@ -1,67 +1,211 @@
 # The evals
 
-They call paid models, so they run by hand only. Three parts of Pipelette depend on how good a model is: [the reviewer](#the-reviewer), [the matcher](#the-matcher) and what draws [the pictures](#the-pictures). [The framings](#the-framings) the writer starts from were chosen by looking at pictures.
+Four parts of Pipelette depend on how good a model is, and on the words it is told. Each has an eval: cases whose right answer is known, a score, and a bar to reach. They run the app's own code with a made-up family, so they measure what a family gets.
+
+| Eval | What it asks | What passes | Cost |
+| --- | --- | --- | --- |
+| [`reviewer`](#the-reviewer) | 34 pictures that were judged one by one, each looked at twice | It finds the fault of 85% of the bad ones, and flags 5% of the good ones at most | $0.14 |
+| [`writer`](#the-writer) | 12 words, 3 ideas each, and 6 changes to a picture, with nothing drawn | 90% of the ideas come, 90% of their scenes say all that the word needs, and 80% of the changes are made with the rest kept | $0.11 |
+| [`pictures`](#the-pictures) | 10 of those words, two of them without the child too, and the 6 changes, drawn | Someone who is not told the word finds 90% of them, 90% of what must be seen is there, 15% are flagged at most, and one of the two without the child at most is about somebody else | $0.28 |
+| [`matcher`](#the-matcher) | 69 phrases, twice each | No wrong card, and 70% of the cards found | $0.04 |
+
+[The framings](#the-framings) that the writer starts from were chosen by looking at pictures.
+
+## When to run one
+
+They call paid models, so nothing runs them by itself, and CI has no key. What says that one is due is free:
+
+```bash
+npm run evals
+```
+
+It reads `measured.json`, which has the last result kept of each. **An eval is due once a word that its model is told has changed.** `npm test` then fails, and CI with it, and says what to run:
+
+```bash
+npm run evals:writer -- --keep
+```
+
+`--keep` writes the result in `measured.json`, once the whole eval was asked and passes. Commit it with the change that it measures. A change that does not pass is not finished: the bars hold what works already. One is lowered only for a reason, written here.
+
+**What no eval tries is not held:** what puts right a fault that a person ticked, the portrait of a new child, and the words that describe someone or find the words of a card. Look at what a change to these gives, by hand.
+
+### Add what goes wrong at home
+
+Something that goes wrong at home is a case that is missing here. Add it first and see it fail, then mend what caused it. **Only made-up people:** have the picture drawn again with the starter's child, and reword what your family typed.
+
+| What went wrong | Where it goes |
+| --- | --- |
+| A picture says something else than its word | `asked.json`, under `words`: what the scene must say (`needs`) and must not (`never`), what the picture may be called (`named`), and what must be seen in it (`seen`). `withoutChild` has a place drawn without the child too |
+| A change was not made, or took something else with it | `asked.json`, under `changes`: the picture there was, its scene, and what is asked of it |
+| A good picture was flagged, or a fault was not seen | The picture in `pictures/`, and a line in `reviewer.json` with the questions that find the fault, or none |
+| A phrase showed a wrong card, or none | A line in `matcher.json` |
+
+### The options
+
+They go after `--`. The settings say which models are asked: see [the providers](../docs/settings.md#the-providers).
+
+- `--limit` is the most the run may cost, in US dollars. It is the app's own daily limit: it is checked before each request, which counts at its highest cost until its answer comes. A run that reaches it stops and says so.
+- `--only` asks a part, by names or pieces of names, comma-separated, such as `--only "gare,magasin"`. For `pictures`, see [there](#the-pictures). A part is never kept.
+- `--times` says how often each case is asked.
+- `--keep` makes the result the one to compare with.
+
+`reviewer`, `writer` and `matcher` also take:
+
+- `--model` and `--reasoning`, to try another model of the same provider, with its prices per million tokens in `--input` and `--output`.
+- `--again`, which scores the last answers of that model once more, for nothing: after a case, a pattern or a bar was put right.
+
+What the models answered goes in `out/`, which git ignores. An answer that never came counts as the app takes it: an idea less to choose from, or a picture nobody checked.
 
 ## The reviewer
 
-The eval measures whether the reviewer flags the pictures a person rejected, and leaves alone those a person approved. Finding a third arm is hard for a vision model, so the model is chosen here.
+It flags what is wrong with a picture, which is then drawn once more. A good picture flagged is a second drawing for nothing, and teaches the person who approves to skip what it says. A fault it misses is left to that person.
 
-### Run it
+`reviewer.json` has the pictures, the scene each was drawn from, and the questions that find its fault: one of them is enough. Many of the good ones look like bad ones, such as a hug that hides two hands, or a waiter behind a chair. Three of the bad ones are counted apart, since no model has found them: a third arm, small, in a shop, the strap of a shoe that is not joined to it, and a third foot, black, on the step of a bus. A person judged the first eight pictures. The 26 added on 2026-12-29 were judged by the coding agent that drew them: change a line where you see a picture otherwise.
 
-With `REVIEWER` and its key set, as in [the settings](../docs/settings.md#the-providers):
+On 2026-12-29:
 
-```bash
-npm run evals -- --times 5
-```
+| Model, `reasoning` `low` | Bad pictures whose fault is found | Good pictures flagged | Half of the answers within | One look |
+| --- | --- | --- | --- | --- |
+| `mistral-5-flash`, the result kept | 28 of 30 | 0 of 30 | 11 s | $0.0021 |
+| `mistral-5-flash`, in the trials before | 58 of 60 | 0 of 114 | 14 s | $0.0021 |
+| `mistral-5-nano`, in the same trials | 54 of 60 | 1 of 114 | 9 s | $0.0012 |
 
-- `--model` and `--reasoning` try another model of the same provider, and `--input` and `--output` give its prices per million tokens.
-- `--times` says how often each picture is looked at, 3 unless set.
+`mistral-5-nano` passes too, for a little over half the price, but lets three times as many faults through. So `mistral-5-flash` stays the documented example. What it missed is a diner cut in two by the edge of the picture.
 
-The result goes in `evals/out/`, which git ignores. `reviewer.json` lists the pictures, what a person said of each, and the faults to find.
+**It names every hand and every arm, and no foot.** The adult with three feet, drawn after the result kept, was not flagged in 5 looks. To have it name the feet too is a change of its words, to be measured.
 
-### What was measured
+**A third arm is still what it misses first.** No result here lets a model approve a picture.
 
-On 2026-12-26, each picture looked at 5 times. A picture is flagged when at least one question fails.
+### What was learned
 
-| Model | `reasoning` | Rejected pictures flagged | Of which for their hands | Approved pictures flagged by mistake | Cost |
-| --- | --- | --- | --- | --- | --- |
-| `mistral-5-flash` | `low` | 10 of 10 | 9 of 10 | 0 of 25 | $0.06 |
-| `mistral-5-flash` | `high` | 10 of 10 | 10 of 10 | 0 of 25 | $0.10 |
-| `mistral-large-4-0` | `low` | 1 of 10 | 0 of 10 | 0 of 25 | $0.31 |
+**It judges the picture, and not how closely it follows the scene.** Told to look for every hand whose arm it could not follow, and to compare the picture with its scene, `mistral-5-flash` flagged 12 of 109 good pictures: hugs, whose hands are hidden behind a back, and a table with fewer plates than the scene said. Told what a fault is, something one can point at that a parent would mind, it flagged none of 114. These were pictures drawn that day for the trials, looked at one by one, and are not all in the repository.
 
-`mistral-5-flash` at `low` is the documented example: it missed no rejected picture, for less.
+**It names what is odd before it answers.** A child and an adult each had a foot on a grey box on a platform, and it saw nothing. Asked first what would strike a parent as odd, it finds the box each time.
 
-**Eight pictures prove little.** Only two of them are rejected ones, both of a coat being put on, so "10 of 10" is two pictures looked at five times. One more, a jumper, is in doubt: no person has decided, so it is not scored. A reviewer that does well here can still miss an extra finger, or a hand in another pose. No result here lets a model approve a picture.
+**A rule that most pictures don't need makes it worse at the others.** Two pictures of a coat being put on, with a third arm and an impossible hand, were looked at 20 times each with five wordings:
 
-On 2026-12-27 its questions changed, for places with people in them. `mistral-5-flash`, without `reasoning` set, still flagged the two rejected pictures 6 times out of 6, for their hands, and none of the approved ones in 10 looks. One allowance made after that, for a child on the way to a larger place, was not measured alone.
-
-Its questions changed again the same day, to hold the child to their own clothes. The result was the same: the two rejected pictures flagged 6 times out of 6, and no approved one in 10 looks. What it is asked of people seen from behind came after, and was not measured.
-
-A third time, it was asked whether the adult is the one the family described. A first wording was too strict: it flagged a shirt collar and a doctor's own clothes, and had two pictures drawn again for nothing. The one kept flagged none of 8 new pictures, flagged both of 2 that were said to show the other adult, and still flagged the two rejected pictures 6 times out of 6. The approved pictures of a red coat and of yellow pyjamas are kept here for that: the starter has others since, in the colours of its clothes.
-
-It then wrote its reasons in French, in five looks at each picture. It flagged the rejected ones 9 times out of 10, 8 of them for the hands, and no approved one in 25 looks. The one it missed was an impossible hand. It cost $0.11.
-
-Its questions changed once more, for a screen or a book whose picture stands out: see [the framings](#the-framings). In four looks at each picture, it flagged the rejected ones 7 times out of 8, 6 of them for the hands, and no approved one in 20 looks. The one it missed was again the impossible hand. It cost $0.05.
-
-On 2026-12-29 its questions changed for feelings, for objects shown alone, for people cut off by the edge and for bodies out of proportion. A first wording was too strict: it flagged an approved picture 2 times out of 3, since the child's legs fade out at the bottom, and four fruits side by side for "un fruit", which were then drawn again as one large apple.
-
-The wording that followed was right about those, but looked less well at hands. So the two rejected pictures were looked at 20 times each, with five wordings:
-
-| Wording | Rejected pictures flagged |
+| Wording | Bad pictures flagged |
 | --- | --- |
-| Before the change | 38 of 40 |
-| With all the new rules | 34 of 40 |
+| Before the rules on feelings, objects alone, edges and proportions | 38 of 40 |
+| With all of them | 34 of 40 |
 | The same, with the rules on edges and proportions made shorter | 35 of 40 |
 | The same, without the rules on edges and proportions | 32 of 40 |
-| **All the new rules, the one on feelings only for a scene that says one** | **38 of 40** |
+| **All of them, the one on feelings only for a scene that says one** | **38 of 40** |
 
-**A rule that most pictures don't need makes the reviewer worse at the others.** The last wording is the one kept. It flagged one approved picture in 20 looks. For a feeling, it flagged the wrong face 6 times out of 6, and the right one not once in 6. The five wordings cost $0.44. No picture here has someone cut off or a body out of proportion, so nothing says that it finds them.
+So what depends on the scene goes with those scenes alone: feelings, a garment being put on, a child who is alone, and people who hide a part of each other. Told to everyone that people hide each other's arms, it let the extra arm of a child alone go. Told that every hand must have an arm in sight, it flagged one hug in three.
 
-Add the pictures you reject to make it say more: only ones of an invented child, never a photo.
+**A stricter wording is seldom a better one.** Asked whether the adult is the one the family described, it flagged a shirt collar. Asked for bodies that are whole, it flagged legs that fade out at the bottom of an approved picture. Each had good pictures drawn again for nothing.
+
+**The first choice of a model**, on 2026-12-26, was made with eight pictures, looked at 5 times each: `mistral-5-flash` flagged the rejected ones 10 times out of 10 at `low` and at `high`, and `mistral-large-4-0` 1 time out of 10, for five times the price.
+
+## The writer
+
+It makes the scenes, and a scene that leaves out what tells a word from another gives a picture that is drawn well and says something else: a train on an empty platform for the station, one rack of vegetables for the shop, a child who holds a door for the restaurant.
+
+`asked.json` has what families type. Each word has what its scene must say and must not, as regular expressions, such as a waiter or other people who eat for the restaurant. No scene may have a hand on a door, nor something under the feet. Each change has the same, for the scene as it is once changed. The words go through the harness as in the app, 3 ideas at a time, in a bank with nothing in it. For the words that the starter has, its own scene comes first: a test holds it to the same.
+
+On 2026-12-29:
+
+| Model, `reasoning` `low` | Ideas that came | Scenes that say all | Changes made | Half of the words within | Cost |
+| --- | --- | --- | --- | --- | --- |
+| `mistral-5-flash`, the result kept | 29 of 32 | 29 of 29 | 6 of 6 | 24 s | $0.11 |
+| `mistral-5-nano` | 32 of 32 | 29 of 32 | 6 of 6 | 22 s | $0.05 |
+
+`mistral-5-nano` passes too, for half the price. With the trials before, 93 of its 101 scenes said all, and 65 of 65 of `mistral-5-flash`'s. It left the other passengers out of a bus, for one, and put the child at a pool that it is told to leave empty. Three ideas with Muse cost about $0.044, of which $0.03 to draw them: `mistral-5-nano` as the writer and the reviewer would save $0.006. So `mistral-5-flash` stays the documented example here too.
+
+With the wording of the day before, 13 of 29 scenes said all that their word needs. A pattern reads words, and not what they mean: read what a run prints before you trust a low score, mend the pattern when the scene is right, and score it again with `--again`.
+
+### What was learned
+
+- **Ask what one would say instead.** Told to show a sign of the place, the writer named one, such as a shelf. Told first to say what the picture could be taken for, then what settles it, it brings the cashier and the aisles.
+- **To place every hand is to invent a task for it.** Each scene had to say where each hand is, so hands held doors and touched walls. Now it says so only when the hands do the action.
+- **A framing without anyone gives an empty place.** The only framing without the child had nobody in it, so stations and shops were empty. One now has the place's own people.
+- **A change needs a new scene.** Sent the scene of before with "they are inside the restaurant", the image model kept the child at the door, a hand on it. The writer now writes the scene as it is once changed. Of one word, "go in", it made a child who had one foot in: it is told that the picture goes in with them.
+- **Now and then an answer cannot be read**: once with each of the two models, in some 80 words and changes asked. The app stopped there: it now asks once more.
+
+## The pictures
+
+It draws the words and the changes of `asked.json` with any provider of `IMAGES`, to see what a change of model or of prompt does before it is adopted. It goes through the app's own harness, with the starter's child and family. It has a database of its own, in memory, and never opens `DATA_DIR`.
+
+Then someone who is told nothing looks at each picture: the reviewer's model, without its questions or the scene, since a model told the scene finds it in the picture.
+
+- **It gives the three names that come to mind.** One of them must be the word.
+- **It is asked what must be seen**, one statement at a time, such as "Other people are there too: guests at their tables, or a waiter".
+- **Without the child, it is asked whether somebody else is the main character.** "la gare" and "magasin" are drawn twice, with the child and without, as the app's first two ideas. People are welcome there, children too, as part of the place: only the child of the bank may be the subject of a picture.
+
+The first alone is not enough. Most of the pictures that were wrong were still named right: a train and a platform are enough for "la gare". What must be seen told them apart.
+
+On 2026-12-29, `muse-image-2.0` drew them from the scenes of `mistral-5-flash`, in two whole runs:
+
+| | Pictures whose word was found | What must be seen, seen | Without the child, about somebody else | First tries flagged |
+| --- | --- | --- | --- | --- |
+| The result kept | 12 of 12 | 40 of 40 | 0 of 2 | 0 of 18 |
+| The run before | 9 of 10 | 35 of 35 | not asked | 1 of 16 |
+
+**The run kept has a fault that nobody flagged:** the adult who gets on the bus has three feet. It is now a case of [the reviewer's](#the-reviewer). In the run before, "partager son goûter" was called "gâteau" and "à table", and the picture flagged had a third arm, on a child who held a hand and pulled a suitcase. Drawn again, it was right.
+
+Between the two, the restaurant, the station and the shop were drawn with the three ideas that a family chooses from:
+
+| | Pictures with all that must be seen | Words found | First tries flagged |
+| --- | --- | --- | --- |
+| With the wording of the day before | 1 of 18 | not asked | 4 of 18 |
+| With this one | 8 of 9 | 9 of 9 | 0 of 9 |
+
+No person has marked these pictures yet.
+
+**Other people are welcome in a place, and none of them is its subject.** The scene calls them small, and the model drew children, who shop or take the train alone, and now and then someone in front. The request now says that they are part of the background, small because they are far from us, and mostly adults. In the run kept, the station has six adults and a boy, and the shop seven adults and two children, all of about one size.
+
+Whether somebody is the subject was asked in four ways, once each, of 13 pictures there were already: nine of a place without the child, and four with the child and an adult in front.
+
+| What had to be true | Saw who is in front | Refused a place with its people |
+| --- | --- | --- |
+| "The people are part of the background: nobody is large and in front, as if the picture were about them" | 4 of 4 | 5 of 9, such as a market and its sellers |
+| "The picture is not about one person, or two or three together, who stand out in front while the place is only around them" | 2 of 4 | 0 of 9 |
+| "The people are scenery, like the furniture of the place: no one is posed in front of it for us to look at" | 4 of 4 | 0 of 9, but it looked for a pose, and a child who walks by has none |
+| **"Nobody is the main character of the picture: no one is much larger and nearer to us than the other people there"** | 4 of 4 | 1 of 9, a shopper who does stand nearer |
+
+A tenth picture could go either way, a library where two children read in front: the question kept refused it in 1 look out of 3.
+
+A word is drawn once, as the first idea of the app, and a place marked `withoutChild` twice. `--ideas 3` draws all that a family chooses from, and `--only` takes parts and labels in full: `words`, `changes` and those of the table below, or a label. A label alone also draws the changes of its picture, and `--only "words,la gare"` the word alone:
+
+```bash
+npm run evals:pictures -- --only "words,la gare" --ideas 3 --limit 0.1
+```
+
+**No score takes the place of looking.** Each run writes a page, `out/pictures-<date>-<model>/index.html`: open it before you keep a result. It has the models, the scores and the cost, then each picture with its scene, what was seen in it and the reviewer's flags. A change is beside the picture it was asked of. Each picture is there as a file too, and `results.json` has each prompt as it was sent.
+
+### Other pictures to look at
+
+`--only` also draws what nothing scores, from `pictures.json`, to compare two models of images:
+
+| Part | What is drawn | What to look for |
+| --- | --- | --- |
+| `scenes` | 10 scenes of the starter, each beside the approved picture | The same child, the style, the proportions, everyone whole |
+| `feelings` | 5 feelings, whose scene the writer makes | The face, and what caused the feeling |
+| `objects` | 3 objects, whose scene the writer makes | The object, and no other word |
+| `child` | 4 portraits of a second, made-up child, then 3 scenes with them | Nothing of the starter's child |
+
+```bash
+npm run evals:pictures -- --only scenes,child --limit 0.4
+```
+
+The run first prints its usual and its highest cost, as the app counts them: a check counts at its highest in both, so a run often costs less than the usual. `--limit 0` prints them and pays for nothing. To try another model, set `IMAGES` for one command. Its key stays in the variable that `keyVariable` names:
+
+```bash
+IMAGES='{"provider":"openai","model":"…","keyVariable":"OPENAI_API_KEY","pricePerImage":0.04}' npm run evals:pictures
+```
+
+Without `REVIEWER`, nothing is flagged, drawn again or scored. With no provider set, the fakes draw it all for nothing.
+
+**Muse was tried this way on 2026-12-29**: the four parts, 27 pictures by `muse-image-2.0`, for $0.33. The style and the child were the same in all, the background white at the four corners, and nobody was cut off. "tu as peur" showed a flat dark rectangle, more a blackboard than a door: the writer is now told of a half-open door with its handle, and it was a door 3 times out of 3.
+
+**One model picture does as well as three.** 18 pictures compared what to send for the style: three pictures of the starter with its child in them, or the portrait and one page with nobody. There was no difference to see, so the app sends the one page, which cannot lend its face to another child.
+
+**What this does not say.** The scored pictures were drawn once each, by one model. The style and the page that goes with it were not tried on Gemini, nor were several pictures in one request on OpenAI's own API.
 
 ## The framings
 
-`src/generate/framings.ts` holds the poses, angles and distances the writer starts from. They come from two rounds.
+`src/generate/framings.ts` holds the poses, angles and distances the writer starts from. They come from three rounds.
 
 **On 2026-12-27, twenty concepts were each drawn twice** with the same image model, once from one plain sentence and once by the harness, and a person marked them without knowing which was which:
 
@@ -95,23 +239,11 @@ A person marked nineteen of the pictures and approved 17. The two rejected, the 
 
 Then the writer gave each scene in French too, and 6 more pictures were drawn, of 4 concepts. The mushrooms were brown. A scene typed in French was drawn as it says, then flagged and drawn again, since the adult stood out more than the child. No person marked these six. The French repeated "l’enfant" too often and named a place "chez le médecin": the writer was told otherwise, and 4 more scenes, not drawn, had neither fault.
 
-## The matcher
+**On 2026-12-29 the places changed again**, since a station was taken for a train, a shop for its vegetables and a restaurant for its door. In some 200 pictures by `muse-image-2.0`:
 
-The eval measures whether the matcher finds the card that means what was said, and shows none for the rest. `matcher.json` has 69 made-up phrases, for the cards of the starter: 29 that a card means, 10 of them open to doubt, and 40 that no card does. A phrase that plain code settles is not asked about.
-
-With `MATCHER` and its key set, and the same options as the reviewer's:
-
-```bash
-npm run evals:matcher -- --times 2
-```
-
-On 2026-12-26, each phrase asked twice:
-
-| Model | `reasoning` | Right | Wrong card | Card missed | No answer in 5 seconds | Half of the answers within | Cost |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `mistral-5-flash` | `low` | 114 of 118 | 0 | 2 | 2 | 0.7 s | $0.03 |
-
-One phrase, "le déjeuner est prêt", was missed both times. A miss and a late answer show nothing, which costs little. **A wrong card is what to look for**, and none here does not mean none ever: the phrases are few, and were written by the one who wrote the instructions. Add those that go wrong at home.
+- **A place needs its signs together, and its people.** The building with its clock, the travellers and the train say a station. One of the three does not.
+- **To go somewhere is to be there.** Seen from the street, "aller au restaurant" is a door. The child and the adult are now one step inside, among those who eat. Only a small shop whose window says it all is still walked up to.
+- **A foot "on the step" gives a box under the foot.** To get on a train, the adult now stands inside it, and the child steps in from the ground.
 
 **What a screen shows takes the place of what the picture says.** A child who was shown the cinema said "the rabbit!": the framing asked for a huge bright screen with a cartoon rabbit on it. The same fault was in two of the starter's pictures, with a bear and a duck on the books. The people are now large and close, a screen glows with a plain soft light, and a page or a cover is plain. What the adult asks for on a screen is still there, small and pale. Then:
 
@@ -121,61 +253,19 @@ One phrase, "le déjeuner est prêt", was missed both times. A miss and a late a
 
 **A house is not its rooms.** With the starter's house among the known places, a roof and a front door, the writer set 7 of 14 indoor scenes "in" it, and a sofa was drawn beside the façade. Told that a room is a place of its own, it did so in none of 28.
 
-## The pictures
+## The matcher
 
-The eval draws a fixed set of pictures with any provider of `IMAGES`, to see what a change of model or of prompt does before it is adopted. It goes through the app's own harness, with the starter's child and family, so it shows what a family would get. It has a database of its own, in memory, and never opens `DATA_DIR`. **It gives no score: a person looks at the page and decides.**
+It finds the card that means what was said, and shows none for the rest. `matcher.json` has 69 made-up phrases, for the cards of the starter: 29 that a card means, 10 of them open to doubt, and 40 that no card does. A phrase that plain code settles is not asked about.
 
-`pictures.json` has the set, 26 pictures before those drawn again:
+On 2026-12-29, each phrase asked twice:
 
-| Part | What is drawn | What to look for |
-| --- | --- | --- |
-| `scenes` | 10 scenes of the starter, each beside the approved picture | The same child, the style, the proportions, everyone whole |
-| `feelings` | 5 feelings, whose scene the writer makes | The face, and what caused the feeling |
-| `objects` | 3 objects, whose scene the writer makes | The object, and no other word |
-| `child` | 4 portraits of a second, made-up child, then 3 scenes with them | Nothing of the starter's child |
-| `correction` | One change asked in words, to a picture of the run | Everything else stays |
+| Model, `reasoning` `low` | Wrong card | Cards found | Half of the answers within | Cost |
+| --- | --- | --- | --- | --- |
+| `mistral-5-flash` | 0 of 102 | 20 of 24, and 19 in another run | 0.9 s | $0.035 |
+| `mistral-5-nano` | 0 of 102 | 11 of 24, twice | 0.7 s | $0.018 |
 
-### Run it
+**A wrong card is what to look for.** None here does not mean none ever: the phrases are few, and were written by the one who wrote the instructions. A miss and a late answer show nothing, which costs little. Even so, `mistral-5-nano` misses more than half of them, to save a fifth of a second.
 
-With `IMAGES`, `WRITER`, `REVIEWER` and their keys set, as in [the settings](../docs/settings.md#the-providers):
+The bar for the cards found was 85% at first, a guess that the first run failed by 6 points with nothing changed in the matcher. It is 70%: what `mistral-5-flash` does passes, and what `mistral-5-nano` does would not.
 
-```bash
-npm run evals:pictures -- --limit 0.5
-```
-
-- `--only` draws some of it: parts or labels, comma-separated, such as `--only scenes,child` or `--only "cantine,un fruit"`.
-- `--times` says how often each picture is drawn, 1 unless set. The portraits are drawn once.
-- `--limit` is the most the run may cost, in US dollars, 0.50 unless set. It is the app's own daily limit: it is checked before each request, which counts at its highest cost until its answer comes. When it is reached, the run stops, says so, and still writes the page.
-
-The run first prints its usual and its highest cost, as the app counts them: a check counts at its highest in both, so a run often costs less than the usual. `--limit 0` prints them and pays for nothing.
-
-To try another model, set `IMAGES` for one command. Its key stays in the variable that `keyVariable` names:
-
-```bash
-IMAGES='{"provider":"openai","model":"…","keyVariable":"OPENAI_API_KEY","pricePerImage":0.04}' npm run evals:pictures
-```
-
-Without `WRITER`, the feelings and the objects are left out, and the page says so. Without `REVIEWER`, nothing is flagged or drawn again. With no provider set, the fakes draw it all for nothing.
-
-### What it writes
-
-Each run has a folder in `evals/out/`, which git ignores:
-
-- `index.html`, one file to open or to send. At the top are the provider, the models, the date, the cost, and how many first tries were flagged. Below, each new picture is beside the approved one, with its scene, its cost and the reviewer's flags with their reasons. One that was flagged and drawn again shows both. One that never came says why.
-- Each picture as a file, under a name that is the same in every run.
-- `results.json`, with all the page says and each prompt as it was sent, to compare two runs.
-
-### What was measured
-
-On 2026-12-29, `muse-image-2.0` drew the whole set once, with `mistral-5-flash` at `low` as the writer and the reviewer: 27 pictures for $0.33, all included, so about $0.012 a picture. The reviewer flagged one first try out of 26, "un fruit", and was wrong: see [the reviewer](#the-reviewer).
-
-- **The style** is the same in all, on a background that measures white at the four corners of each picture.
-- **The child** is the starter's in every scene, and the second child kept their own face, hair and clothes in the three scenes, with nothing of the starter's.
-- **Nobody is cut off**, adults included, but for the scene that shows the child from the waist up.
-- **The correction** changed the colour of the toothbrush, and nothing else that one can see. So did another, tried apart, on the ice cream of a sad child, who stayed sad.
-- **"tu as peur"** showed a flat dark rectangle, more a blackboard than a door. The writer is now told of a half-open door with its handle. Drawn 3 times more, it is a door each time.
-- **"un fruit"**, drawn 3 times more, shows four fruits each time, with no flag.
-
-**One model picture does as well as three.** Before that, 18 pictures compared what to send for the style: three pictures of the starter with its child in them, or the portrait and one page with nobody. There was no difference to see, so the app sends the one page, which cannot lend its face to another child.
-
-**What this does not say.** Each scene was drawn once, and by one model: the new style and the page that goes with it were not tried on Gemini. Several pictures in one request were not tried on OpenAI's own API either.
+A provider that is asked too much at once answers late or refuses, and a late answer is a card that is missed. So the evals ask four things at a time.

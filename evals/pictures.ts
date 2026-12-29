@@ -1,19 +1,18 @@
-// The model that draws, on a fixed set, through the app's own harness: what a family would get, on one page a person
-// looks at. Run by hand, for it costs money: `npm run evals:pictures -- --limit 0.5`. See README.md.
+// The model that draws, through the app's own harness: what a family gets for the words and the changes they ask for,
+// scored by someone who is not told what each picture should show, and on a page a person looks at. Run by hand, for it
+// costs money: `npm run evals:pictures`. See README.md.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { html, raw } from "hono/html";
 import { type Picture, pictureOf, readPicture } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
-import { changeSettings, DAILY_LIMIT_MAX } from "../src/bank/settings.ts";
+import { changeSettings } from "../src/bank/settings.ts";
 import { command, say } from "../src/cli/terminal.ts";
 import { config } from "../src/config.ts";
-import { Database } from "../src/db/database.ts";
 import {
 	batchOf,
-	type Candidate,
+	candidateOf,
 	candidatesOf,
 	chooseCharacter,
 	costOf,
@@ -22,87 +21,67 @@ import {
 	sceneById,
 } from "../src/generate/batches.ts";
 import { failed, isFaulty } from "../src/generate/checks.ts";
-import { PROPOSALS } from "../src/generate/harness.ts";
+import { PROPOSALS, WANTED } from "../src/generate/harness.ts";
 import { starterFor } from "../src/generate/likeness.ts";
 import { type Text, t } from "../src/i18n.ts";
-import { type Child, starterFamily, starterPicture, starterRecipe, useStarterRecipe } from "../src/recipe/recipes.ts";
+import { type Child, starterPicture, starterRecipe } from "../src/recipe/recipes.ts";
 import { sceneRead } from "../src/recipe/wording.ts";
 import { services } from "../src/server/services.ts";
 import { dollars, plain } from "../src/shared/language.ts";
+import { asked, type Bank, BY, bankOn, type Changed, drawnBefore, newBank, resultOf, type Word } from "./bank.ts";
+import { freshDay, inTurn, outcomeOf, outOf, Run, type Score, settle, share } from "./bench.ts";
+import { type About, type Item, PARTS, type Part, pageOf } from "./page.ts";
+import { isNamed, Stranger } from "./stranger.ts";
+import { HOW, howOf } from "./tried.ts";
 
+/** What is drawn for a person to look at, which nothing scores. */
 type Drawings = {
 	scenes: string[];
 	feelings: string[];
 	objects: string[];
 	child: { character: Child; scenes: string[] };
-	correction: { of: string; asked: string };
 };
-const PARTS = {
-	scenes: "Scenes of the starter",
-	feelings: "Feelings, whose scene the writer makes",
-	objects: "Objects, whose scene the writer makes",
-	child: "Another child",
-	correction: "A correction: everything else must stay",
-};
-type Part = keyof typeof PARTS;
+/** Something asked for, in the bank it is drawn in, with what its picture is held to. */
+type Ordered = Item & Pick<Word, "named" | "seen" | "withoutChild"> & { bank: Bank; time?: number };
 
-/** One drawing, or why there is none. `file` is beside the page. */
-type Drawing = {
-	name: string;
-	file?: string;
-	state: Candidate["state"];
-	problem?: string;
-	/** What the reviewer found, or nothing when it did not look. */
-	flags?: { question: string; reason: string }[];
-	cost: number;
-	scene?: string;
-	prompt: string | null;
-};
-/** One thing that was asked for, as often as `--times` says. */
-type Item = {
-	part: Part;
-	label: string;
-	/** What the new pictures are compared with. */
-	beside?: { caption: string; picture: Picture };
-	asked?: string;
-	batches: number[];
-	notes: string[];
-	drawings: Drawing[];
-};
-type Run = { provider: string; model: string; writer: string; reviewer: string; date: string; summary: string[] };
-
-const BY = "evals@localhost";
 const set = JSON.parse(readFileSync(join(import.meta.dirname, "pictures.json"), "utf8")) as Drawings;
+const words = asked.words.filter(({ seen }) => seen !== undefined);
+
+/** The parts with a score, which are drawn unless `--only` says otherwise. */
+const SCORED: readonly Part[] = ["words", "changes"];
+const USUAL = { times: 1, limit: 0.5 };
+const NAMED = 0.9;
+const SEEN = 0.9;
+/**
+ * What a picture without the child of the bank is held to: only that child may be its subject. Anyone else is welcome,
+ * children too, as part of the place.
+ */
+const NOBODY_ELSE =
+	"Nobody is the main character of the picture: no one is much larger and nearer to us than the other people there";
+/** There are two such pictures in a run: one may be a chance, both are a fault. */
+const ABOUT_ELSE = 0.5;
+/** A picture that is flagged is drawn again, and a family waits twice as long. */
+const FLAGGED = 0.15;
 
 function options() {
-	const { values } = parseArgs({
-		options: {
-			only: { type: "string" },
-			times: { type: "string", default: "1" },
-			limit: { type: "string", default: "0.5" },
-		},
-	});
-	const [times, limit] = [Number(values.times), Number(values.limit)];
-	if (!Number.isInteger(times) || times < 1) {
-		throw new RangeError("--times must be a whole number, at least 1");
+	const { values } = parseArgs({ options: { ...HOW, ideas: { type: "string", default: "1" } } });
+	const { only = [...SCORED], ...how } = howOf(values, USUAL);
+	const ideas = Number(values.ideas);
+	if (!Number.isInteger(ideas) || ideas < 1 || ideas > WANTED) {
+		throw new RangeError(`--ideas is a whole number, from 1 to ${WANTED}`);
 	}
-	if (!(limit >= 0 && limit <= DAILY_LIMIT_MAX)) {
-		throw new RangeError(`--limit must be an amount in US dollars, from 0 to ${DAILY_LIMIT_MAX}`);
-	}
-	const only = values.only?.split(",").map((name) => name.trim());
-	const known = [...Object.keys(PARTS), ...set.scenes, ...set.feelings, ...set.objects];
-	const unknown = only?.find((name) => !known.includes(name));
+	const labels = [...words, ...asked.changes].map(({ label }) => label);
+	const known = [...Object.keys(PARTS), ...labels, ...set.scenes, ...set.feelings, ...set.objects];
+	const unknown = only.find((name) => !known.includes(name));
 	if (unknown !== undefined) {
-		throw new RangeError(`--only has "${unknown}", which is none of: ${known.join(", ")}`);
+		throw new RangeError(`--only has "${unknown}", which is none of: ${[...new Set(known)].join(", ")}`);
 	}
-	return { only, times, limit };
+	return { ...how, only, ideas };
 }
 
-/** A time zone where the day has just begun: the app's limit is a day's, and a run must not get two. */
-function freshDay(): string {
-	const hour = new Date().getUTCHours();
-	return hour <= 12 ? `Etc/GMT+${hour}` : `Etc/GMT-${24 - hour}`;
-}
+/** Whether `item` was to be seen without the child and was not: the writer says who is in each idea. */
+const isLeftOut = ({ withoutChild, drawings }: Ordered): boolean =>
+	withoutChild === true && !drawings.some(({ withChild, judged }) => withChild === false && judged !== undefined);
 
 function pictureNamed(name: string): Picture {
 	const picture = readPicture(starterPicture(name));
@@ -120,92 +99,35 @@ function starterOf(label: string) {
 	return starter;
 }
 
-const dataUrl = ({ type, data }: Picture) => `data:${type};base64,${Buffer.from(data).toString("base64")}`;
-const inWords = (question: string) => question.replaceAll("_", " ");
-
-const STYLE = `
-* { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 90rem; padding: 1rem; font: 1rem/1.45 system-ui, sans-serif; color: #222; background: #f4f4f2; }
-h1, h2, h3, p, ul, figure { margin: 0; }
-h2 { margin-top: 2.5rem; }
-header p, .item > p { margin-top: .25rem; }
-.item { margin-top: 1rem; padding: 1rem; background: #fff; border-radius: .5rem; }
-.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1rem .75rem; margin-top: .75rem; }
-@media (min-width: 50rem) { .pictures { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1.25rem; } }
-img { display: block; width: 100%; border: 1px solid #ccc; }
-figcaption { margin-top: .4rem; font-size: .875rem; overflow-wrap: break-word; }
-figcaption ul { padding-left: 1.1rem; }
-.approved img { border: 3px solid #2d7a46; }
-.flagged img { border: 3px solid #b45309; }
-.flagged strong, .none { color: #9a3412; }
-.none { padding: 1rem; border: 1px dashed; }
-.note { padding-left: .6rem; border-left: 3px solid #888; }
-.scene { color: #555; }
-`;
-
-function figureOf({ name, file, flags, problem, cost, scene }: Drawing, pictures: ReadonlyMap<string, Picture>) {
-	const picture = file === undefined ? undefined : pictures.get(file);
-	const flagged = flags !== undefined && flags.length > 0;
-	const said = flagged ? "flagged" : "no flag";
-	return html`<figure class="${flagged ? "flagged" : ""}">
-${picture === undefined ? html`<p class="none">No picture</p>` : html`<img src="${dataUrl(picture)}" alt="${name}">`}
-<figcaption><strong>${name}${flags === undefined ? "" : `: ${said}`}</strong>, ${dollars(cost, "en")}
-${problem === undefined ? "" : html`<p>${problem}</p>`}
-${flagged ? html`<ul>${flags.map(({ question, reason }) => html`<li>${inWords(question)}: <span lang="fr">${reason}</span></li>`)}</ul>` : ""}
-${scene === undefined ? "" : html`<p class="scene" lang="fr">${scene}</p>`}</figcaption></figure>`;
-}
-
-function pageOf(run: Run, items: readonly Item[], pictures: ReadonlyMap<string, Picture>): string {
-	const itemOf = ({ label, asked, notes, beside, drawings }: Item) => html`<section class="item">
-<h3 lang="fr">${label}</h3>
-${asked === undefined ? "" : html`<p>Asked for: <span lang="fr">${asked}</span></p>`}
-${notes.map((note) => html`<p class="note">${note}</p>`)}
-<div class="pictures">
-${beside === undefined ? "" : html`<figure class="approved"><img src="${dataUrl(beside.picture)}" alt="${beside.caption}"><figcaption><strong>${beside.caption}</strong></figcaption></figure>`}
-${drawings.map((drawing) => figureOf(drawing, pictures))}
-</div></section>`;
-	const parts = Object.entries(PARTS).map(([part, title]) => {
-		const own = items.filter((item) => item.part === part);
-		return own.length === 0 ? "" : html`<h2>${title}</h2>${own.map(itemOf)}`;
-	});
-	return String(html`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pictures of ${run.model}</title><style>${raw(STYLE)}</style></head>
-<body><header><h1>Pictures of ${run.model}</h1>
-<p>${run.date}. Drawn by ${run.provider}, scenes by ${run.writer}, looked at by ${run.reviewer}.</p>
-${run.summary.map((line) => html`<p>${line}</p>`)}</header>
-${parts}</body></html>
-`);
-}
-
 await command(async () => {
-	const { only, times, limit } = options();
-	const { images } = config.providers;
-	const db = new Database(":memory:");
+	const { only, times, ideas, limit, keep } = options();
+	const { images, reviewer } = config.providers;
+	const db = newBank();
 	changeSettings(db, { dailyLimit: limit });
-	useStarterRecipe(db, BY, { adults: starterFamily("fr") });
 	const { harness, spending } = services(db, config.providers, freshDay());
 	if (harness.images === undefined || images === undefined) {
 		throw new Refused("noImages");
 	}
+	const run = new Run(limit, spending);
+	const stranger = reviewer === undefined || reviewer === "fake" ? undefined : new Stranger(reviewer, spending);
+	const main: Bank = { db, harness };
 
-	const has = (part: Part) => only === undefined || only.includes(part);
-	const chosen = (part: "scenes" | "feelings" | "objects") =>
-		set[part].filter((label) => has(part) || only?.includes(label));
-	const { correction, child } = set;
-	const scenes = chosen("scenes");
-	if (has("correction") && !scenes.includes(correction.of)) {
-		scenes.push(correction.of);
-	}
+	const has = (part: Part) => only.includes(part);
+	/** Labels alone are drawn in every part that has them, and with parts in these alone. */
+	const labelled = only.filter((name) => !Object.hasOwn(PARTS, name));
+	const isChosen = (part: Part, label: string) =>
+		labelled.length === 0 ? has(part) : labelled.includes(label) && (has(part) || labelled.length === only.length);
+	const chosen = (part: "scenes" | "feelings" | "objects") => set[part].filter((label) => isChosen(part, label));
 
-	const items: Item[] = [];
-	function add(part: Part, label: string, more: Pick<Item, "beside" | "asked"> = {}): Item {
-		const item: Item = { part, label, ...more, batches: [], notes: [], drawings: [] };
+	const items: Ordered[] = [];
+	const pictures = new Map<string, Picture>();
+	function add(part: Part, label: string, more: Partial<Ordered> = {}): Ordered {
+		const item: Ordered = { part, label, bank: main, ...more, batches: [], notes: [], drawings: [] };
 		items.push(item);
 		return item;
 	}
 	/** Has `item` drawn, or writes on it why the app refuses. */
-	function start(item: Item, ask: () => number): void {
+	function start(item: Ordered, ask: () => number): void {
 		try {
 			item.batches.push(ask());
 		} catch (error) {
@@ -217,7 +139,7 @@ await command(async () => {
 			say(`  ${item.label}: ${refusal}`);
 		}
 	}
-	const startTimes = (item: Item, ask: () => number) => {
+	const startTimes = (item: Ordered, ask: () => number) => {
 		for (let time = 0; time < times; time++) {
 			start(item, ask);
 		}
@@ -232,90 +154,148 @@ await command(async () => {
 		);
 	}
 
-	/** Waits for what was `started`, and keeps what came. */
-	async function finish(started: readonly Item[]): Promise<void> {
-		await Promise.all(
-			started.flatMap((item) =>
-				item.batches.map(async (id) => {
-					await harness.settled(id);
-					const batch = batchOf(db, id);
-					if (batch !== undefined && isSuggestion(batch)) {
-						item.notes.push("The app offers a sign for this word first: it was drawn all the same.");
-						harness.goOn(id);
-						await harness.settled(id);
-					}
-					const candidates = candidatesOf(db, id);
-					const drawn = candidates.filter(({ pictureId }) => pictureId !== null).length;
-					const flagged = candidates.filter(({ checks }) => isFaulty(checks)).length;
-					say(`  ${item.label}: ${drawn} drawn, ${flagged} flagged`);
-				}),
-			),
-		);
-		// The requests that were out counted at their highest: now that none is, there may be room for one more.
-		for (const id of started.flatMap(({ batches }) => batches)) {
-			if (batchOf(db, id)?.problem === "limitReached") {
-				harness.goOn(id);
-				await harness.settled(id);
-			}
-		}
-		for (const item of started) {
-			keep(item);
-		}
-	}
-
-	const pictures = new Map<string, Picture>();
 	/** The words of a problem. The app's own, of a day's limit, would send one to its settings. */
 	const why = (problem: Text) =>
 		problem === "limitReached" ? "Stopped here: the limit of the run was reached." : t("en", problem);
+	/** Waits for what was `started`, reads what came, and has the stranger look at it. */
+	async function finish(started: readonly Ordered[]): Promise<void> {
+		const waiting = started.map(async (item) => {
+			const { bank, label, batches, notes } = item;
+			await Promise.all(
+				batches.map((id) =>
+					run.answer(label, async () => {
+						await bank.harness.settled(id);
+						const batch = batchOf(bank.db, id);
+						if (batch !== undefined && isSuggestion(batch)) {
+							notes.push("The app offers a sign for this word first: it was drawn all the same.");
+						}
+						const candidates = await resultOf(bank, id);
+						const drawn = candidates.filter(({ pictureId }) => pictureId !== null).length;
+						run.unread += candidates.filter(({ state }) => state === "failed").length;
+						say(`  ${label}: ${drawn} drawn, ${candidates.filter(({ checks }) => isFaulty(checks)).length} flagged`);
+					}),
+				),
+			);
+			read(item);
+		});
+		await Promise.all(waiting);
+		await inTurn(started, judge);
+	}
+
 	/** Reads what `item` came to. The words of its scenes are those of the child of the moment. */
-	function keep(item: Item): void {
+	function read(item: Ordered): void {
+		const { db, harness } = item.bank;
 		for (const [index, id] of item.batches.entries()) {
-			const problem = batchOf(db, id)?.problem;
-			if (problem) {
-				item.notes.push(why(problem));
+			const batch = batchOf(db, id);
+			if (batch?.problem) {
+				item.notes.push(why(batch.problem));
 			}
 			const candidates = candidatesOf(db, id).sort((a, b) => a.place - b.place || a.round - b.round);
 			for (const candidate of candidates) {
-				const { place, round, state, checks, cost, prompt } = candidate;
-				// Either the batches or the places count: the proposals alone are several in one batch.
-				const number = index + place;
+				const { place, round, state, checks, cost, prompt, replaced } = candidate;
+				const number = (item.time ?? 0) + index * (batch?.wanted ?? 1) + place;
 				const picture = candidate.pictureId === null ? undefined : pictureOf(db, candidate.pictureId);
-				const words = plain(`${item.part} ${item.label} ${number} ${round}`).replaceAll(/[^a-z0-9]+/g, "-");
-				const file = picture && `${words}.${picture.type.split("/")[1]}`;
+				const words = plain(`${item.part} ${item.label} ${item.asked?.slice(0, 40) ?? ""} ${number} ${round}`);
+				const file = picture && `${words.replaceAll(/[^a-z0-9]+/g, "-")}.${picture.type.split("/")[1]}`;
 				if (picture && file) {
 					pictures.set(file, picture);
 				}
-				const scene = candidate.sceneId === null ? undefined : sceneById(db, candidate.sceneId)?.text;
+				const scene = candidate.sceneId === null ? undefined : sceneById(db, candidate.sceneId);
 				item.drawings.push({
 					name: `New picture ${number}${round === 1 ? "" : ", drawn again"}`,
 					...(file && { file }),
 					state,
+					replaced,
 					...(candidate.problem && { problem: why(candidate.problem) }),
-					...(checks && {
-						flags: failed(checks).map((question) => ({ question, reason: checks[question].reason })),
-					}),
+					...(checks &&
+						harness.reviewer && {
+							flags: failed(checks).map((question) => ({ question, reason: checks[question].reason })),
+						}),
 					cost,
-					...(scene && item.asked === undefined && { scene: sceneRead(db, "fr", scene) }),
+					...(scene && { scene: sceneRead(db, "fr", scene.text), withChild: scene.withCharacter }),
 					prompt,
 				});
 			}
 		}
 	}
 
-	const words = [...chosen("feelings"), ...chosen("objects")];
-	const childScenes = has("child") ? child.scenes : [];
-	const proposals = has("child") ? PROPOSALS : 0;
-	const corrections = has("correction") ? times : 0;
-	const ideas = times * (scenes.length + words.length + childScenes.length);
-	const edits = proposals + corrections;
-	// A proposal and a correction are drawn once, and what is typed for each is put in English.
-	const most =
-		ideas * harness.highestCost(1) + harness.usualCost(edits) + (edits > 0 ? 2 : 0) * (harness.assistant?.highest ?? 0);
-	say(`${ideas + edits} pictures by ${harness.images.model}, before those drawn again for a flag.`);
+	/** What the stranger says of the pictures of `item` that a family is shown: one drawn again takes the first's place. */
+	async function judge(item: Ordered): Promise<void> {
+		const { label, notes, drawings, named, seen, withoutChild } = item;
+		if (stranger === undefined || seen === undefined) {
+			return;
+		}
+		for (const drawing of drawings) {
+			const picture = drawing.file === undefined ? undefined : pictures.get(drawing.file);
+			if (picture === undefined || drawing.replaced) {
+				continue;
+			}
+			// Apart, and the name first: what is looked for would give it away.
+			const titles = named && (await run.answer(label, () => stranger.name(picture), { timed: false }));
+			const statements = withoutChild && drawing.withChild === false ? [...seen, NOBODY_ELSE] : seen;
+			const found = await run.answer(label, () => stranger.see(picture, statements), { timed: false });
+			drawing.judged = {
+				...(named && titles && { titles, named: isNamed(titles, named) }),
+				seen: found ?? [],
+			};
+		}
+		if (isLeftOut(item)) {
+			notes.push("No picture came without the child: whether somebody else is its subject was not asked.");
+			say(`  ${label}: no picture without the child`);
+		}
+	}
+
+	/** Each change in the picture that the one before it gave, as a family goes on. In a bank where nothing else is. */
+	async function drawChanges({ changed, time }: { changed: Changed; time: number }): Promise<void> {
+		// With the same providers and the same limit.
+		const { images, writer, reviewer, assistant } = harness;
+		const bank = bankOn({ spending, images, writer, reviewer, assistant });
+		let from = drawnBefore(bank.db, changed);
+		for (const change of changed.changes) {
+			const before = pictureOf(bank.db, candidateOf(bank.db, from)?.pictureId ?? 0);
+			const item = add("changes", changed.label, {
+				bank,
+				time,
+				asked: change.asked,
+				seen: change.seen,
+				...(before && { beside: { caption: "Before", picture: before } }),
+			});
+			start(item, () => bank.harness.fix(from, BY, [], change.asked));
+			await finish([item]);
+			const made = item.batches.flatMap((id) => candidatesOf(bank.db, id)).find(({ state }) => state === "ready");
+			if (made === undefined) {
+				return;
+			}
+			from = made.id;
+		}
+	}
+
+	const drawnWords = words
+		.filter(({ label }) => isChosen("words", label))
+		.map((word) => ({ ...word, ideas: Math.max(ideas, word.withoutChild ? 2 : 1) }));
+	const drawnChanges = asked.changes.filter(({ label }) => isChosen("changes", label));
+	const changes = Array.from({ length: times }, (_, time) => drawnChanges.map((changed) => ({ changed, time }))).flat();
+	const [scenes, feelings, objects] = [chosen("scenes"), chosen("feelings"), chosen("objects")];
+	const childScenes = has("child") ? set.child.scenes : [];
+	const count =
+		times * (scenes.length + feelings.length + objects.length + childScenes.length) +
+		drawnWords.reduce((sum, word) => sum + times * word.ideas, 0) +
+		changes.reduce((sum, { changed }) => sum + changed.changes.length, 0) +
+		(has("child") ? PROPOSALS : 0);
+	const most = count * (harness.highestCost(1) + 2 * (harness.reviewer?.highest ?? 0));
+	if (count === 0) {
+		throw new RangeError("--only leaves nothing to draw: a label goes with a part that has it, or alone");
+	}
+	say(`${count} pictures by ${harness.images.model}, before those drawn again for a flag.`);
 	say(
-		`Usual cost: ${dollars(harness.usualCost(ideas + edits), "en")}; ${dollars(most, "en")} at most. Nothing is spent past ${dollars(limit, "en")}.`,
+		`Usual cost: ${dollars(harness.usualCost(count), "en")}; ${dollars(most, "en")} at most. Nothing is spent past ${dollars(limit, "en")}.`,
 	);
 
+	for (const { label, ideas, named, seen, withoutChild } of drawnWords) {
+		startTimes(add("words", label, { named, seen, withoutChild }), () =>
+			harness.order({ label, by: BY, wanted: ideas }),
+		);
+	}
 	for (const label of scenes) {
 		drawScene("scenes", label);
 	}
@@ -325,58 +305,64 @@ await command(async () => {
 		}
 	}
 	let draftId = 0;
-	const portrait = has("child") ? add("child", "Portrait", { asked: child.character.description }) : undefined;
+	const { character } = set.child;
+	const portrait = has("child") ? add("child", "Portrait", { asked: character.description }) : undefined;
 	if (portrait !== undefined) {
 		start(portrait, () => {
 			const { style } = starterRecipe();
-			draftId = harness.propose({ character: { ...child.character, adults: [], siblings: [] }, style, by: BY });
+			draftId = harness.propose({ character: { ...character, adults: [], siblings: [] }, style, by: BY });
 			return draftBatches(db, draftId)[0]?.id ?? 0;
 		});
 	}
 	await finish([...items]);
+	await inTurn(changes, drawChanges);
 
-	// What starts from a picture of the first round. The child changes only now: the scenes above had the starter's.
-	const first = items.length;
-	const source = items.find(({ part, label }) => part === "scenes" && label === correction.of);
-	const before = source?.batches.flatMap((id) => candidatesOf(db, id)).find(({ state }) => state === "ready");
-	if (corrections > 0) {
-		const picture = before?.pictureId == null ? undefined : pictureOf(db, before.pictureId);
-		const item = add("correction", correction.of, {
-			asked: correction.asked,
-			...(picture && { beside: { caption: "Before", picture } }),
-		});
-		if (before === undefined) {
-			item.notes.push("The picture to correct was not drawn.");
-		} else {
-			startTimes(item, () => harness.fix(before.id, BY, [], correction.asked));
-		}
-	}
+	// The child changes only now: the scenes above had the starter's.
 	const reference = portrait?.batches.flatMap((id) => candidatesOf(db, id)).find(({ state }) => state === "ready");
 	if (portrait !== undefined && reference === undefined) {
 		portrait.notes.push("There is no portrait to draw this child from: their scenes were left out.");
 	} else if (portrait !== undefined && reference !== undefined) {
+		const first = items.length;
 		chooseCharacter(db, draftId, reference.id, BY);
 		portrait.notes.push(`New picture ${reference.place} is the reference of the pictures below.`);
 		for (const label of childScenes) {
 			drawScene("child", label);
 		}
+		await finish(items.slice(first));
 	}
-	await finish(items.slice(first));
 
-	const all = items.flatMap(({ batches }) => batches.flatMap((id) => candidatesOf(db, id)));
+	const all = items.flatMap(({ bank, batches }) => batches.flatMap((id) => candidatesOf(bank.db, id)));
 	const looked = all.filter(({ round, checks }) => round === 1 && checks !== undefined);
-	const without = all.filter(({ state }) => state === "failed").length;
+	const missing = all.filter(({ state }) => state === "failed").length;
+	const judged = items.flatMap(({ drawings }) => drawings.flatMap((drawing) => drawing.judged ?? []));
+	const called = judged.filter(({ named }) => named !== undefined);
+	const looks = judged.flatMap((one) => one.seen);
+	const seen = looks.filter(({ what }) => what !== NOBODY_ELSE);
+	const without = looks.filter(({ what }) => what === NOBODY_ELSE);
+	const scores: Score[] = [
+		{
+			what: "words found by someone who is not told them",
+			...share(called, ({ named }) => named === true),
+			atLeast: NAMED,
+		},
+		{ what: "things that must be seen, seen", ...share(seen, ({ ok }) => ok), atLeast: SEEN },
+		{
+			what: "pictures without the child that are about somebody else",
+			...share(without, ({ ok }) => !ok),
+			atMost: ABOUT_ELSE,
+		},
+		{ what: "first tries flagged", ...share(looked, ({ checks }) => isFaulty(checks)), atMost: FLAGGED },
+	];
 	const [spent, drawing] = [spending.today(), costOf(all)];
-	const limited = items.some(({ batches }) => batches.some((id) => batchOf(db, id)?.problem === "limitReached"));
 	const summary = [
-		`${pictures.size} pictures for ${dollars(spent, "en")}: ${dollars(drawing, "en")} to draw and check them, ${dollars(Math.max(0, spent - drawing), "en")} for the words.`,
-		`${looked.filter(({ checks }) => isFaulty(checks)).length} of ${looked.length} first tries were flagged.`,
-		...(without > 0 ? [`Pictures that never came: ${without}.`] : []),
-		...(limited ? [`Stopped at the limit of ${dollars(limit, "en")}: the set is not whole.`] : []),
+		`${pictures.size} pictures for ${dollars(spent, "en")}: ${dollars(drawing, "en")} to draw and check them, ${dollars(Math.max(0, spent - drawing), "en")} for the words and the stranger.`,
+		...scores.filter(({ of }) => of > 0).map(({ what, count, of }) => `${count} of ${of} ${what}.`),
+		...(missing > 0 ? [`Pictures that never came: ${missing}.`] : []),
+		...(run.limited ? [`Stopped at the limit of ${dollars(limit, "en")}: the set is not whole.`] : []),
 	];
 	const { name, model } = harness.images;
 	const at = new Date().toISOString();
-	const run: Run = {
+	const about: About = {
 		provider: images === "fake" ? name : `${name}, ${new URL(images.baseUrl).host}`,
 		model,
 		writer: harness.writer?.model ?? "nobody",
@@ -384,16 +370,19 @@ await command(async () => {
 		date: `${at.slice(0, 16).replace("T", " ")} UTC`,
 		summary,
 	};
-	const folder = `pictures-${at.replaceAll(/[:.]/g, "")}-${model.replaceAll(/[^\w.-]+/g, "-")}`;
-	const out = join(import.meta.dirname, "out", folder);
+	const out = outOf(`pictures-${at.replaceAll(/[:.]/g, "")}`, model);
 	mkdirSync(out, { recursive: true });
 	for (const [file, { data }] of pictures) {
 		writeFileSync(join(out, file), data);
 	}
 	const kept = items.map(({ part, label, asked, notes, drawings }) => ({ part, label, asked, notes, drawings }));
-	writeFileSync(join(out, "results.json"), JSON.stringify({ ...run, spent, items: kept }, null, 2));
-	writeFileSync(join(out, "index.html"), pageOf(run, items, pictures));
-	db.close();
+	writeFileSync(join(out, "results.json"), JSON.stringify({ ...about, spent, items: kept }, null, 2));
+	writeFileSync(join(out, "index.html"), pageOf(about, items, pictures));
 	say([...summary, `Look at ${join(out, "index.html")}`].join("\n"));
-	return !limited;
+	if (judged.length === 0) {
+		return !run.limited;
+	}
+	const whole = labelled.length === 0 && SCORED.every(has) && !items.some(isLeftOut);
+	const outcome = await outcomeOf("pictures", run, whole);
+	return settle("pictures", outcome, { model: `${model}, scenes by ${about.writer}`, scores, keep });
 });

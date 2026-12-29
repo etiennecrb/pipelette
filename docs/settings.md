@@ -78,7 +78,7 @@ A picture costs $0.01 in all, against $0.05 to $0.06 with Gemini: the pictures s
 
 With Docker Compose, only the variables that `compose.yaml` names reach the app, the four keys above included. For the key of another provider, add its line there, or in a `compose.override.yaml` of your own.
 
-`npm run doctor` tries each provider and says what is wrong. The reviewer and the matcher matter most: [the evals](../evals/README.md) say how `mistral-5-flash` was chosen, and measure another model.
+`npm run doctor` tries each provider and says what is wrong. All three of the writer, the reviewer and the matcher change what you get: [the evals](../evals/README.md) say how `mistral-5-flash` was chosen, what the cheaper `mistral-5-nano` misses, and measure another model.
 
 ## The Settings page
 
