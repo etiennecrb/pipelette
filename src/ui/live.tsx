@@ -10,10 +10,20 @@ import { Icon, type IconName } from "./icons.tsx";
 import { listening, Page } from "./page.tsx";
 import { PictureView } from "./picture.tsx";
 
-function LiveCard({ card, word }: { card: Card; word: boolean }) {
+/** A card as the child sees it: its picture as large as it fits, over its word when the family wants one. */
+export function LiveCard({
+	card,
+	word,
+	from = "/live",
+}: {
+	card: Card;
+	word: boolean;
+	/** The half of the app it is shown in, which serves its picture. */
+	from?: "/live" | "/studio";
+}) {
 	return (
 		<figure class="live-card">
-			<PictureView shown={card} label={card.label} from="/live" class="live-picture" />
+			<PictureView shown={card} label={card.label} from={from} class="live-picture" />
 			{word && <figcaption>{card.label}</figcaption>}
 		</figure>
 	);

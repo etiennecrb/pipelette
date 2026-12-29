@@ -239,7 +239,7 @@ input[type="range"].input {
 	html:has(.dialog:not([role="alertdialog"]):modal) {
 		animation: none;
 	}
-	.dialog:not([role="alertdialog"]) {
+	.dialog:not([role="alertdialog"], .whole) {
 		/* Its own ground is under the keyboard too, which one sees through. */
 		@apply size-full bg-card;
 		transition: none;
@@ -853,9 +853,23 @@ input[type="range"].input {
 			}
 		}
 	}
-	/* What one says for the card, beside its picture. */
+	/* What one says for the card, beside its picture, and the button that shows it as large as the screen. */
 	.card-said {
 		@apply grid grid-cols-[8.25rem_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[10.75rem_minmax(0,1fr)];
+
+		& > [data-open] {
+			@apply cursor-zoom-in transition-shadow hover:shadow-md hover:ring-ring;
+		}
+		& > div {
+			@apply flex h-full min-w-0 flex-col items-start justify-between gap-3;
+
+			& > form {
+				@apply w-full;
+			}
+			& > .btn {
+				@apply h-11 text-[0.9375rem];
+			}
+		}
 	}
 	/* The pictures it had, each to be taken again. */
 	.earlier {
@@ -1478,6 +1492,46 @@ input[type="range"].input {
 	.live-frame + .live-frame {
 		border-inline-start: 0;
 		border-block-start: 2px solid var(--border);
+	}
+}
+/*
+ * One card alone on the whole screen, for the child: white to its edges, with a way back too quiet to call them. A touch
+ * on the picture does nothing, since a child points at what they see.
+ */
+html:has(.dialog.whole:modal) {
+	animation: none;
+}
+.dialog.whole {
+	@apply size-full bg-white;
+	transition: none;
+
+	& > * {
+		@apply top-0 left-0 h-dvh max-h-none max-w-none gap-0 rounded-none p-3 shadow-none ring-0;
+		padding-block: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-bottom));
+		padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+		translate: none;
+		scale: none;
+		/* It follows a phone one turns at once. */
+		transition: none;
+	}
+	& > * > header {
+		@apply absolute start-1.5 z-10;
+		top: max(0.375rem, env(safe-area-inset-top));
+
+		& > h2 {
+			@apply sr-only;
+		}
+	}
+	& .dialog-back {
+		@apply grid size-11 cursor-pointer place-content-center rounded-lg p-0 text-muted-foreground opacity-60 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring;
+	}
+	/* The word is right under the picture, not at the foot of the screen, which is above a microphone on the display. */
+	& .live-card {
+		justify-content: center;
+	}
+	& .live-picture {
+		aspect-ratio: 1;
+		flex: 0 1 auto;
 	}
 }
 /* What a hand reaches for: the microphone in the middle, the cards to choose before it, and what it hears after it. The

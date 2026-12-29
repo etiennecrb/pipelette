@@ -7,10 +7,11 @@ import { t } from "../../i18n.ts";
 import type { Family } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon, type IconName } from "../icons.tsx";
+import { LiveCard } from "../live.tsx";
 import { ListedPicture, PictureView } from "../picture.tsx";
 import { Credits, kindName } from "./bank.tsx";
 import { PickPictures } from "./import.tsx";
-import { CropDialog, Field, Notice, Warning, WordChips } from "./layout.tsx";
+import { CropDialog, DialogHead, Field, Notice, Warning, WordChips } from "./layout.tsx";
 import { EditDialog, WishDialog } from "./review.tsx";
 
 const SOURCE_TEXT = {
@@ -61,36 +62,55 @@ function Head({ language }: { language: Language }) {
 	);
 }
 
-/** What one says for the card, and what it is. */
+/** The card alone on the whole screen, for the child: as the live display shows it, `word` under it or not. */
+function Whole({ card, word, language }: { card: Card; word: boolean; language: Language }) {
+	return (
+		<dialog id="whole" class="dialog whole" aria-labelledby="whole-title" data-awake>
+			<div>
+				<DialogHead id="whole" title={card.label} language={language} />
+				<LiveCard card={card} word={word} from="/studio" />
+			</div>
+		</dialog>
+	);
+}
+
+/** The picture, which one shows to the child as large as the screen, what one says for the card, and what it is. */
 function Said({ card, language }: { card: Card; language: Language }) {
 	const base = `/studio/cards/${card.id}`;
 	return (
 		<>
 			<div class="card-said">
-				<div class="tile">
+				{/* The button beside it says what a click on it does. */}
+				<div class="tile" data-open="whole">
 					<PictureView shown={card} label={card.label} from="/studio" />
 				</div>
-				<form
-					hx-post={`${base}/name`}
-					hx-trigger="change, submit"
-					hx-sync="this:drop"
-					hx-swap="none"
-					autocomplete="off"
-					data-saves
-				>
-					<Field id="label" label={t(language, "concept")}>
-						<input
-							id="label"
-							class="input h-12 rounded-[0.625rem] px-3 text-[1.0625rem] font-semibold"
-							type="text"
-							name="label"
-							value={card.label}
-							maxlength={LABEL_MAX}
-							required
-							enterkeyhint="done"
-						/>
-					</Field>
-				</form>
+				<div>
+					<form
+						hx-post={`${base}/name`}
+						hx-trigger="change, submit"
+						hx-sync="this:drop"
+						hx-swap="none"
+						autocomplete="off"
+						data-saves
+					>
+						<Field id="label" label={t(language, "concept")}>
+							<input
+								id="label"
+								class="input h-12 rounded-[0.625rem] px-3 text-[1.0625rem] font-semibold"
+								type="text"
+								name="label"
+								value={card.label}
+								maxlength={LABEL_MAX}
+								required
+								enterkeyhint="done"
+							/>
+						</Field>
+					</form>
+					<button class="btn" data-variant="outline" type="button" data-open="whole">
+						<Icon name="expand" />
+						{t(language, "showWhole")}
+					</button>
+				</div>
 			</div>
 			<form hx-post={`${base}/kind`} hx-trigger="change" hx-swap="none" data-saves>
 				<fieldset class="segments w-full">
@@ -149,11 +169,14 @@ export function CardPanel({
 	card,
 	earlier,
 	ways,
+	word,
 	language,
 }: {
 	card: Card;
 	earlier: readonly Card[];
 	ways: CardWays;
+	/** The child sees the word under a picture. */
+	word: boolean;
 	language: Language;
 }) {
 	const active = card.archivedAt === null;
@@ -255,6 +278,7 @@ export function CardPanel({
 						>
 							{t(language, "archive")}
 						</button>
+						<Whole card={card} word={word} language={language} />
 						<CropDialog id="crop" shown={card} path={`${base}/crop`} language={language} />
 						{canDraw && known && (
 							<EditDialog id="edit" path={`${concept}/change`} shown={card} speaks={speaks} language={language} />

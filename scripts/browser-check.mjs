@@ -470,6 +470,7 @@ async function bank() {
 	await page.waitForFunction((word) => document.querySelector("#panel #label")?.value !== word, word);
 	await page.keyboard.press("ArrowLeft");
 	await page.waitForFunction((word) => document.querySelector("#panel #label")?.value === word, word);
+	await shownWhole(word);
 	await page.goBack();
 	await page.waitForURL("**/studio");
 	await page.waitForFunction(() => document.getElementById("panel").childElementCount === 0);
@@ -529,6 +530,38 @@ async function bank() {
 	assert.ok(await page.locator(".paper").evaluate((paper) => paper.checkVisibility({ opacityProperty: true })));
 	await page.screenshot({ path: join(OUT, "27-sheet.png"), fullPage: true });
 	assert.equal(Math.round((await page.locator(".paper-picture").first().boundingBox())?.width ?? 0), 302);
+}
+
+/** The open card, which is `word`, alone on the whole screen: a touch leaves it there, and one goes back to the card. */
+async function shownWhole(word) {
+	await page.locator("#panel [data-open=whole]").first().click();
+	await open.locator("figcaption", { hasText: word }).waitFor();
+	for (const viewport of Object.values(WIDTHS)) {
+		await page.setViewportSize(viewport);
+		assert.deepEqual(await open.locator("> *").boundingBox(), { x: 0, y: 0, ...viewport });
+		await open.locator("figure > svg").click();
+		assert.equal(await open.count(), 1, "a child points at the picture");
+	}
+	await shoot("41-card-whole");
+	await page.goBack();
+	await open.waitFor({ state: "detached" });
+	const name = page.locator("#panel #label");
+	await button("Montrer en grand").click();
+	await page.keyboard.press("Escape");
+	await open.waitFor({ state: "detached" });
+	assert.equal(await name.inputValue(), word, "the card under it is still open");
+
+	// The card takes its new name, and is drawn again under it: the child still sees it, and one goes back to it.
+	await page.route("**/name", slow);
+	for (const renamed of ["un nom bref", word]) {
+		await name.fill(renamed);
+		await button("Montrer en grand").click();
+		await open.locator("figcaption", { hasText: renamed }).waitFor();
+		await page.goBack();
+		await open.waitFor({ state: "detached" });
+		assert.equal(await name.inputValue(), renamed);
+	}
+	await page.unroute("**/name", slow);
 }
 
 /** On a phone, what one opens is a page: it has the whole screen, and the phone's Back closes that and nothing else. */
