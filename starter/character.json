@@ -13,7 +13,10 @@
     "adults": [],
     "siblings": []
   },
-  "style": "Realistic children's picture book illustration, natural proportions and anatomy, soft light, gentle colours, plain white background. Not a photo, not 3D, not a flat cartoon.",
+  "style": "Classic children's picture book illustration, like a well-loved album of the 1960s. Fine, slightly uneven brown ink line, thin and light. Thin transparent watercolour washes. Muted, slightly faded, warm colours. Matte hair with visible pen strokes, no shine. Quiet, tender, hand-made. Plain white background, the drawing fading softly into white before the edges. Not glossy, not saturated, not digital, not a cartoon, not a photo, not 3D.",
+  "formerStyles": [
+    "Realistic children's picture book illustration, natural proportions and anatomy, soft light, gentle colours, plain white background. Not a photo, not 3D, not a flat cartoon."
+  ],
   "reference": "putting-on-shoes.jpg",
   "family": [
     {
