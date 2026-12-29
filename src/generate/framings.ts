@@ -80,6 +80,15 @@ export const FRAMINGS: readonly Framing[] = [
 			"The child stands facing us, seen from the front, smiling, in {their} {top}, {bottom} and {shoes}. One arm is raised high to the side, the palm open towards us, waving. The other arm hangs down by {their} side. Nothing else is in the picture.",
 	},
 	{
+		name: "feeling_and_its_cause",
+		for: "action",
+		child: true,
+		when: "a feeling: happy, sad, angry, afraid, surprised, proud",
+		how: "three-quarter front angle, close enough for the face to be large, the child sitting or kneeling, whole. The cause is right beside the child, large, in full colour, and nothing else is there. The head is turned towards it, both eyebrows, both eyes and the mouth in sight. Each hand has a named place, away from the face.",
+		example:
+			"The child kneels on the floor, large and close to us, seen from a three-quarter front angle, in {their} {top}, {bottom} and {shoes}. Right in front of {them}, a pink ice cream has fallen upside down on the floor, its cone in the air. The child looks at it, the inner ends of the eyebrows raised, the eyes wet, the corners of the mouth turned down, one tear on the cheek. Both hands lie open on {their} knees. Nothing else is in the picture.",
+	},
+	{
 		name: "going_somewhere",
 		for: "action",
 		child: true,
