@@ -36,6 +36,7 @@ import {
 	placed,
 	placeIn,
 	placeNamed,
+	places,
 	withoutPlace,
 	withPlace,
 	withPlaceOf,
@@ -50,9 +51,13 @@ import {
 	fixPrompt,
 	guardedWith,
 	inOrder,
+	peopleIn,
 	picturePrompt,
+	placePrompt,
+	relativePrompt,
 	relativesIn,
 	type Scene,
+	SENT_MAX,
 	sceneOf,
 	withAnyone,
 	withCast,
@@ -82,6 +87,7 @@ import { type SpokenLanguage, speech } from "../shared/speech/index.ts";
 import type { Line } from "../shared/speech/language.ts";
 import { type Advice, type Assistant, type Draft, NOTE_MAX, TRANSLATED_MAX } from "./assistant.ts";
 import {
+	type About,
 	type Batch,
 	batchesOf,
 	batchOf,
@@ -103,10 +109,12 @@ import {
 	sceneById,
 	scenesOf,
 	suggestionOf,
+	type Draft as Trial,
 } from "./batches.ts";
 import { type Checks, type Defect, defectsOf, failed, repairOf } from "./checks.ts";
 import type { ImageProvider } from "./images/provider.ts";
 import { adultInsteadOf, canRefresh, originOf, ownPlaceOf, starterFor } from "./likeness.ts";
+import { pageWith, placePicture } from "./portraits.ts";
 import type { Reviewer, ToReview } from "./reviewer.ts";
 import { asksForSomeone, type Idea, type Told, type Writer, type Written } from "./writer.ts";
 
@@ -175,6 +183,8 @@ type Request = Omit<ToReview, "picture" | "language"> & {
 	prompt: string;
 	pictures: Picture[];
 	referenceId: number | null;
+	/** Those of `pictures` that show the family and the place, by the words the scene has for them. */
+	sent?: ReadonlyMap<string, number>;
 };
 
 /** The scene of a family's own place or object, when nobody writes one. */
@@ -807,26 +817,67 @@ export class Harness {
 	}
 
 	/** Draws a few proposals for a new character, from its words and its drawing when there is one. Gives the draft. */
-	propose(asked: { character: Character; style: string; drawing?: Bytes; by: string }): number {
+	propose({ drawing, by, ...asked }: { character: Character; style: string; drawing?: Bytes; by: string }): number {
 		if (this.images === undefined) {
 			throw new Refused("noImages");
 		}
-		const db = this.#db;
 		const character = characterOf(asked.character);
 		const style = styleOf(asked.style);
+		return this.#tryOut(by, () => ({
+			character,
+			style,
+			drawingId: drawing === undefined ? null : keepPicture(this.#db, "drawing", withoutMetadata(drawing)),
+		}));
+	}
+
+	/** Whether the picture of a person or of a place goes with the requests that show them: then it is worth having one. */
+	get takesPortraits(): boolean {
+		return this.images?.takesSeveral ?? false;
+	}
+
+	/**
+	 * Draws a few proposals for the picture of someone of the family, or of a place, from their words, and the first ones
+	 * from a page that shows them already, when there is one. Gives the draft.
+	 */
+	portray(subject: About["subject"], id: number, by: string): number {
+		const db = this.#db;
+		const { character, style } = this.#ready(PROPOSALS);
+		const one = (subject === "place" ? places(db) : character[`${subject}s`]).find((known) => known.id === id);
+		if (one === undefined) {
+			throw new Refused("gone");
+		}
+		const about = { subject, id, name: one.name, description: one.description };
+		return this.#tryOut(by, () => ({
+			character,
+			style,
+			about,
+			modelId: this.takesPortraits ? pageWith(db, this.#language(), about) : null,
+		}));
+	}
+
+	/** Has the proposals of a draft drawn, once `draft` has written what goes with it. Gives its id. */
+	#tryOut(by: string, draft: () => Pick<Trial, "character" | "style"> & Partial<Trial>): number {
+		const db = this.#db;
 		const { id, draftId } = db.transaction(() => {
+			const { character, style, drawingId, about, modelId } = draft();
 			const draftId = db.insert(
-				`INSERT INTO drafts (character, style, drawing_id, created_by, created_at)
-				 VALUES (:character, :style, :drawingId, :by, :now)`,
+				`INSERT INTO drafts (character, style, drawing_id, subject, subject_id, name, description, model_id, created_by,
+					created_at)
+				 VALUES (:character, :style, :drawingId, :subject, :subjectId, :name, :description, :modelId, :by, :now)`,
 				{
 					character: JSON.stringify(character),
 					style,
-					drawingId: asked.drawing === undefined ? null : keepPicture(db, "drawing", withoutMetadata(asked.drawing)),
-					by: asked.by,
+					drawingId: drawingId ?? null,
+					subject: about?.subject ?? null,
+					subjectId: about?.id ?? null,
+					name: about?.name ?? null,
+					description: about?.description ?? null,
+					modelId: modelId ?? null,
+					by,
 					now: new Date().toISOString(),
 				},
 			);
-			return { draftId, id: this.#insert({ draftId, wanted: PROPOSALS, by: asked.by }) };
+			return { draftId, id: this.#insert({ draftId, wanted: PROPOSALS, by }) };
 		});
 		this.#start(id);
 		return draftId;
@@ -1242,12 +1293,13 @@ export class Harness {
 	/** Every text of a batch's requests that a person may have typed: who and where, the style, and what they ask. */
 	#typedFor(batch: Batch): string[] {
 		const db = this.#db;
-		const recipe = batch.draftId === null ? recipeVersion(db, batch.recipeVersion ?? 0) : draftOf(db, batch.draftId);
+		const draft = batch.draftId === null ? undefined : draftOf(db, batch.draftId);
+		const recipe = draft ?? recipeVersion(db, batch.recipeVersion ?? 0);
 		if (recipe === undefined) {
 			return [];
 		}
 		const { character, style } = recipe;
-		const places = candidatesOf(db, batch.id).flatMap(({ sceneId }) => {
+		const described = candidatesOf(db, batch.id).flatMap(({ sceneId }) => {
 			const scene = sceneId === null ? undefined : sceneById(db, sceneId);
 			return scene === undefined ? [] : (placeIn(db, scene.text)?.description ?? []);
 		});
@@ -1255,7 +1307,8 @@ export class Harness {
 			...CHILD_TEXTS.map((name) => character[name]),
 			style,
 			...ROLES.flatMap((role) => character[`${role}s`].map(({ description }) => description)),
-			...places,
+			...(draft?.about === undefined ? [] : [draft.about.description]),
+			...described,
 			...this.#changesIn(this.#startOf(batch)),
 			...(isEdit(batch) && batch.asked !== null ? [batch.asked] : []),
 		];
@@ -1338,8 +1391,79 @@ export class Harness {
 	}
 
 	/** The page of the app's own book that goes with a request in `style`, if the provider takes one: see `stylePicture`. */
-	#stylePicture(style: string, shown?: StarterConcept): Picture | undefined {
-		return this.images?.takesStylePicture ? stylePicture(this.#db, style, shown) : undefined;
+	#stylePicture(style: string, shown?: StarterConcept, other?: Picture): Picture | undefined {
+		return this.images?.takesSeveral ? stylePicture(this.#db, style, shown, other) : undefined;
+	}
+
+	/** The request for a proposal: the portrait of a new character, or the picture of someone of the family or of a place. */
+	#proposalOf(draft: Trial): Request {
+		const db = this.#db;
+		const { character, style, drawingId, about, modelId } = this.#inEnglish(draft);
+		if (about === undefined) {
+			const page = this.#stylePicture(draft.style);
+			return {
+				prompt: characterPrompt(character, style, { drawing: drawingId !== null, style: page !== undefined }),
+				pictures: inOrder({ drawing: drawingId === null ? undefined : modelPicture(db, drawingId), style: page }),
+				referenceId: drawingId,
+				reference: undefined,
+				label: character.description,
+				kind: "action",
+				scene: `The child stands facing us, in a ${character.top}, ${character.bottom} and ${character.shoes}.`,
+				written: "The child stands facing us, in a {top}, {bottom} and {shoes}.",
+				clothes: clothesIn({ text: "", withCharacter: true, guard: undefined }, character),
+				guard: undefined,
+			};
+		}
+		const { subject, name } = about;
+		const description = englishOf(db, about.description);
+		const model = modelId === null ? undefined : modelPicture(db, modelId);
+		const shown = subject === "place" ? starterFor([name], this.#language()) : undefined;
+		const page = this.#stylePicture(draft.style, shown, model);
+		const sent = { model: model !== undefined, style: page !== undefined };
+		const common = {
+			pictures: inOrder({ model, style: page }),
+			referenceId: null,
+			reference: undefined,
+			label: description,
+		};
+		return subject === "place"
+			? {
+					...common,
+					prompt: placePrompt(description, style, sent),
+					kind: "place",
+					scene: `The place is empty: ${description}.`,
+					written: "The place is empty.",
+					clothes: undefined,
+					guard: "nobody",
+				}
+			: {
+					...common,
+					prompt: relativePrompt(subject, description, style, sent),
+					kind: "action",
+					scene: `${subject === "adult" ? "One adult" : "One child"} stands facing us, with nothing else: ${description}.`,
+					// Whoever it is, they are looked at as the child is in theirs: alone, so nobody hides an arm of theirs.
+					written: "The child stands facing us.",
+					clothes: description,
+					guard: undefined,
+				};
+	}
+
+	/**
+	 * The pictures of the family and of the place that go with the request for `scene`, by the words it has for them, at
+	 * most as many as there is `room` for. Whoever is left out is still described.
+	 */
+	#theirsIn(scene: Scene, character: Character, label: string, room: number): Map<string, number> {
+		const db = this.#db;
+		if (!this.takesPortraits) {
+			return new Map();
+		}
+		const place = placeIn(db, scene.text);
+		const there = place && placePicture(db, this.#language(), place, label);
+		const people = scene.withCharacter ? [...peopleIn(scene.text, character)] : [];
+		const theirs = people.flatMap(([word, { pictureId }]): [string, number][] =>
+			pictureId === undefined ? [] : [[word, pictureId]],
+		);
+		return new Map(there === undefined ? theirs.slice(0, room) : [...theirs.slice(0, room - 1), ["place", there]]);
 	}
 
 	/** Everything a candidate's request is built from: its recipe, its scene, its photo and its parent. */
@@ -1350,20 +1474,7 @@ export class Harness {
 			if (draft === undefined) {
 				throw new Refused("gone");
 			}
-			const { character, style, drawingId: drawing } = this.#inEnglish(draft);
-			const page = this.#stylePicture(draft.style);
-			return {
-				prompt: characterPrompt(character, style, { drawing: drawing !== null, style: page !== undefined }),
-				pictures: inOrder({ drawing: drawing === null ? undefined : modelPicture(db, drawing), style: page }),
-				referenceId: drawing,
-				reference: undefined,
-				label: character.description,
-				kind: "action",
-				scene: `The child stands facing us, in a ${character.top}, ${character.bottom} and ${character.shoes}.`,
-				written: "The child stands facing us, in a {top}, {bottom} and {shoes}.",
-				clothes: clothesIn({ text: "", withCharacter: true, guard: undefined }, character),
-				guard: undefined,
-			};
+			return this.#proposalOf(draft);
 		}
 		const version = batch.recipeVersion === null ? undefined : recipeVersion(db, batch.recipeVersion);
 		const row = candidate.sceneId === null ? undefined : sceneById(db, candidate.sceneId);
@@ -1420,15 +1531,24 @@ export class Harness {
 		const drawnPlace = hasPlace(row.text) ? "place" : true;
 		const modelFor = model === undefined ? false : drawnPlace;
 		const starter = starterFor([concept.label, ...concept.aliases], this.#language());
-		const style = this.#stylePicture(version.style, starter);
+		// One of them for the style, which is not known yet.
+		const others = [model, reference, photo].filter((one) => one !== undefined).length + 1;
+		const sent = this.#theirsIn(row, recipe.character, concept.label, SENT_MAX - others);
+		const theirs = new Map([...sent].map(([word, id]) => [word, modelPicture(db, id)]));
+		const place = theirs.get("place");
+		theirs.delete("place");
+		const style = this.#stylePicture(version.style, starter, place);
 		return {
 			...common,
 			prompt: picturePrompt(recipe, shown, concept.kind, {
 				photo: photo !== undefined,
 				model: modelFor,
+				family: [...theirs.keys()],
+				place: place !== undefined,
 				style: style !== undefined,
 			}),
-			pictures: inOrder({ model, portrait: reference, photo, style }),
+			pictures: inOrder({ model, portrait: reference, photo, family: theirs, place, style }),
+			sent,
 		};
 	}
 
@@ -1447,7 +1567,8 @@ export class Harness {
 	}
 
 	/** Draws a candidate and keeps its picture, or writes why there is none. */
-	async #draw(candidate: Candidate, { prompt, pictures, referenceId }: Request): Promise<Picture | undefined> {
+	async #draw(candidate: Candidate, asked: Request): Promise<Picture | undefined> {
+		const { prompt, pictures, referenceId, sent = new Map() } = asked;
 		const db = this.#db;
 		const { images } = this;
 		if (images === undefined) {
@@ -1458,6 +1579,7 @@ export class Harness {
 			model: images.model,
 			prompt,
 			referenceId,
+			sent: sent.size === 0 ? null : JSON.stringify(Object.fromEntries(sent)),
 		};
 		const request = this.#spending.reserve("picture", images.model, images.highest);
 		try {
@@ -1466,7 +1588,7 @@ export class Harness {
 				this.#spending.settle(request, cost);
 				db.run(
 					`UPDATE candidates SET state = 'drawn', picture_id = :pictureId, provider = :provider, model = :model,
-						prompt = :prompt, reference_id = ${KEPT_REFERENCE}, cost = :cost, drawn_at = :now
+						prompt = :prompt, reference_id = ${KEPT_REFERENCE}, sent = :sent, cost = :cost, drawn_at = :now
 					 WHERE id = :id`,
 					{
 						...made,
@@ -1484,7 +1606,7 @@ export class Harness {
 			this.#log(`candidate ${candidate.id} was not drawn`, error);
 			db.run(
 				`UPDATE candidates SET state = 'failed', problem = :problem, provider = :provider, model = :model,
-					prompt = :prompt, reference_id = ${KEPT_REFERENCE}, cost = :cost WHERE id = :id`,
+					prompt = :prompt, reference_id = ${KEPT_REFERENCE}, sent = :sent, cost = :cost WHERE id = :id`,
 				{ ...made, id: candidate.id, problem: problemOf(error), cost },
 			);
 			return undefined;

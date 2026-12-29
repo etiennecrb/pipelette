@@ -1311,8 +1311,8 @@ input[type="range"].input {
 			@apply shrink-0;
 		}
 	}
-	/* The question about the portrait has its own two buttons: the form's one is out of the way. */
-	form:has([data-check] button[name="portrait"]) .btn[data-main] {
+	/* The question about the picture has its own two buttons: the form's are out of the way. */
+	form:has([data-check] button[value="keep"]) .btn:is([data-main], [data-other]) {
 		display: none;
 	}
 
@@ -1321,7 +1321,10 @@ input[type="range"].input {
 		@apply flex items-center gap-4 rounded-xl bg-card p-3.5 shadow-xs;
 	}
 	.entry-mark {
-		@apply grid size-10 shrink-0 place-content-center rounded-full bg-accent text-primary;
+		@apply grid size-24 shrink-0 place-content-center rounded-lg bg-accent text-primary;
+	}
+	.entry-picture {
+		@apply size-24 shrink-0 rounded-lg;
 	}
 	.sheet-paper {
 		@apply rounded-xl bg-card p-4 shadow-xs sm:p-5;

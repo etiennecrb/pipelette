@@ -62,7 +62,7 @@ MATCHER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVa
 | `vocabularyField` | `TRANSCRIPTION`, optional | The field that takes words to expect, such as Mistral's `context_bias`. The bank's words go there |
 | `pricePerImage`, `pricePerMillionInput`, `pricePerMillionOutput`, `pricePerMinute` | all | The price in US dollars. The daily limit counts with it, so check it on the provider's page. `0` for a server of your own |
 
-**A picture of Gemini costs more than its `pricePerImage`.** Google also bills what the model reads, at `pricePerMillionInput`, and what it thinks before it draws, at `pricePerMillionOutput`. The app counts them from each answer: $0.05 to $0.06 for a picture in all, over 72 of them. Set both, or neither: without them only `pricePerImage` is counted, the daily limit lets more through than it says, and `npm run doctor` says so. They go with `gemini` only: for `openai`, set a `pricePerImage` that covers the whole request. Up to three pictures go with one, the app's page for the style included. If you set this price when there were two at most, check it again.
+**A picture of Gemini costs more than its `pricePerImage`.** Google also bills what the model reads, at `pricePerMillionInput`, and what it thinks before it draws, at `pricePerMillionOutput`. The app counts them from each answer: $0.05 to $0.06 for a picture in all, over 72 of them. Set both, or neither: without them only `pricePerImage` is counted, the daily limit lets more through than it says, and `npm run doctor` says so. They go with `gemini` only: for `openai`, set a `pricePerImage` that covers the whole request. Up to eight pictures go with one: the child's portrait, those of the people and of the place that are in it, and the app's page for the style. Gemini reads each for less than $0.002. If you set this price when there were three at most, check it again.
 
 **Meta's Muse draws too.** Its API copies OpenAI's, so its `provider` is `openai`. Put this line in place of the `IMAGES` above, and its key after `META_API_KEY=` in `.env`:
 
@@ -72,7 +72,7 @@ IMAGES='{"provider":"openai","baseUrl":"https://api.meta.ai/v1","model":"muse-im
 
 A picture costs $0.01 in all, against $0.05 to $0.06 with Gemini: the pictures sent with a request are not billed apart. Check the price on Meta's page, since the daily limit counts with it.
 
-**On any other server that copies OpenAI's image API**, the style goes in words alone. The picture that shows it goes only to Gemini, OpenAI and Meta, which are known to take several.
+**On any other server that copies OpenAI's image API**, the style, the adults, the other children and the places go in words alone, and **Family and places** offers no picture of them. Those pictures go only to Gemini, OpenAI and Meta, which are known to take several.
 
 `WRITER`, `REVIEWER`, `TRANSCRIPTION` and `MATCHER` take any OpenAI-compatible endpoint, one on your own network included. Such a server on the machine that runs Docker is not at `127.0.0.1`: inside the container, that is the container itself.
 

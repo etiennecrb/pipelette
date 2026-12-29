@@ -2,6 +2,7 @@
 // answer with the picture, and nothing kept between two.
 
 import type { ImagesSetting } from "../../config.ts";
+import { SENT_MAX } from "../../recipe/prompt.ts";
 import { askJson, isCount, ProviderFailed, type Send } from "../../shared/request.ts";
 import type { Drawn, ImageProvider, ImageRequest } from "./provider.ts";
 
@@ -9,11 +10,10 @@ import type { Drawn, ImageProvider, ImageRequest } from "./provider.ts";
 const TIMEOUT_MS = 180_000;
 
 /**
- * The most tokens a request is read as, and the most the model thinks for one picture. Three pictures at most go with a
- * prompt, at about 1,100 tokens each: the portrait, the style's, and either a picture to draw again or a photo. The
- * longest prompt has fewer than 10,000 characters, about 2,500 tokens.
+ * The most tokens a request is read as, and the most the model thinks for one picture. Each picture that goes with it is
+ * about 1,100 of them. The longest prompt, with the largest family all in the scene, has 14,000 characters, about 3,500.
  */
-const INPUT_MAX = 6_500;
+const INPUT_MAX = SENT_MAX * 1_100 + 3_500;
 const THOUGHTS_MAX = 4_000;
 
 /** What a picture costs: its own price, then what the model read and thought when the settings say their prices. */
@@ -35,7 +35,7 @@ export class GeminiImages implements ImageProvider {
 	readonly name = "gemini";
 	readonly model: string;
 	readonly highest: number;
-	readonly takesStylePicture = true;
+	readonly takesSeveral = true;
 	readonly page: { url: string; headers: Record<string, string> };
 	readonly #setting: ImagesSetting;
 	readonly #send: Send | undefined;

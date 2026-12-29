@@ -19,7 +19,8 @@ const OUTCOME_TEXT = {
 
 export type PastView = Past & { shown: Shown | undefined };
 
-const labelOf = ({ concept }: Past, language: Language) => concept?.label ?? t(language, "characterProposals");
+const labelOf = ({ concept, about }: Past, language: Language) =>
+	concept?.label ?? about?.name ?? t(language, "characterProposals");
 
 /** What became of a picture, and what it was rejected or drawn again for. */
 function outcomeOf({ outcome, defects }: Past, language: Language): string {
@@ -56,7 +57,7 @@ export function PastPage({
 	card: Card | undefined;
 }) {
 	const { language } = frame;
-	const { id, state, decision, model, drawnAt, prompt, concept, draftId, shown } = past;
+	const { id, state, decision, model, drawnAt, prompt, concept, draftId, about, shown } = past;
 	// One that was in the bank comes back from its card.
 	const takes = concept !== undefined && state === "ready" && decision !== "approved";
 	const label = labelOf(past, language);
@@ -100,7 +101,9 @@ export function PastPage({
 							data-variant="outline"
 							href={concept === undefined ? `/studio/drafts/${draftId}` : `/studio/history?concept=${concept.id}`}
 						>
-							{concept === undefined ? t(language, "pastPortraits") : t(language, "pastConcept", { label })}
+							{concept === undefined
+								? t(language, about?.subject === "place" ? "pastPictures" : "pastPortraits")
+								: t(language, "pastConcept", { label })}
 						</a>
 					</div>
 				</div>

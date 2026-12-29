@@ -14,7 +14,7 @@ import {
 	batchOf,
 	candidateOf,
 	candidatesOf,
-	chooseCharacter,
+	chooseProposal,
 	costOf,
 	draftBatches,
 	isSuggestion,
@@ -323,7 +323,7 @@ await command(async () => {
 		portrait.notes.push("There is no portrait to draw this child from: their scenes were left out.");
 	} else if (portrait !== undefined && reference !== undefined) {
 		const first = items.length;
-		chooseCharacter(db, draftId, reference.id, BY);
+		chooseProposal(db, draftId, reference.id, BY);
 		portrait.notes.push(`New picture ${reference.place} is the reference of the pictures below.`);
 		for (const label of childScenes) {
 			drawScene("child", label);

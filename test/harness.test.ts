@@ -16,7 +16,7 @@ import {
 	type Company,
 	candidateOf,
 	candidatesOf,
-	chooseCharacter,
+	chooseProposal,
 	dropOldLoans,
 	leaveAside,
 	openBatches,
@@ -1136,7 +1136,7 @@ test("a character is chosen while the others are still drawn, and the drawing it
 	}
 	const drawings = () => db.all("SELECT id FROM pictures WHERE origin = 'drawing'").length;
 	assert.equal(drawings(), 1);
-	chooseCharacter(db, 1, candidatesOf(db, 1).find(({ state }) => state === "ready")?.id ?? 0, BY);
+	chooseProposal(db, 1, candidatesOf(db, 1).find(({ state }) => state === "ready")?.id ?? 0, BY);
 	assert.equal(drawings(), 0);
 	release();
 	await harness.idle();

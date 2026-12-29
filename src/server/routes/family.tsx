@@ -5,12 +5,13 @@ import type { Hono } from "hono";
 import { activeCards } from "../../bank/bank.ts";
 import { pictureOf, readPicture } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
-import { chooseCharacter, draftBatches, draftOf, toReview } from "../../generate/batches.ts";
+import { type About, chooseProposal, draftBatches, draftOf, lastDraftOf, toReview } from "../../generate/batches.ts";
 import { outdatedCards } from "../../generate/likeness.ts";
+import { placePicture } from "../../generate/portraits.ts";
 import { slotsOf } from "../../generate/slots.ts";
 import { isSubject, type Subject } from "../../recipe/advice.ts";
 import { englishOf } from "../../recipe/english.ts";
-import { changePlace, places, removePlace } from "../../recipe/places.ts";
+import { changePlace, type KeptPlace, places, removePlace } from "../../recipe/places.ts";
 import {
 	addRecipe,
 	CHILD_TEXTS,
@@ -41,11 +42,13 @@ import {
 	ChildPage,
 	FamilyPage,
 	PersonPage,
+	type Pictured,
 	PlacePage,
 	PlacesPage,
 	PortraitChoice,
 	PortraitPage,
 	Portraits,
+	type Proposed,
 	ROLE_PATH,
 } from "../../ui/studio/family.tsx";
 import { Assisted, Checked, type Found, hasRemarks } from "../../ui/studio/people.tsx";
@@ -132,9 +135,11 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	}
 
 	/** What to look at first, once: the same form sent again is used as it is. `undefined` when there is nothing to say. */
-	function toCheck(c: Context, found: readonly Found[]) {
+	function toCheck(c: Context, found: readonly Found[], portrait?: string) {
 		const said = found.filter(hasRemarks);
-		return said.length === 0 ? undefined : c.html(<Checked found={said} language={c.get("language")} />);
+		return said.length === 0
+			? undefined
+			: c.html(<Checked found={said} portrait={portrait} language={c.get("language")} />);
 	}
 
 	/** What to look at first in a form about one subject, unless it was looked at already. */
@@ -145,7 +150,9 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		fields: Record<string, string>,
 		who?: number,
 	) {
-		return field(form, "checked") === "1" ? undefined : toCheck(c, [await lookAt(c, subject, fields, who)]);
+		return field(form, "checked") === "1"
+			? undefined
+			: toCheck(c, [await lookAt(c, subject, fields, who)], field(form, "portrait"));
 	}
 
 	app.post("/studio/advice/:subject", async (c) => {
@@ -258,14 +265,18 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	const nextNumber = (role: Role): number => 1 + Math.max(0, ...numbersOf(role));
 
 	/** Everyone of a role in the form of the second step. */
-	function relativesFrom(form: Record<string, unknown>, role: Role): Relative[] {
+	function relativesFrom(c: Context, form: Record<string, unknown>, role: Role): Relative[] {
 		const column = (name: string) => [form[`${role}${name}`] ?? []].flat().map(String);
 		const [ids, names, looks] = [column("Id"), column("Name"), column("Looks")];
 		const had = numbersOf(role);
+		const now = recipeNow().character[`${role}s`];
 		let next = nextNumber(role);
 		return names.map((name, index) => {
 			const id = had.find((one) => String(one) === ids[index]) ?? next++;
-			return { id, name, description: looks[index] ?? "" };
+			const description = looks[index] ?? "";
+			// Their picture was drawn from their words: it goes with them.
+			const same = now.find((one) => one.id === id && shown(c, one.description) === description);
+			return { id, name, description, pictureId: same?.pictureId };
 		});
 	}
 
@@ -273,8 +284,8 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		ownerOnly(c);
 		const recipe = recipeNow();
 		const form = await formOf(c);
-		const adults = relativesOf("adult", relativesFrom(form, "adult"));
-		const siblings = relativesOf("sibling", relativesFrom(form, "sibling"));
+		const adults = relativesOf("adult", relativesFrom(c, form, "adult"));
+		const siblings = relativesOf("sibling", relativesFrom(c, form, "sibling"));
 		if (field(form, "checked") !== "1") {
 			// Those who come with the app, and those looked at before, have nothing left to say.
 			const known = [
@@ -302,6 +313,50 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		return goTo(c, "/studio/start?step=pictures");
 	});
 
+	// The pictures of the family and of its places, which go with each request that shows them.
+
+	/** `one` with its picture, and the last ones proposed for it as it is described now. */
+	function pictured(
+		c: Context,
+		subject: About["subject"],
+		{ id, name, description }: Omit<About, "subject">,
+		pictureId: number | null | undefined,
+	): Pictured {
+		const draftId = lastDraftOf(db, { subject, id, description });
+		return { id, name, description: shown(c, description), shown: shownPicture(pictureId), draftId };
+	}
+
+	/** Whose pictures a draft proposes, with the one they have today. The child has none of this: a draft is of another. */
+	function proposed({ subject, id, name }: About): Proposed {
+		if (subject === "place") {
+			const place = places(db).find((one) => one.id === id);
+			return { of: "place", name, shown: shownPicture(place?.pictureId) };
+		}
+		const person = recipeNow().character[`${subject}s`].find((one) => one.id === id);
+		return { of: "person", name, shown: shownPicture(person?.pictureId) };
+	}
+
+	const drafted = (c: Context, draftId: number) => goTo(c, `/studio/drafts/${draftId}`);
+
+	/**
+	 * What the form of someone or of a place asks for: `save` gives the number of whom or what it saved, which are drawn
+	 * when it was sent by the button that says so. Nothing is saved when they cannot be.
+	 */
+	function savedOrDrawn(
+		c: Context,
+		{ subject, isNew, save }: { subject: About["subject"]; isNew: boolean; save: () => number },
+	) {
+		const by = c.get("person");
+		if (isNew) {
+			return drafted(
+				c,
+				db.transaction(() => harness.portray(subject, save(), by)),
+			);
+		}
+		save();
+		return goTo(c, subject === "place" ? "/studio/places" : "/studio/family", saved(c));
+	}
+
 	// The family.
 
 	app.get("/studio/family", (c) => {
@@ -321,6 +376,11 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 				frame={frameOf(c)}
 				character={characterShown(c, character)}
 				portrait={shownPicture(referenceId)}
+				people={{
+					adult: character.adults.map((one) => pictured(c, "adult", one, one.pictureId)),
+					sibling: character.siblings.map((one) => pictured(c, "sibling", one, one.pictureId)),
+				}}
+				canDraw={harness.takesPortraits}
 				outdated={outdatedCards(db, spoken(c)).length}
 				earlier={earlier}
 			/>,
@@ -377,8 +437,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		const character = { ...child, adults, siblings };
 		if (isNew || portrait === "new") {
 			const { style } = now ?? starterRecipe();
-			const draftId = harness.propose({ character, style, by: c.get("person"), drawing });
-			return goTo(c, `/studio/drafts/${draftId}`);
+			return drafted(c, harness.propose({ character, style, by: c.get("person"), drawing }));
 		}
 		addRecipe(db, { character, by: c.get("person") });
 		return goTo(c, "/studio/family", saved(c));
@@ -418,8 +477,9 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			<PersonPage
 				frame={frameOf(c)}
 				who={role}
-				person={person === undefined ? undefined : relativesShown(c, [person])[0]}
+				person={person && pictured(c, role, person, person.pictureId)}
 				removable={role === "sibling" || people.length > 1}
+				canDraw={harness.takesPortraits}
 				assistant={assistant}
 			/>,
 		);
@@ -428,7 +488,6 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	const changePeople = (c: Context, role: Role, people: readonly Relative[]) => {
 		const character = { ...recipeNow().character, [`${role}s`]: relativesOf(role, people) };
 		addRecipe(db, { character, by: c.get("person") });
-		return goTo(c, "/studio/family", saved(c));
 	};
 
 	app.post("/studio/family/:people{adults|siblings}/:who", async (c) => {
@@ -440,23 +499,42 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		const { role, people, person } = at;
 		const form = await formOf(c);
 		const typed = field(form, "description");
-		const changed = {
-			id: person?.id ?? nextNumber(role),
-			name: field(form, "name"),
-			description: kept(c, typed),
-		};
+		const portrait = field(form, "portrait");
+		const same = person !== undefined && shown(c, person.description) === typed;
+		const id = person?.id ?? nextNumber(role);
+		// With other words, the picture they had goes as soon as others are drawn.
+		const pictureId = same || portrait !== "new" ? person?.pictureId : undefined;
+		const changed = { id, name: field(form, "name"), description: kept(c, typed), pictureId };
 		// Refused before anyone is asked about it.
 		relativesOf(role, [changed]);
-		const same = person !== undefined && shown(c, person.description) === typed;
 		const answer = same ? undefined : await checkedOnce(c, form, role, { description: typed }, person?.id);
 		if (answer !== undefined) {
 			return answer;
 		}
-		return changePeople(
-			c,
-			role,
-			person === undefined ? [...people, changed] : people.map((one) => (one.id === person.id ? changed : one)),
-		);
+		if (!same && portrait === "" && pictureId !== undefined) {
+			return c.html(<PortraitChoice canDraw={harness.takesPortraits} language={c.get("language")} />);
+		}
+		return savedOrDrawn(c, {
+			subject: role,
+			isNew: portrait === "new",
+			save: () => {
+				changePeople(
+					c,
+					role,
+					person === undefined ? [...people, changed] : people.map((one) => (one.id === id ? changed : one)),
+				);
+				return id;
+			},
+		});
+	});
+
+	app.post("/studio/family/:people{adults|siblings}/:who/pictures", (c) => {
+		ownerOnly(c);
+		const at = personAt(c);
+		if (at?.person === undefined) {
+			throw new Refused("gone");
+		}
+		return drafted(c, harness.portray(at.role, at.person.id, c.get("person")));
 	});
 
 	app.post("/studio/family/:people{adults|siblings}/:who/remove", (c) => {
@@ -465,18 +543,30 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		if (at?.person === undefined) {
 			throw new Refused("gone");
 		}
-		return changePeople(
+		changePeople(
 			c,
 			at.role,
 			at.people.filter((one) => one.id !== at.person?.id),
 		);
+		return goTo(c, "/studio/family", saved(c));
 	});
 
 	// The places.
 
+	/** A place shows the picture that goes with the requests: the chosen one, or that of its own card. */
+	const placePictured = (c: Context, place: KeptPlace) =>
+		pictured(c, "place", place, placePicture(db, spoken(c), place));
+
 	app.get("/studio/places", (c) => {
-		const all = places(db).map((place) => ({ ...place, description: shown(c, place.description) }));
-		return page(c, <PlacesPage frame={frameOf(c)} places={all} outdated={outdatedCards(db, spoken(c)).length} />);
+		return page(
+			c,
+			<PlacesPage
+				frame={frameOf(c)}
+				places={places(db).map((place) => placePictured(c, place))}
+				canDraw={harness.takesPortraits}
+				outdated={outdatedCards(db, spoken(c)).length}
+			/>,
+		);
 	});
 
 	const placeAt = (c: Context) => places(db).find(({ id }) => String(id) === c.req.param("who"));
@@ -490,7 +580,8 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 					c,
 					<PlacePage
 						frame={frameOf(c)}
-						place={place === undefined ? undefined : { ...place, description: shown(c, place.description) }}
+						place={place && placePictured(c, place)}
+						canDraw={harness.takesPortraits}
 						assistant={assistant}
 					/>,
 				);
@@ -504,14 +595,32 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		}
 		const form = await formOf(c);
 		const typed = field(form, "description");
+		const portrait = field(form, "portrait");
 		const same = place !== undefined && shown(c, place.description) === typed;
 		const known = same || typed === "";
 		const answer = known ? undefined : await checkedOnce(c, form, "place", { description: typed });
 		if (answer !== undefined) {
 			return answer;
 		}
-		changePlace(db, place?.id, { name: field(form, "name"), description: kept(c, typed) });
-		return goTo(c, "/studio/places", saved(c));
+		if (!known && portrait === "" && place?.pictureId != null) {
+			return c.html(<PortraitChoice of="place" canDraw={harness.takesPortraits} language={c.get("language")} />);
+		}
+		const pictureId = same || portrait !== "new" ? place?.pictureId : null;
+		const changed = { name: field(form, "name"), description: kept(c, typed), pictureId };
+		return savedOrDrawn(c, {
+			subject: "place",
+			isNew: portrait === "new",
+			save: () => changePlace(db, place?.id, changed),
+		});
+	});
+
+	app.post("/studio/places/:who/pictures", (c) => {
+		ownerOnly(c);
+		const place = placeAt(c);
+		if (place === undefined) {
+			throw new Refused("gone");
+		}
+		return drafted(c, harness.portray("place", place.id, c.get("person")));
 	});
 
 	app.post("/studio/places/:who/remove", (c) => {
@@ -524,21 +633,25 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		return goTo(c, "/studio/places", saved(c));
 	});
 
-	// The portraits of a new child.
+	// The proposals of a draft: the portraits of a new child, or the pictures of someone of the family or of a place.
 
-	/** A draft's portraits, or nothing when there is no such draft. */
+	/** What a draft proposes, or nothing when there is no such draft. */
 	function portraits(c: Context, draftId: number) {
 		const [batch] = draftBatches(db, draftId);
-		if (batch === undefined) {
+		const draft = draftOf(db, draftId);
+		if (batch === undefined || draft === undefined) {
 			return undefined;
 		}
 		const view = batchView(batch, c.get("language"));
 		const version = [batch.state, ...slotsOf(view).map(versionOf)].join("-");
+		const about = draft.about && proposed(draft.about);
 		return {
 			version,
+			about,
 			html: (
 				<Portraits
 					draftId={draftId}
+					about={about}
 					view={view}
 					version={version}
 					limit={spending.limit}
@@ -557,7 +670,9 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		return page(
 			c,
 			isStarted() ? (
-				<PortraitPage frame={frameOf(c)}>{drawn.html}</PortraitPage>
+				<PortraitPage frame={frameOf(c)} about={drawn.about}>
+					{drawn.html}
+				</PortraitPage>
 			) : (
 				<StartPortrait frame={frameOf(c)} done={doneSteps()}>
 					{drawn.html}
@@ -575,9 +690,14 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	app.post("/studio/drafts/:id/choose", async (c) => {
 		ownerOnly(c);
 		const candidateId = idOf(field(await formOf(c), "candidate")) ?? 0;
+		const draftId = idOf(c.req.param("id")) ?? 0;
 		const wasStarted = isStarted();
-		chooseCharacter(db, idOf(c.req.param("id")) ?? 0, candidateId, c.get("person"));
-		return wasStarted ? goTo(c, "/studio/family", saved(c)) : goTo(c, "/studio/start?step=family");
+		chooseProposal(db, draftId, candidateId, c.get("person"));
+		if (!wasStarted) {
+			return goTo(c, "/studio/start?step=family");
+		}
+		const isPlace = draftOf(db, draftId)?.about?.subject === "place";
+		return goTo(c, isPlace ? "/studio/places" : "/studio/family", saved(c));
 	});
 
 	app.post("/studio/drafts/:id/again", (c) => {
@@ -586,10 +706,14 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		if (draft === undefined) {
 			throw new Refused("gone");
 		}
+		const by = c.get("person");
+		if (draft.about !== undefined) {
+			// As they are described now, which may be otherwise.
+			return drafted(c, harness.portray(draft.about.subject, draft.about.id, by));
+		}
 		const drawing = draft.drawingId === null ? undefined : pictureOf(db, draft.drawingId)?.data;
 		const { style } = currentRecipe(db) ?? starterRecipe();
-		const draftId = harness.propose({ character: draft.character, style, by: c.get("person"), drawing });
-		return goTo(c, `/studio/drafts/${draftId}`);
+		return drafted(c, harness.propose({ character: draft.character, style, by, drawing }));
 	});
 
 	// The pictures that come with the app.

@@ -21,6 +21,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 **Family and places**, in the menu, has a page for each person and each place.
 
+- **A portrait for each person, and a picture for each place.** Press **Create 4 portraits**, or **Create 4 pictures** for a place, and choose one. It then goes with every request that shows them, so they keep the same face, the same clothes and the same furniture from one picture to the next. Without it, the app has only your words, and each picture may differ a little.
 - **Adults** are in a picture when your words name them, such as "un câlin à papi", or when you choose them under **People**. When a scene needs an adult and you choose none, the app takes one of them, each in turn.
 - **Other children** are in a picture only when your words name them, or when you choose them. They are never at the pool, where your character is alone.
 - **The clothes** are chosen once, with the child: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the suit for the pool. They are then the same in every picture. Let each colour carry one idea, as the ready child does: green to go outside, pink for the cold, purple for the night, orange for the water.
@@ -28,7 +29,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 **Replace the character** changes nothing until you have chosen the portrait of the new one. Those you had before stay at the bottom of **Family**, and you can go back to any of them.
 
-**When someone or a place changes**, the cards you have stay as they are, and the bank lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Update the picture**.
+**When someone or a place changes**, the cards you have stay as they are, and the bank lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Update the picture**. A first portrait changes nothing for your cards. To have some drawn again with it, select them under **Print, remove…** and press **Update the pictures**.
 
 **The drawing style** is the app's own, and is in **Settings**, where you can write another. Your new pictures have it, and your cards stay as they are. If you never changed it, a new version of the app may bring a better one, once: put your old words back if you liked them more, and they stay.
 

@@ -102,7 +102,7 @@ export class FakeImages implements ImageProvider {
 	readonly name = "fake";
 	readonly model = "fake";
 	readonly highest = 0;
-	readonly takesStylePicture = true;
+	readonly takesSeveral = true;
 
 	async draw({ prompt }: ImageRequest): Promise<Drawn> {
 		return { data: png(prompt.includes("There is nobody in the picture") ? house() : figure()) };

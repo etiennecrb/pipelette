@@ -6,6 +6,7 @@ import { addCard, takeBackCard } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
+import { changePlace, places } from "../recipe/places.ts";
 import type { Scene } from "../recipe/prompt.ts";
 import { addRecipe, type Character, currentRecipe, type Role, storedCharacter } from "../recipe/recipes.ts";
 import type { SpokenLanguage } from "../shared/speech/index.ts";
@@ -54,6 +55,8 @@ export type Candidate = {
 	model: string | null;
 	prompt: string | null;
 	referenceId: number | null;
+	/** The pictures of the family and of the place that went with its request, by the words its scene has for them. */
+	sent: Readonly<Record<string, number>>;
 	cost: number;
 	checks: Checks | undefined;
 	problem: Text | null;
@@ -173,11 +176,16 @@ const REPLACED = `EXISTS (SELECT 1 FROM candidates AS other
 		AND (other.state NOT IN ('failed', 'deleted'), other.round)
 			> (candidates.state NOT IN ('failed', 'deleted'), candidates.round))`;
 const CANDIDATE = `SELECT id, batch_id AS batchId, round, place, scene_id AS sceneId, state, picture_id AS pictureId,
-	provider, model, prompt, reference_id AS referenceId, cost, checks, problem, decision, reason,
+	provider, model, prompt, reference_id AS referenceId, sent, cost, checks, problem, decision, reason,
 	drawn_at AS drawnAt, ${REPLACED} AS replaced FROM candidates`;
-type CandidateRecord = Omit<Candidate, "checks" | "replaced"> & { checks: string | null; replaced: number };
+type CandidateRecord = Omit<Candidate, "sent" | "checks" | "replaced"> & {
+	sent: string | null;
+	checks: string | null;
+	replaced: number;
+};
 const candidate = (row: CandidateRecord): Candidate => ({
 	...row,
+	sent: row.sent === null ? {} : (JSON.parse(row.sent) as Record<string, number>),
 	checks: row.checks === null ? undefined : (JSON.parse(row.checks) as Checks),
 	replaced: row.replaced === 1,
 });
@@ -348,21 +356,87 @@ export function takeUpAgain(db: Database, conceptId: number): void {
 	);
 }
 
-/** A new character being tried, and the drawing it comes from, if any. */
-export function draftOf(
-	db: Database,
-	id: number,
-): { character: Character; style: string; drawingId: number | null } | undefined {
-	const row = db.get<{ character: string; style: string; drawingId: number | null }>(
-		"SELECT character, style, drawing_id AS drawingId FROM drafts WHERE id = :id",
+/**
+ * Whose picture a draft proposes when it is not the child's: someone of the family, or a place, by their number, as they
+ * were called and described when it was asked for.
+ */
+export type About = { subject: Role | "place"; id: number; name: string; description: string };
+/**
+ * Pictures being tried, of which one is chosen: those of a new character, with the drawing it comes from, if any, or
+ * those of what it is `about`, with the page that shows them already, if any.
+ */
+export type Draft = {
+	character: Character;
+	style: string;
+	drawingId: number | null;
+	about: About | undefined;
+	modelId: number | null;
+};
+
+type DraftRecord = Pick<Draft, "style" | "drawingId" | "modelId"> & {
+	character: string;
+	subject: About["subject"] | null;
+	subjectId: number;
+	name: string;
+	description: string;
+};
+
+export function draftOf(db: Database, id: number): Draft | undefined {
+	const row = db.get<DraftRecord>(
+		`SELECT character, style, drawing_id AS drawingId, model_id AS modelId, subject, subject_id AS subjectId, name,
+			description FROM drafts WHERE id = :id`,
 		{ id },
 	);
-	return row === undefined ? undefined : { ...row, character: storedCharacter(row.character) };
+	if (row === undefined) {
+		return undefined;
+	}
+	const { character, subject, subjectId, name, description, ...draft } = row;
+	const about = subject === null ? undefined : { subject, id: subjectId, name, description };
+	return { ...draft, character: storedCharacter(character), about };
 }
 
-/** The owner chooses a proposal: it becomes the reference of a new version of the recipe. The drawing it came from goes. */
-export function chooseCharacter(db: Database, draftId: number, candidateId: number, by: string): number {
-	return db.transaction(() => {
+/** The last pictures proposed for someone or a place, unless they were described in other words. */
+export const lastDraftOf = (db: Database, { subject, id, description }: Omit<About, "name">): number | undefined =>
+	db.get<{ id: number }>(
+		`SELECT id FROM drafts WHERE subject = :subject AND subject_id = :id AND description = :description
+		 ORDER BY id DESC LIMIT 1`,
+		{ subject, id, description },
+	)?.id;
+
+/** Whether pictures were proposed for them already, in the same words. A try whose drawings all failed gave none. */
+export const wasProposed = (db: Database, { subject, id, description }: Omit<About, "name">): boolean =>
+	db.get(
+		`SELECT 1 FROM drafts JOIN batches ON batches.draft_id = drafts.id JOIN candidates ON candidates.batch_id = batches.id
+		 WHERE subject = :subject AND subject_id = :id AND description = :description AND candidates.state <> 'failed'
+		 LIMIT 1`,
+		{ subject, id, description },
+	) !== undefined;
+
+/** Gives what a draft is `about` the picture `pictureId`, with the words it was drawn from. */
+function giveTheirs(db: Database, { subject, id, description }: About, pictureId: number, by: string): void {
+	if (subject === "place") {
+		const place = places(db).find((one) => one.id === id);
+		if (place === undefined) {
+			throw new Refused("gone");
+		}
+		changePlace(db, id, { name: place.name, description, pictureId });
+		return;
+	}
+	const character = currentRecipe(db)?.character;
+	const people = character?.[`${subject}s`];
+	if (character === undefined || people?.some((one) => one.id === id) !== true) {
+		throw new Refused("gone");
+	}
+	const now = people.map((one) => (one.id === id ? { ...one, description, pictureId } : one));
+	addRecipe(db, { character: { ...character, [`${subject}s`]: now }, by });
+}
+
+/**
+ * The owner chooses a proposal. A new character's becomes the reference of a new version of the recipe, and the drawing it
+ * came from goes. That of someone of the family, or of a place, goes from then on with each request that shows them.
+ */
+export function chooseProposal(db: Database, draftId: number, candidateId: number, by: string): void {
+	db.transaction(() => {
 		const chosen = candidateOf(db, candidateId);
 		const draft = draftOf(db, draftId);
 		if (
@@ -373,10 +447,13 @@ export function chooseCharacter(db: Database, draftId: number, candidateId: numb
 		) {
 			throw new Refused("gone");
 		}
-		// Only the child is new: the family and the style may have changed since the portraits were asked for.
-		const { adults, siblings } = currentRecipe(db)?.character ?? draft.character;
-		const character = { ...draft.character, adults, siblings };
-		const version = addRecipe(db, { character, referenceId: chosen.pictureId, by });
+		if (draft.about === undefined) {
+			// Only the child is new: the family and the style may have changed since the portraits were asked for.
+			const { adults, siblings } = currentRecipe(db)?.character ?? draft.character;
+			addRecipe(db, { character: { ...draft.character, adults, siblings }, referenceId: chosen.pictureId, by });
+		} else {
+			giveTheirs(db, draft.about, chosen.pictureId, by);
+		}
 		db.run("UPDATE candidates SET decision = 'approved', decided_by = :by, decided_at = :now WHERE id = :candidateId", {
 			candidateId,
 			by,
@@ -385,7 +462,6 @@ export function chooseCharacter(db: Database, draftId: number, candidateId: numb
 		if (draft.drawingId !== null) {
 			dropDrawing(db, draftId);
 		}
-		return version;
 	});
 }
 

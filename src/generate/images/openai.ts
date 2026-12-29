@@ -18,7 +18,7 @@ export class OpenAIImages implements ImageProvider {
 	readonly name = "openai";
 	readonly model: string;
 	readonly highest: number;
-	readonly takesStylePicture: boolean;
+	readonly takesSeveral: boolean;
 	readonly page: { url: string; headers: Record<string, string> };
 	readonly #setting: ImagesSetting;
 	readonly #send: Send | undefined;
@@ -26,7 +26,7 @@ export class OpenAIImages implements ImageProvider {
 	constructor(setting: ImagesSetting, send?: Send) {
 		this.model = setting.model;
 		this.highest = setting.pricePerImage;
-		this.takesStylePicture = TAKE_SEVERAL.includes(new URL(setting.baseUrl).host);
+		this.takesSeveral = TAKE_SEVERAL.includes(new URL(setting.baseUrl).host);
 		this.page = {
 			url: `${setting.baseUrl}/models/${encodeURIComponent(setting.model)}`,
 			headers: setting.key === undefined ? {} : { Authorization: `Bearer ${setting.key}` },

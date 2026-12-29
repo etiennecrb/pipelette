@@ -244,4 +244,18 @@ export const MIGRATIONS: readonly string[] = [
 	ALTER TABLE batches DROP COLUMN adult;
 	ALTER TABLE batches DROP COLUMN sibling;
 	`,
+	`
+	-- The picture that whatever happens in a place is drawn from. That of a person is in the recipe, with their words.
+	ALTER TABLE places ADD COLUMN picture_id INTEGER REFERENCES pictures (id);
+	-- Whose picture a draft proposes, as they were called and described then: someone of the family, by their number in the
+	-- recipe, or a place. NULL: the child's. The model is a page that shows them already.
+	ALTER TABLE drafts ADD COLUMN subject TEXT CHECK (subject IN ('adult', 'sibling', 'place'));
+	ALTER TABLE drafts ADD COLUMN subject_id INTEGER;
+	ALTER TABLE drafts ADD COLUMN name TEXT;
+	ALTER TABLE drafts ADD COLUMN description TEXT;
+	ALTER TABLE drafts ADD COLUMN model_id INTEGER REFERENCES pictures (id);
+	-- The pictures of theirs that went with a request, as JSON: each one by the word its scene has for them, such as
+	-- "adult_2". NULL: none did.
+	ALTER TABLE candidates ADD COLUMN sent TEXT;
+	`,
 ];

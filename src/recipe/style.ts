@@ -1,7 +1,7 @@
 // The drawing style is Pipelette's own, in words that come with the app. It is a setting of the family all the same:
 // once they change it, it is theirs, and no release touches it.
 
-import type { Picture } from "../bank/pictures.ts";
+import type { Bytes, Picture } from "../bank/pictures.ts";
 import type { Database } from "../db/database.ts";
 import { addRecipe, currentRecipe, type StarterConcept, starterPicture, starterRecipe } from "./recipes.ts";
 import { fromWording } from "./wording.ts";
@@ -9,14 +9,25 @@ import { fromWording } from "./wording.ts";
 /**
  * A page of the app's own book, for the model that draws to match, when `style` is the app's of today: it would go
  * against any other. Nobody is in it, whose face could slip into the picture. `shown` is the starter's concept of what is
- * drawn: its own ready picture is never the one, since the scene would be copied.
+ * drawn: its own ready picture is never the one, since the scene would be copied. Nor is `other`, a picture that goes with
+ * the same request for what it shows, such as the farm where one feeds the hens.
  */
-export function stylePicture(db: Database, style: string, shown: StarterConcept | undefined): Picture | undefined {
+export function stylePicture(
+	db: Database,
+	style: string,
+	shown: StarterConcept | undefined,
+	other?: Picture,
+): Picture | undefined {
 	const starter = starterRecipe();
-	const name = starter.stylePictures.find((one) => one !== shown?.picture);
-	return name === undefined || fromWording(db, style) !== starter.style
-		? undefined
-		: { type: "image/jpeg", data: starterPicture(name) };
+	if (fromWording(db, style) !== starter.style) {
+		return undefined;
+	}
+	const isOther = (data: Bytes) => other !== undefined && Buffer.compare(data, other.data) === 0;
+	const data = starter.stylePictures
+		.filter((name) => name !== shown?.picture)
+		.map(starterPicture)
+		.find((one) => !isOther(one));
+	return data && { type: "image/jpeg", data };
 }
 
 /** Who made a version of the recipe that nobody asked for. */

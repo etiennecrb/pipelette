@@ -30,8 +30,12 @@ export const SIBLINGS = [
 export const jpeg = (): Bytes =>
 	new Uint8Array(readFileSync(join(import.meta.dirname, "../evals/pictures/putting-on-jumper.jpg")));
 
-/** A small PNG, not the same twice. */
-export const png = async (): Promise<Bytes> => (await new FakeImages().draw({ prompt: "", pictures: [] })).data;
+let given = 0;
+/** A small PNG, not the same twice: some tests know a picture by its bytes. Its number is past its end, where nothing reads. */
+export async function png(): Promise<Bytes> {
+	const { data } = await new FakeImages().draw({ prompt: "", pictures: [] });
+	return new Uint8Array(Buffer.concat([data, Buffer.from(String(++given))]));
+}
 
 /** Checks that all pass but `questions`. */
 export const checksBut = (...questions: Question[]): Checks =>
@@ -53,7 +57,7 @@ export function images(
 		name: "test",
 		model: "test-1",
 		highest,
-		takesStylePicture: true,
+		takesSeveral: true,
 		async draw(request) {
 			asked.push(request);
 			await fail(asked.length);

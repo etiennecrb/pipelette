@@ -1,7 +1,7 @@
 // What the models are told, as a fingerprint: the words the app writes itself, on a few made-up questions that reach
 // each of its rules. A result holds for one wording only. No model is asked here: what would be sent is kept instead.
-// What no eval tries is not in it: what puts a fault right that a person ticked, a portrait, and all the assistant is
-// asked.
+// What no eval tries is not in it: what puts a fault right that a person ticked, the portraits and the pictures of places,
+// and all the assistant is asked.
 
 import { createHash } from "node:crypto";
 import type { Picture } from "../src/bank/pictures.ts";

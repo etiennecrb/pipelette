@@ -1,7 +1,6 @@
 // Whether a picture still shows the family and its places as they are described today. One drawn before the child, an
 // adult or a place changed shows another: it is offered again with the same scene, drawn anew (`Harness.restage`).
 
-import { isDeepStrictEqual } from "node:util";
 import { activeCards, type Card } from "../bank/bank.ts";
 import { pictureOf } from "../bank/pictures.ts";
 import { Refused } from "../bank/refused.ts";
@@ -9,7 +8,7 @@ import type { Database } from "../db/database.ts";
 import { englishOf, saysTheSame } from "../recipe/english.ts";
 import { meantBy } from "../recipe/kin.ts";
 import { familyPlace, hasPlace, placeIn } from "../recipe/places.ts";
-import { type CheckedScene, clothesIn, relativesIn, sceneOf } from "../recipe/prompt.ts";
+import { type CheckedScene, clothesIn, peopleIn, relativesIn, sceneOf } from "../recipe/prompt.ts";
 import {
 	type Character,
 	currentRecipe,
@@ -128,15 +127,15 @@ export function originOf(db: Database, card: Card, language: SpokenLanguage): Or
 }
 
 /**
- * What a card's picture, which is `first`'s, was first drawn from. A change to one thing keeps everyone as they were, whatever the family is
- * by then: it is the picture it started from that says who is in it. `people` has the requests of its changes too, for whom
- * one of them brought in.
+ * What a card's picture, which is `first`'s, was first drawn from. A change to one thing keeps everyone as they were,
+ * whatever the family is by then: it is the picture it started from that says who is in it. `people` has the requests of
+ * its changes too, for whom one of them brought in.
  */
 function drawnFrom(
 	db: Database,
 	card: Card,
 	first: Candidate | undefined,
-): { prompt: string | null; people: string; version: number | null } {
+): { prompt: string | null; people: string; sent: Candidate["sent"]; version: number | null } {
 	const changes: string[] = [];
 	let candidate = first;
 	let batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
@@ -146,8 +145,9 @@ function drawnFrom(
 		batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
 	}
 	// A change to a picture that came with the app says nothing of who is in it.
-	const prompt = batch === undefined || isEdit(batch) ? null : (candidate?.prompt ?? null);
-	return { prompt, people: [prompt, ...changes].join("\n"), version: batch?.recipeVersion ?? card.recipeVersion };
+	const { prompt = null, sent = {} } = batch === undefined || isEdit(batch) ? {} : (candidate ?? {});
+	const people = [prompt, ...changes].join("\n");
+	return { prompt, people, sent, version: batch?.recipeVersion ?? card.recipeVersion };
 }
 
 /** Whether `prompt` described someone or a place in today's words, as they were typed or in English. */
@@ -175,9 +175,16 @@ export function cardFits(
 	if (starter !== undefined) {
 		return starterFits(db, starter, language);
 	}
-	const { prompt, people: described, version } = drawnFrom(db, card, origin.candidate);
+	const { prompt, people: described, sent, version } = drawnFrom(db, card, origin.candidate);
 	const place = placeIn(db, scene.text);
 	if (prompt !== null && place !== undefined && !said(db, prompt, place.description)) {
+		return false;
+	}
+	// Another picture was chosen since the one it was drawn from, be it the one a place's own card lent. A first one, of
+	// the same words, is no change.
+	const chosen = [["place", place] as const, ...(scene.withCharacter ? peopleIn(scene.text, now.character) : [])];
+	const isOther = (word: string, id: number) => sent[word] !== undefined && sent[word] !== id;
+	if (chosen.some(([word, one]) => one?.pictureId != null && isOther(word, one.pictureId))) {
 		return false;
 	}
 	const then = version === null ? undefined : versionAt(version);
@@ -210,27 +217,30 @@ export const canRefresh = ({ text, withCharacter }: Pick<CheckedScene, "text" | 
 	withCharacter || hasPlace(text);
 
 /**
- * Whether a concept's picture was drawn again with the family of today, and waits for a person. A version that only
- * has another style shows the same family: the picture would be paid for twice.
+ * Whether the picture of `card` was drawn again, or is being, as the family and its place are today, and waits for a
+ * person: another would be paid for twice. It is told as it will be once it is the card's.
  */
 function isUpdated(
 	db: Database,
-	conceptId: number,
+	card: Card,
+	language: SpokenLanguage,
 	now: Recipe | undefined,
 	versionAt: (version: number) => Recipe | undefined,
 ): boolean {
-	const showsToday = (version: number | null) => {
-		const then = version === null ? undefined : versionAt(version);
-		return then?.referenceId === now?.referenceId && isDeepStrictEqual(then?.character, now?.character);
-	};
-	return openBatches(db, conceptId).some(
-		(batch) =>
-			batch.modelId !== null &&
-			!isEdit(batch) &&
-			showsToday(batch.recipeVersion) &&
-			(batch.state !== "done" ||
-				candidatesOf(db, batch.id).some(({ decision, pictureId }) => decision === null && pictureId !== null)),
-	);
+	return openBatches(db, card.conceptId)
+		.filter((batch) => batch.modelId !== null && !isEdit(batch))
+		.some(({ id, state, recipeVersion }) => {
+			const candidates = candidatesOf(db, id);
+			const waiting = candidates.filter(
+				({ decision, pictureId }) => decision === null && (pictureId !== null || state !== "done"),
+			);
+			const drawn = { ...card, source: "candidate", recipeVersion } as const;
+			// One that has just begun has none yet.
+			return (
+				candidates.length === 0 ||
+				waiting.some((one) => cardFits(db, { ...drawn, candidateId: one.id }, language, now, versionAt))
+			);
+		});
 }
 
 /** The cards that show the family, or a place, as it was before, and whose new picture is not there yet. */
@@ -239,6 +249,6 @@ export function outdatedCards(db: Database, language: SpokenLanguage): Card[] {
 	const versions = new Map(recipes(db).map((one) => [one.version, one]));
 	const versionAt = (version: number) => versions.get(version);
 	return activeCards(db).filter(
-		(card) => !cardFits(db, card, language, now, versionAt) && !isUpdated(db, card.conceptId, now, versionAt),
+		(card) => !cardFits(db, card, language, now, versionAt) && !isUpdated(db, card, language, now, versionAt),
 	);
 }

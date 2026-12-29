@@ -4,7 +4,7 @@ Everything an installation owns is in one database, on your machine. This page l
 
 | What | Where it goes | When |
 | --- | --- | --- |
-| The scene, the drawing style, the character's reference picture, a picture that comes with the app as a model of the style, what an adult, another child or a place of the family looks like, the picture to change or to draw again and what you ask to change | The address of `IMAGES` | An adult has a picture drawn, changed or updated |
+| The scene, the drawing style, the character's reference picture, a picture that comes with the app as a model of the style, what an adult, another child or a place of the family looks like, with the picture you chose for them, the picture to change or to draw again and what you ask to change | The address of `IMAGES` | An adult has a picture drawn, changed or updated |
 | A photo of a real place or thing, a drawing to start a character from | The address of `IMAGES` | You have a photo redrawn, or start a character from a drawing. The page names the address. Both are deleted here once you have chosen, or after a day, and nothing more is then drawn from them |
 | The concept you ask for, the picture you describe, and the names and looks of your places | The address of `WRITER` | A scene is written |
 | What you said aloud to add cards, once it is text | The address of `WRITER` | You have spoken, for a list of cards to be made of it |

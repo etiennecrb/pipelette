@@ -494,7 +494,8 @@ test("someone of the family who is not the owner makes pictures, and changes nei
 	const { post, make, db } = start({ person: "other@example.org" });
 	assert.ok((await make("dormir")).candidates.length >= 3);
 	assert.equal((await post("/studio/settings", { appName: "Mine", dailyLimit: "100" })).status, 403);
-	for (const path of ["upload/child", "family/adults/1", "family/adults/1/remove", "places/new", "advice/child"]) {
+	const own = ["family/adults/1", "family/adults/1/pictures", "family/adults/1/remove", "places/new"];
+	for (const path of ["upload/child", ...own, "advice/child"]) {
 		assert.equal((await post(`/studio/${path}`, {})).status, 403, path);
 	}
 	assert.equal(readSettings(db).dailyLimit, 2);
