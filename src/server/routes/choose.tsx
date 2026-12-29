@@ -16,6 +16,7 @@ import {
 } from "../../generate/batches.ts";
 import { isDefect } from "../../generate/checks.ts";
 import { t } from "../../i18n.ts";
+import { bankAddress, type Show } from "../../ui/studio/bank.tsx";
 import {
 	ChoosePage,
 	type ChooseView,
@@ -116,16 +117,16 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 		return [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(at, 0))][0];
 	}
 
-	/** Does `act`, then leads to the next word that waits, or to the bank: `act` changes what waits. */
-	function onward(c: Context, conceptId: number, act: () => Events): Response {
+	/** Does `act`, then leads to the next word that waits, or to the bank `at` the end: `act` changes what waits. */
+	function onward(c: Context, conceptId: number, act: () => Events, at: Show = "all"): Response {
 		const next = nextAfter(conceptId);
 		const events = act();
-		return goTo(c, next === undefined ? "/studio" : `/studio/concepts/${next}`, events);
+		return goTo(c, next === undefined ? bankAddress({ show: at }) : `/studio/concepts/${next}`, events);
 	}
 
 	/**
 	 * Asks for pictures of a concept, which take a while, and says so with `told`, or that they are new ones. Someone who
-	 * is choosing goes on with the next word, and anyone else is in the bank, where the pictures will show.
+	 * is choosing goes on with the next word, and anyone else is where the pictures will show.
 	 */
 	function ask(
 		c: Context,
@@ -139,7 +140,9 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 			const text = told ?? (activeCard(db, concept.id) === undefined ? "toldDrawing" : "toldPictures");
 			return { tell: { text: t(c.get("language"), text, { label: concept.label }) } };
 		};
-		return field(form, "onward") === "1" ? onward(c, concept.id, act) : goTo(c, "/studio", act());
+		return field(form, "onward") === "1"
+			? onward(c, concept.id, act, "waiting")
+			: goTo(c, bankAddress({ show: "waiting" }), act());
 	}
 
 	app.post("/studio/concepts/:id/retry", async (c) => {

@@ -1,5 +1,5 @@
-// The bank on one page: every card, and what asks for a person before them, such as new pictures to choose from. A
-// search looks in everything at once; without one, each filter keeps one thing.
+// The bank on one page, in three parts: its cards, the new pictures to choose from, and what it may still take. A search
+// looks in them all at once; without one, filters keep some of the cards.
 
 import type { Child } from "hono/jsx";
 import type { Card, Kind } from "../../bank/bank.ts";
@@ -8,29 +8,41 @@ import { isBusy } from "../../generate/slots.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { StarterConcept } from "../../recipe/recipes.ts";
 import { about, type Language } from "../../shared/language.ts";
-import { Icon, type IconName } from "../icons.tsx";
+import { Icon } from "../icons.tsx";
 import { ListedPicture, StarterPicture } from "../picture.tsx";
 import { ADD_SCRIPTS } from "./add.tsx";
 import { IMPORT_SCRIPT } from "./import.tsx";
-import { type Frame, Studio } from "./layout.tsx";
+import { type Frame, Studio, Tabs } from "./layout.tsx";
+import { PickTile, TickAll } from "./pick.tsx";
 import { type Idea, STEP_TEXT } from "./review.tsx";
+import { type StarterView, Suggestions, starterCount } from "./starter.tsx";
 
-/** What the bank may show: every card, what asks for something, one kind of card, or those that were taken out. */
-const SHOWS = ["all", "waiting", "outdated", "ready", ...KINDS, "out"] as const;
+/** What the cards can be ticked from: all of them, one kind, or those that show the family as before. */
+const SELECTS = ["all", ...KINDS, "outdated"] as const;
+/** What the part of the page with the cards may show of them. Those that were taken out are there to be put back. */
+const FILTERS = [...SELECTS, "out"] as const;
+/** What the bank may show. Of the other two parts, there is one thing to see. */
+const SHOWS = [...FILTERS, "waiting", "ready"] as const;
 export type Show = (typeof SHOWS)[number];
 export const isShow = (value: unknown): value is Show => (SHOWS as readonly unknown[]).includes(value);
+const isIn = (some: readonly Show[], show: Show) => some.includes(show);
 
-const SHOW_TEXT = {
+const FILTER_TEXT = {
 	all: "showAll",
-	waiting: "showWaiting",
-	outdated: "showOutdated",
-	ready: "starter",
 	action: "showAction",
 	place: "showPlace",
 	object: "showObject",
 	core: "showCore",
+	outdated: "showOutdated",
 	out: "showOut",
-} as const satisfies Record<Show, Text>;
+} as const satisfies Record<(typeof FILTERS)[number], Text>;
+
+/** The parts of the page, by what each shows first. */
+const PARTS = ["all", "waiting", "ready"] as const;
+const PART_TEXT = { all: "showCards", waiting: "showWaiting", ready: "starter" } as const satisfies Record<
+	(typeof PARTS)[number],
+	Text
+>;
 
 /** A concept whose pictures are being drawn, or wait for a person to choose. */
 export type Waiting = {
@@ -44,9 +56,6 @@ export type Waiting = {
 	abstract: boolean;
 };
 
-/** What the cards can be ticked from. */
-const SELECTS: readonly Show[] = ["all", "outdated", ...KINDS];
-
 export type BankView = {
 	/** The cards are there to be ticked, several at once, for one thing to do with them all. */
 	select: boolean;
@@ -57,10 +66,11 @@ export type BankView = {
 	/** What is shown, each kind of thing by itself. */
 	waiting: readonly Waiting[];
 	cards: readonly Card[];
-	/** What comes with the app: what can be added as it is, since its picture shows this family, and what is drawn first. */
-	ready: readonly StarterConcept[];
-	rest: readonly StarterConcept[];
+	starter: StarterView;
 	out: readonly Card[];
+	/** Someone may choose among new pictures now, and some are being drawn, whatever is shown. */
+	choosing: boolean;
+	drawing: boolean;
 	/** The cards that show the family or a place as before, and those someone has just added, by their ids. */
 	outdated: ReadonlySet<number>;
 	fresh: ReadonlyMap<number, "tagNew" | "tagReplaced">;
@@ -88,55 +98,6 @@ export function CardTile({ card, children }: { card: Card; children?: Child }) {
 			{children}
 			<span class="tile-word">{card.label}</span>
 		</a>
-	);
-}
-
-/** One of several to tick, the whole of it: `children` is its picture. */
-export function PickTile({
-	name,
-	value,
-	label,
-	checked = false,
-	disabled = false,
-	children,
-}: {
-	name: string;
-	value: string | number;
-	label: string;
-	checked?: boolean;
-	disabled?: boolean;
-	children: Child;
-}) {
-	return (
-		<label class="tile tile-pick">
-			<input
-				class="input absolute start-2 top-2 z-10 size-6 border-2 border-muted-foreground checked:border-primary"
-				type="checkbox"
-				name={name}
-				value={value}
-				checked={checked}
-				disabled={disabled}
-			/>
-			{children}
-			<span class="tile-word">{label}</span>
-		</label>
-	);
-}
-
-/** Ticks everything in its form, or in its group, or nothing: it says which (`studio.js`). */
-export function TickAll({
-	language,
-	...look
-}: {
-	language: Language;
-	class: string;
-	"data-variant": string;
-	"data-size"?: string;
-}) {
-	return (
-		<button type="button" data-tick-all={t(language, "tickAll")} data-tick-none={t(language, "tickNone")} {...look}>
-			{t(language, "tickAll")}
-		</button>
 	);
 }
 
@@ -202,29 +163,50 @@ function AsideTile({
 	);
 }
 
-/** A concept that comes with the app: its picture when it has one, and its word alone when it has none yet. */
-function OfferedTile({
-	concept: { label, picture },
-	ready = false,
-	tagged = false,
-	language,
-}: {
-	concept: StarterConcept;
-	/** It can be added as it is. */
-	ready?: boolean;
-	/** It is among the cards of the bank, and says that it is not one of them. */
-	tagged?: boolean;
-	language: Language;
-}) {
-	return (
+/** What a button says, with about what it costs. The fakes cost nothing, and have no price to say. */
+const priced = (text: string, cost: number, language: Language): string =>
+	cost > 0 ? `${text} (${about(cost, language)})` : text;
+
+/** The pictures a search finds of those that come with the app: among the cards, they say that they are not some. */
+function Offered({ view: { ready, redraw, costs }, language }: { view: StarterView; language: Language }) {
+	const tile = ({ label, picture = "" }: StarterConcept, act: string) => (
 		<AsideTile
-			picture={picture !== undefined && <StarterPicture name={picture} label={label} />}
+			picture={<StarterPicture name={picture} label={label} />}
 			label={label}
-			tag={tagged && <Tag text="tagReady" language={language} />}
-			act={t(language, ready ? "add" : "draw")}
+			tag={<Tag text="tagReady" language={language} />}
+			act={act}
 			path="/studio/starter"
 			values={{ label }}
 		/>
+	);
+	return (
+		<>
+			{ready.map((concept) => tile(concept, t(language, "add")))}
+			{redraw.map((concept) => tile(concept, priced(t(language, "draw"), costs.redraw, language)))}
+		</>
+	);
+}
+
+/** The words a search finds of those that come with the app and have no picture: each on the button that has one drawn. */
+function OfferedWords({ view: { draw, costs }, language }: { view: StarterView; language: Language }) {
+	return draw.length === 0 ? null : (
+		<div class="mt-4 flex flex-wrap gap-2.5">
+			{draw.map(({ label }) => (
+				<button
+					class="btn"
+					data-variant="outline"
+					data-size="lg"
+					type="button"
+					hx-post="/studio/starter"
+					hx-vals={JSON.stringify({ label })}
+					hx-swap="none"
+					hx-disabled-elt="this"
+				>
+					<Icon name="add" />
+					{priced(t(language, "drawWord", { label }), costs.draw, language)}
+				</button>
+			))}
+		</div>
 	);
 }
 
@@ -270,97 +252,108 @@ export function bankAddress({ show, query, select }: { show?: Show; query?: stri
 	return asked.size === 0 ? "/studio" : `/studio?${asked}`;
 }
 
-/** What to look at, each with how much there is of it. What there is nothing of is left out. */
-function Filters({ view, language }: { view: BankView; language: Language }) {
-	const { select, show, counts } = view;
-	const there = (one: Show) => counts[one] > 0 || one === "all" || one === show;
+/** The parts of the page, each with how much is in it. One with nothing in it is left out, and so is a choice of one. */
+function Parts({ view: { show, counts, choosing }, language }: { view: BankView; language: Language }) {
+	const at = PARTS.find((part) => part === show) ?? "all";
+	const there = PARTS.filter((part) => part === "all" || part === at || counts[part] > 0);
 	return (
-		<nav id="filters" class="filters" aria-label={t(language, "bank")}>
-			{(select ? SELECTS : SHOWS).filter(there).map((one) => (
-				<a
-					class="chip"
-					href={bankAddress({ show: one, select })}
-					aria-current={one === show ? "true" : undefined}
-					data-main={one === "waiting" ? "true" : undefined}
-				>
-					{t(language, SHOW_TEXT[one])} <span>{counts[one]}</span>
-				</a>
-			))}
-		</nav>
+		<div id="parts">
+			{there.length > 1 && (
+				<Tabs
+					label={t(language, "bank")}
+					tabs={there.map((part) => ({
+						href: bankAddress({ show: part }),
+						text: t(language, PART_TEXT[part]),
+						here: part === at,
+						count: counts[part],
+						asks: part === "waiting" && choosing,
+					}))}
+				/>
+			)}
+		</div>
 	);
 }
 
-/** Over what a filter shows: that there is nothing, or the one click for all of it, and what that costs. */
-function FilterNote({ view, language }: { view: BankView; language: Language }) {
-	const { show, waiting, cards, ready, rest, out, canDraw, price } = view;
-	const note = (text: Child, act?: Child) => (
-		<div class="note">
-			{text}
-			{act}
+/** Which cards to look at, each with how many there are. What there is nothing of is left out. `children`: what to do. */
+function Filters({ view, language, children }: { view: BankView; language: Language; children: Child }) {
+	const { select, show, counts } = view;
+	const there = (one: Show) => counts[one] > 0 || one === "all" || one === show;
+	return (
+		<div class="bank-filters">
+			<nav id="filters" class="filters" aria-label={t(language, "filters")}>
+				{(select ? SELECTS : FILTERS).filter(there).map((one) => (
+					<a class="chip" href={bankAddress({ show: one, select })} aria-current={one === show ? "true" : undefined}>
+						{t(language, FILTER_TEXT[one])} <span>{counts[one]}</span>
+					</a>
+				))}
+			</nav>
+			{children}
 		</div>
 	);
-	const said = (text: Text) => note(<p>{t(language, text)}</p>);
-	const main = (text: string, icon: IconName, path: string, name: string, values: readonly (string | number)[]) => (
-		<form hx-post={path} hx-swap="none" hx-disabled-elt="find button">
-			{values.map((value) => (
-				<input type="hidden" name={name} value={value} />
-			))}
-			<button class="btn" type="submit">
-				<Icon name={icon} />
-				{text}
-			</button>
-		</form>
+}
+
+/** Over what is shown: that there is nothing, or the one click for all of it, and what that costs. */
+function Note({ view, language }: { view: BankView; language: Language }) {
+	const { show, waiting, cards, starter, out, canDraw, price } = view;
+	const said = (text: Text) => (
+		<div class="note">
+			<p>{t(language, text)}</p>
+		</div>
 	);
 	if (show === "waiting") {
 		const choices = waiting.filter(({ drawing }) => !drawing);
-		if (choices[0] === undefined) {
-			return waiting.length === 0 ? said("waitingNone") : null;
+		if (waiting.length === 0) {
+			return said("waitingNone");
 		}
-		return choices.length === 1
-			? null
-			: note(
-					<a class="btn" href={`/studio/concepts/${choices[0].id}`}>
-						{t(language, "waitingChoose")}
-					</a>,
-				);
+		return choices[0] === undefined || choices.length === 1 ? null : (
+			<div class="note">
+				<a class="btn" href={`/studio/concepts/${choices[0].id}`}>
+					{t(language, "waitingChoose")}
+				</a>
+			</div>
+		);
 	}
 	if (show === "outdated") {
 		const count = cards.length;
 		if (count === 0 || !canDraw) {
 			return said(count === 0 ? "outdatedNone" : "noImages");
 		}
-		return note(
-			main(
-				t(language, count === 1 ? "redrawOne" : "redrawMany", { count }),
-				"redraw",
-				"/studio/cards/redraw",
-				"card",
-				cards.map(({ id }) => id),
-			),
-			// The fakes cost nothing, and have no price to say.
-			price > 0 && <p>{t(language, "costAbout", { cost: about(count * price, language) })}</p>,
+		return (
+			<div class="note">
+				<form hx-post="/studio/cards/redraw" hx-swap="none" hx-disabled-elt="find button">
+					{cards.map(({ id }) => (
+						<input type="hidden" name="card" value={id} />
+					))}
+					<button class="btn" type="submit">
+						<Icon name="redraw" />
+						{t(language, count === 1 ? "redrawOne" : "redrawMany", { count })}
+					</button>
+				</form>
+				{/* The fakes cost nothing, and have no price to say. */}
+				{price > 0 && <p>{t(language, "costAbout", { cost: about(count * price, language) })}</p>}
+			</div>
 		);
 	}
 	if (show === "ready") {
-		if (ready.length + rest.length === 0) {
-			return said("starterAll");
-		}
-		const labels = ready.map(({ label }) => label);
-		return labels.length < 2
-			? null
-			: note(main(t(language, "wantAddMany", { count: labels.length }), "add", "/studio/starter", "label", labels));
+		return starterCount(starter) === 0 ? said("starterAll") : null;
 	}
-	return show === "out" && out.length === 0 ? said("outNone") : null;
+	if (show === "out") {
+		return out.length === 0 ? said("outNone") : null;
+	}
+	return cards.length === 0 ? said("bankEmptyTitle") : null;
 }
 
-/** Everything the search finds, or the filter keeps. It draws itself again when the bank has changed (`studio.js`). */
+/**
+ * Everything the search finds, or what is shown without one. It draws itself again when the bank has changed
+ * (`studio.js`), and asks by itself what became of the pictures being drawn.
+ */
 function Cards({ view, language }: { view: BankView; language: Language }) {
-	const { show, query, waiting, cards, ready, rest, out, outdated, fresh, version } = view;
+	const { show, query, waiting, cards, starter, out, outdated, fresh, drawing, version } = view;
 	// On nearly every card, after the child has changed, the tag would only repeat what the filter says.
 	const tagged = outdated.size * 3 <= view.counts.all;
 	const address = bankAddress({ show, query });
-	const nothing = waiting.length + cards.length + ready.length + rest.length + out.length === 0;
-	const oob = "#filters,#to-review,#gauge";
+	const nothing = waiting.length + cards.length + starterCount(starter) + out.length === 0;
+	const oob = "#parts,#filters,#to-review,#gauge";
 	const asks = {
 		"hx-get": `${address}${address.includes("?") ? "&" : "?"}seen=${version}`,
 		"hx-trigger": "every 2s",
@@ -378,7 +371,7 @@ function Cards({ view, language }: { view: BankView; language: Language }) {
 			hx-select-oob={oob}
 			hx-swap="outerHTML"
 		>
-			{query === "" && <FilterNote view={view} language={language} />}
+			{query === "" && <Note view={view} language={language} />}
 			{query !== "" && nothing && (
 				<div class="nothing">
 					<p>{t(language, "bankNothing", { query })}</p>
@@ -388,8 +381,9 @@ function Cards({ view, language }: { view: BankView; language: Language }) {
 					</a>
 				</div>
 			)}
+			{show === "ready" && !nothing && <Suggestions view={starter} language={language} />}
 			<div class="card-grid">
-				<div id="waiting" class="contents" {...(waiting.some(({ drawing }) => drawing) ? asks : {})}>
+				<div id="waiting" class="contents" {...(drawing ? asks : {})}>
 					{waiting.map((one) => (
 						<WaitingTile one={one} language={language} />
 					))}
@@ -406,10 +400,7 @@ function Cards({ view, language }: { view: BankView; language: Language }) {
 						</CardTile>
 					);
 				})}
-				{ready.map((concept) => (
-					<OfferedTile concept={concept} ready tagged={query !== ""} language={language} />
-				))}
-				{query !== "" && rest.map((concept) => <OfferedTile concept={concept} language={language} />)}
+				{query !== "" && <Offered view={starter} language={language} />}
 				{out.map((card) => (
 					<AsideTile
 						picture={<ListedPicture shown={card} label={card.label} />}
@@ -421,16 +412,7 @@ function Cards({ view, language }: { view: BankView; language: Language }) {
 					/>
 				))}
 			</div>
-			{query === "" && rest.length > 0 && (
-				<section class="mt-8 grid gap-4">
-					<h2 class="text-lg font-semibold">{t(language, "starterRest")}</h2>
-					<div class="card-grid">
-						{rest.map((concept) => (
-							<OfferedTile concept={concept} language={language} />
-						))}
-					</div>
-				</section>
-			)}
+			{query !== "" && <OfferedWords view={starter} language={language} />}
 			<Credits cards={[...cards, ...out]} />
 		</div>
 	);
@@ -441,7 +423,7 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 	const { language } = frame;
 	const { show, cards, canDraw } = view;
 	return (
-		<Studio frame={frame} title={t(language, "select")} at="/studio" wide scripts={["/app/bank.js"]}>
+		<Studio frame={frame} title={t(language, "selectNone")} at="/studio" wide scripts={["/app/bank.js"]}>
 			<form method="get" action="/studio/print/sheet" data-ticks>
 				<input type="hidden" name="word" value="1" />
 				<div class="bank-row">
@@ -458,10 +440,9 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 						{t(language, "selectDone")}
 					</a>
 				</div>
-				<div class="mb-4 grid items-start gap-x-4 sm:mb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
-					<Filters view={view} language={language} />
-					<TickAll class="btn w-fit sm:mt-2.5" data-variant="outline" language={language} />
-				</div>
+				<Filters view={view} language={language}>
+					<TickAll class="btn" data-variant="outline" language={language} />
+				</Filters>
 				<div class="card-grid">
 					{cards.map((card) => (
 						<PickTile name="card" value={card.id} label={card.label}>
@@ -471,6 +452,10 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 				</div>
 				<Credits cards={cards} />
 				<div class="selection">
+					<button class="btn" data-variant="outline" type="submit" disabled data-needs-ticks>
+						<Icon name="print" />
+						{t(language, "print")}
+					</button>
 					{canDraw && (
 						<button
 							class="btn"
@@ -484,9 +469,6 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 							{t(language, "refreshMany")}
 						</button>
 					)}
-					<button class="btn" data-variant="outline" type="submit" disabled data-needs-ticks>
-						{t(language, "print")}
-					</button>
 					<button
 						class="btn"
 						data-variant="outline"
@@ -582,17 +564,22 @@ export function BankPage({
 								<Icon name="close" class="size-5" />
 							</button>
 						</form>
-						{SELECTS.includes(show) && counts.all > 0 && (
-							<a class="btn bank-select" data-variant="outline" href={bankAddress({ show, select: true })}>
-								{t(language, "select")}
-							</a>
-						)}
 						<a class="btn bank-add" href="/studio/new">
 							<Icon name="add" />
 							{t(language, "addCard")}
 						</a>
 					</div>
-					<Filters view={view} language={language} />
+					<Parts view={view} language={language} />
+					{isIn(FILTERS, show) && (
+						<Filters view={view} language={language}>
+							{isIn(SELECTS, show) && counts.all > 0 && (
+								<a class="btn" data-variant="outline" href={bankAddress({ show, select: true })}>
+									<Icon name="print" />
+									{t(language, "selectFor")}
+								</a>
+							)}
+						</Filters>
+					)}
 					<Cards view={view} language={language} />
 				</div>
 				<aside id="panel" tabindex={-1} aria-label={t(language, "card")}>

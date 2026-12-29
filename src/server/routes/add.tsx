@@ -17,7 +17,7 @@ import { isSameLine, type Line } from "../../shared/speech/language.ts";
 import { AddDialog, type Wanted, WantedList, type WantedView } from "../../ui/studio/add.tsx";
 import { type Context, type Env, field, goTo } from "../http.ts";
 import type { Services } from "../services.ts";
-import { type Brought, bringOf } from "./bring.ts";
+import { type Brought, bringOf, whereIs } from "./bring.ts";
 import { allOf, formOf, pagesOf } from "./pages.ts";
 
 /** How many of the phrases heard without a card are proposed: the latest, as many as one sees at a glance. */
@@ -255,7 +255,7 @@ export function addRoutes(
 		for (const { id } of unmatched.all().filter(isIn(c, done))) {
 			unmatched.forget(id);
 		}
-		return goTo(c, "/studio", { tell: said(c, brought) });
+		return goTo(c, whereIs(brought), { tell: said(c, brought) });
 	});
 
 	// What someone says in the place of typing it. The recording is the body, and is dropped once it is transcribed.

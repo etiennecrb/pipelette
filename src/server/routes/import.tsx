@@ -11,7 +11,7 @@ import { t } from "../../i18n.ts";
 import { ImportDialog, Replaced } from "../../ui/studio/import.tsx";
 import { type Context, type Env, field, fileOf, goTo, idOf } from "../http.ts";
 import type { Services } from "../services.ts";
-import { bringOf } from "./bring.ts";
+import { bringOf, whereIs } from "./bring.ts";
 import { cropFrom, formOf, idsOf, pagesOf } from "./pages.ts";
 
 /** Draws the dialog of the import, for a page that has a button for it. `many`: the page takes several pictures at once. */
@@ -94,7 +94,7 @@ export function importRoutes(app: Hono<Env>, services: Services, goesTo: string)
 		const undo = drawing.length > 0 ? {} : { added, removed };
 		const alone = field(form, "alone") === "1";
 		const its = drawing.length > 0 ? `/studio/concepts/${drawing[0]}` : `/studio/cards/${added[0]}`;
-		return goTo(c, alone ? its : "/studio", { tell: { text: texts.join(" · "), undo } });
+		return goTo(c, alone ? its : whereIs({ drawing }), { tell: { text: texts.join(" · "), undo } });
 	});
 
 	return (c, { many }) => (

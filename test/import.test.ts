@@ -110,7 +110,7 @@ test("a photo to draw from is no card: a picture is drawn, which waits for a per
 	const { came, post, get, db, harness } = importing();
 	const { drawing } = await came("order", { label: "notre piscine" });
 	const done = await post("/studio/upload/done", { drawing: texts(drawing) });
-	assert.deepEqual([done.headers.get("hx-redirect"), told(done).tell?.undo], ["/studio", {}]);
+	assert.deepEqual([done.headers.get("hx-redirect"), told(done).tell?.undo], ["/studio?show=waiting", {}]);
 	assert.match(told(done).tell?.text ?? "", /“notre piscine”/);
 	const alone = await post("/studio/upload/done", { drawing: texts(drawing), alone: "1" });
 	assert.equal(alone.headers.get("hx-redirect"), `/studio/concepts/${drawing?.[0]}`);

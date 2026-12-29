@@ -61,7 +61,7 @@ import {
 } from "../../ui/studio/start.tsx";
 import { type Context, type Env, field, fileOf, goTo, idOf, ownerOnly, page, saved, tell } from "../http.ts";
 import type { Services } from "../services.ts";
-import { bringOf } from "./bring.ts";
+import { bringOf, whereIs } from "./bring.ts";
 import { formOf, listOf, pagesOf, versionOf } from "./pages.ts";
 
 /** What can be reached before the first steps are done: they need it, to go on at the daily limit too. */
@@ -614,8 +614,11 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	app.post("/studio/starter", async (c) => {
 		const form = await formOf(c);
 		const brought = bringStarter(c, starterView(c), new Set(listOf(form, "label")));
-		return field(form, "first") === "1"
-			? goTo(c, "/studio/start?step=done")
-			: tell(c, { tell: said(c, brought), bank: true });
+		if (field(form, "first") === "1") {
+			return goTo(c, "/studio/start?step=done");
+		}
+		const events = { tell: said(c, brought) };
+		// One goes on adding what is ready, and follows what is being drawn.
+		return brought.drawing.length === 0 ? tell(c, { ...events, bank: true }) : goTo(c, whereIs(brought), events);
 	});
 }

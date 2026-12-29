@@ -8,13 +8,18 @@ import { batchOf, keepScene } from "../../generate/batches.ts";
 import { t } from "../../i18n.ts";
 import { sceneOf } from "../../recipe/prompt.ts";
 import { currentRecipe, type StarterConcept, starterPicture } from "../../recipe/recipes.ts";
-import type { StarterView } from "../../ui/studio/others.tsx";
+import { bankAddress } from "../../ui/studio/bank.tsx";
+import type { StarterView } from "../../ui/studio/starter.tsx";
 import type { Context, Undo } from "../http.ts";
 import type { Services } from "../services.ts";
 import { pagesOf } from "./pages.ts";
 
 /** What came of one click: the cards that are in the bank now, new or put back, and the concepts being drawn. */
 export type Brought = { added: readonly number[]; restored: readonly number[]; drawing: readonly number[] };
+
+/** Where the bank shows what came of it. */
+export const whereIs = ({ drawing }: Pick<Brought, "drawing">): string =>
+	bankAddress({ show: drawing.length > 0 ? "waiting" : "all" });
 
 export function bringOf(services: Services) {
 	const { db, harness } = services;

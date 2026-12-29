@@ -115,6 +115,9 @@ async function shoot(name, widths = WIDTHS) {
 	}
 	await page.setViewportSize(WIDTHS.desktop);
 }
+/** The bank is open, at one of its parts, or with one thing of it. */
+const bankAt = (show) =>
+	page.waitForURL(({ pathname, searchParams }) => pathname === "/studio" && searchParams.get("show") === show);
 const button = (name) => page.getByRole("button", { name, exact: true });
 const link = (name) => page.getByRole("link", { name, exact: true });
 /** Waits for every picture that was asked for on this page to be there, and for htmx to have settled it. */
@@ -268,7 +271,7 @@ async function aloud() {
 
 /** Opens the page where one chooses among the pictures of `word`, from the bank, once they are there. */
 async function choose(word) {
-	await page.waitForURL("**/studio");
+	await bankAt("waiting");
 	await page.locator("#waiting a[data-waits=ready]", { hasText: word }).click();
 	await page.waitForURL("**/studio/concepts/*");
 	await drawn();
@@ -286,7 +289,7 @@ async function pictures() {
 	await shoot("07-choose");
 	await onePictureAtATime();
 
-	// What is asked for leads back to the bank, where the pictures wait once they are there.
+	// What is asked for leads back to where the pictures wait once they are there.
 	await button("Modifier un détail").first().click();
 	await open.getByLabel("Détail à modifier").fill("les bottes sont vertes");
 	await shoot("08-change");
@@ -518,7 +521,7 @@ async function bank() {
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length > 1);
 
 	// Several cards at once, then a sheet of them to print.
-	await link("Sélectionner").click();
+	await link("Imprimer, retirer…").click();
 	const boxes = page.locator("[name=card]");
 	assert.ok(await button("Imprimer").isDisabled());
 	await boxes.first().check();
@@ -643,7 +646,7 @@ async function family() {
 		await boxes.nth(at).check();
 	}
 	await button("Mettre à jour les images").click();
-	await page.waitForURL("**/studio");
+	await bankAt("waiting");
 	await page.locator("#told", { hasText: "Mise à jour de 3 cartes en cours" }).waitFor();
 	await page.locator("#waiting a").nth(2).waitFor();
 	await page.goto("/studio?show=outdated");
@@ -686,9 +689,10 @@ async function ownPictures() {
 	await page.route("**/studio/upload/*", slow);
 	await importing.getByRole("button", { name: "Importer 4 images" }).click();
 	await brought.nth(3).getByRole("button", leaveOut).click();
-	await page.waitForURL("**/studio");
+	await bankAt("waiting");
 	await told("2 images importées");
 	await page.locator("#waiting a", { hasText: "notre jardin" }).waitFor();
+	await page.getByRole("link", { name: /^Cartes/ }).click();
 	// The picture that another took the place of is a small one on the card, to take again.
 	await page.locator("#cards a", { has: page.getByText("dormir", { exact: true }) }).click();
 	const earlier = page.locator(".earlier button").first();
@@ -728,11 +732,41 @@ async function ownPictures() {
 	assert.equal(await open.count(), 0);
 }
 
+/** What the bank may still take: one ticks a few, with a picture or without, and one button asks for them all. */
+async function suggestions() {
+	await page.goto("/studio");
+	await page.getByRole("link", { name: /^Suggestions/ }).click();
+	await bankAt("ready");
+	const count = () => page.locator("#parts a[aria-current] span").textContent();
+	const offered = page.locator("#cards [name=label]");
+	const before = Number(await count());
+	assert.equal(await offered.count(), before, "the number is that of what one sees");
+	const send = page.locator(".send-ticked button");
+	assert.ok(await send.isDisabled());
+	await shoot("22-suggestions");
+	// On a phone, what sends them is over the menu.
+	await page.setViewportSize(WIDTHS.phone);
+	const words = page.locator("#cards .chip");
+	await words.nth(0).click();
+	await words.nth(1).click();
+	const { x, y, width, height } = await send.boundingBox();
+	const over = await page.evaluate(
+		([x, y]) => document.elementFromPoint(x, y).textContent,
+		[x + width - 2, y + height - 2],
+	);
+	assert.match(over, /\(2\)$/);
+	await send.click();
+	await told("Création de 2 cartes en cours");
+	await bankAt("waiting");
+	await page.setViewportSize(WIDTHS.desktop);
+	await page.goto("/studio?show=ready");
+	assert.equal(Number(await count()), before - 2);
+}
+
 /** Every other page. */
 async function rest() {
 	for (const [path, name] of [
 		["/studio/history", "21-history"],
-		["/studio?show=ready", "22-ready"],
 		["/studio/settings", "23-settings"],
 	]) {
 		await page.goto(path);
@@ -755,6 +789,7 @@ async function rest() {
 
 	// An abstract word is not drawn: a sign is suggested, or a picture of one's own.
 	await order("encore");
+	await bankAt("waiting");
 	await page.locator("#waiting a", { hasText: "encore" }).click();
 	await page.waitForURL("**/studio/concepts/*");
 	await page.getByText("Mot abstrait").waitFor();
@@ -940,6 +975,7 @@ try {
 	await family();
 	await bank();
 	await pagesOfAPhone();
+	await suggestions();
 	await rest();
 	await fieldsOfAPhone();
 	await display();

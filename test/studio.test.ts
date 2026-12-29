@@ -72,9 +72,10 @@ test("the daily limit reached among the first portraits is raised, and they go o
 
 test("the ready pictures are cards at once for the family they show, and are drawn again for any other", async () => {
 	const { get, post, db, harness } = start({ adults: starterFamily("en") });
-	assert.match((await get("/studio?show=ready")).text, /Add \d+ cards.*se laver les mains.*lire une histoire/s);
-	const added = told(await post("/studio/starter", { label: ["dormir", "lire une histoire"] }));
-	assert.equal(added.tell?.text, "2 cards added");
+	assert.match((await get("/studio?show=ready")).text, /Select all.*se laver les mains.*lire une histoire/s);
+	const taken = await post("/studio/starter", { label: ["dormir", "lire une histoire"] });
+	assert.equal(taken.headers.get("hx-redirect"), null, "one goes on adding others");
+	assert.equal(told(taken).tell?.text, "2 cards added");
 	assert.deepEqual(
 		activeCards(db).map(({ label, source, approvedBy }) => [label, source, approvedBy]),
 		[
@@ -87,8 +88,9 @@ test("the ready pictures are cards at once for the family they show, and are dra
 	const other = start();
 	const page = (await other.get("/studio?show=ready")).text;
 	assert.match(page, /dormir.*lire une histoire/s);
-	const answer = told(await other.post("/studio/starter", { label: ["dormir", "lire une histoire", "maison"] }));
-	assert.equal(answer.tell?.text, "Card “dormir” added · Creating 2 cards…");
+	const answer = await other.post("/studio/starter", { label: ["dormir", "lire une histoire", "maison"] });
+	assert.equal(told(answer).tell?.text, "Card “dormir” added · Creating 2 cards…");
+	assert.equal(answer.headers.get("hx-redirect"), "/studio?show=waiting", "one follows what is drawn");
 	await other.harness.idle();
 	assert.deepEqual(
 		activeCards(other.db).map(({ label }) => label),

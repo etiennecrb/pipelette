@@ -120,7 +120,7 @@ input[type="range"].input {
 			}
 		}
 	}
-	.count {
+	.menu .count {
 		@apply absolute top-1.5 left-[calc(50%+0.3125rem)];
 	}
 }
@@ -716,7 +716,7 @@ input[type="range"].input {
 		@apply pointer-events-none fixed inset-4 m-0 grid h-auto w-auto place-content-center rounded-2xl border-4 border-dashed border-primary bg-tint/95 text-2xl font-bold text-tint-foreground;
 	}
 
-	/* The search, what to do with the bank, and what to look at of it: they stay while the cards go by. */
+	/* The search, which looks in everything: it stays while the cards go by. */
 	.bank-row {
 		@apply sticky top-0 z-20 -mx-4 flex items-center gap-2.5 bg-desk px-4 pb-2 md:-mx-8 md:px-8;
 		padding-top: max(0.625rem, env(safe-area-inset-top));
@@ -753,15 +753,31 @@ input[type="range"].input {
 	}
 	/* A search looks in everything, so nothing else is chosen meanwhile. */
 	main:has(.search > input[type="search"]:not(:placeholder-shown)) {
-		& :is(.filters, .bank-select) {
+		& :is(#parts, .bank-filters) {
 			display: none;
 		}
 		& #cards {
 			@apply pt-2;
 		}
 	}
+	/* The parts of the page have its width on a phone, and each says its name and its number on one line. */
+	#parts > .segments {
+		@apply mt-2 mb-4 max-sm:w-full;
+
+		& > a {
+			@apply flex-auto whitespace-nowrap max-sm:px-2;
+		}
+	}
+	/* What to do with several cards stands under their filters on a phone, and beside them where there is room. */
+	.bank-filters {
+		@apply mb-4 grid items-start gap-x-4 sm:mb-0 sm:grid-cols-[minmax(0,1fr)_auto];
+
+		& > .btn {
+			@apply h-10 w-fit rounded-[0.625rem] text-[0.9375rem];
+		}
+	}
 	.filters {
-		@apply -mx-4 flex gap-2 overflow-x-auto px-4 pt-2 pb-4 md:-mx-8 md:px-8 lg:flex-wrap;
+		@apply -mx-4 flex gap-2 overflow-x-auto px-4 pb-4 sm:me-0 sm:pe-0 md:-ms-8 md:ps-8 lg:flex-wrap;
 		scrollbar-width: none;
 		scroll-padding-inline: 1rem;
 
@@ -771,14 +787,7 @@ input[type="range"].input {
 			& > span {
 				@apply ms-1.5 font-normal opacity-80;
 			}
-			&[data-main]:not([aria-current]) {
-				@apply border-primary text-primary;
-			}
 		}
-	}
-	/* What ticks all of what they show stands under them on a phone, and beside them where there is room. */
-	.filters:has(+ .btn) {
-		@apply sm:me-0 sm:pe-0;
 	}
 	/* What one filter has to say, and the click for all it shows. */
 	.note {
@@ -923,6 +932,13 @@ input[type="range"].input {
 		}
 		& > :is([aria-current], :has(:checked)) {
 			@apply bg-primary font-semibold text-white;
+		}
+		& > a > span {
+			@apply ms-1.5 tabular-nums;
+
+			&:not(.count) {
+				@apply font-normal opacity-80;
+			}
 		}
 	}
 
@@ -1290,8 +1306,19 @@ input[type="range"].input {
 		}
 	}
 	/* The one button of a long list stays in reach. */
+	/* What sends what one ticked stays in reach: over the menu of a small screen, clear of its raised button. */
 	.send-ticked {
-		@apply sticky bottom-0 z-20 -mx-4 flex flex-wrap gap-2 bg-linear-to-t from-desk from-70% to-transparent px-4 pt-8 pb-4 md:-mx-8 md:px-8;
+		@apply sticky bottom-0 z-20 -mx-4 -mt-6 flex flex-wrap gap-2 bg-linear-to-t from-desk from-70% to-transparent px-4 pt-8 pb-4 md:-mx-8 md:px-8;
+
+		& > .btn {
+			@apply h-11 px-4 text-base;
+		}
+		@media (width < 64rem) {
+			.studio:has(> .menu) & {
+				@apply pb-9;
+				bottom: calc(3.875rem + env(safe-area-inset-bottom));
+			}
+		}
 	}
 
 	/* The picture moves under a frame that stays, as on a phone. */

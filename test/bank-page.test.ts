@@ -16,26 +16,62 @@ async function bankOf(...labels: string[]) {
 	return { ...app, idOf, words };
 }
 
+/** What an attribute of a page says. */
+const read = (value = "") => value.replaceAll("&#39;", "'").replaceAll("&amp;", "&");
 /** The words of the tiles of a page, in their order. */
 const tilesOf = (html: string) => [...html.matchAll(/class="tile-word">([^<]+)</g)].map(([, word]) => word);
-const countOf = (html: string, name: string) => new RegExp(`>${name} <span>(\\d+)</span>`).exec(html)?.[1];
+const countOf = (html: string, name: string) => new RegExp(`>${name} <span[^>]*>(\\d+)</span>`).exec(html)?.[1];
 
-test("the bank is one page: what waits for a person, then the cards, with how much there is of each", async () => {
+test("the bank has its cards, what waits for a person, and what it may still take, each with how much there is", async () => {
 	const { get, make } = await bankOf("dormir", "bibliothèque", "boire");
+	assert.equal(countOf((await get("/studio")).text, "To review"), undefined, "a part with nothing in it is left out");
 	await make("jouer");
 	const { text } = await get("/studio");
-	assert.deepEqual(tilesOf(text), ["jouer", "bibliothèque", "boire", "dormir"]);
-	assert.match(text, /data-waits="ready".*Choose.*class="tile-word">jouer/s);
-	assert.equal(countOf(text, "All"), "3");
+	assert.deepEqual(tilesOf(text), ["bibliothèque", "boire", "dormir"]);
+	assert.equal(countOf(text, "Cards"), "3");
 	assert.equal(countOf(text, "To review"), "1");
+	assert.match(text, /To review <span class="count">/, "a person is asked for something there");
 	assert.equal(countOf(text, "Places"), "1");
 	assert.equal(countOf(text, "Removed"), undefined, "what there is none of is left out");
 	assert.deepEqual(tilesOf((await get("/studio?show=place")).text), ["bibliothèque"]);
-	assert.deepEqual(tilesOf((await get("/studio?show=waiting")).text), ["jouer"]);
 	assert.deepEqual(tilesOf((await get("/studio?show=nothing-such")).text), tilesOf(text));
+	const waiting = (await get("/studio?show=waiting")).text;
+	assert.deepEqual(tilesOf(waiting), ["jouer"]);
+	assert.match(waiting, /data-waits="ready".*Choose.*class="tile-word">jouer/s);
+	for (const part of [waiting, (await get("/studio?show=ready")).text]) {
+		assert.equal(countOf(part, "Places"), undefined, "only the cards are filtered");
+		assert.doesNotMatch(part, /Print, remove/);
+	}
 });
 
-test("a card whose new pictures wait is there once, with both to compare", async () => {
+test("a bank with no card yet opens on the first to choose", async () => {
+	const { get, make } = start();
+	assert.match((await get("/studio")).text, /No cards yet.*View the suggestions/s);
+	await make("jouer");
+	const { text } = await get("/studio");
+	assert.deepEqual(tilesOf(text), ["jouer"]);
+	assert.match(text, /href="\/studio\?show=waiting" aria-current="page"/);
+});
+
+test("the suggestions are what is left to add, a picture or a word alone, and go once there are none", async () => {
+	const labelsOf = (html: string) => [...html.matchAll(/name="label" value="([^"]+)"/g)].map(([, one]) => read(one));
+	const { get } = start();
+	const { text } = await get("/studio?show=ready");
+	assert.match(text, /Ready pictures.*Free.*dormir.*to adapt to your family.*lire une histoire.*to create.*maison/s);
+	assert.equal(countOf(text, "Suggestions"), String(labelsOf(text).length));
+	assert.ok(!tilesOf(text).includes("maison"), "a word with no picture is no empty tile");
+	assert.match((await get("/studio?q=maiso")).text, /hx-vals="[^"]*maison[^"]*".*Create “maison”/s);
+
+	// Nothing draws here: what needs it is not offered.
+	const still = start({ adults: starterFamily("en"), providers: { images: undefined } });
+	const all = labelsOf((await still.get("/studio?show=ready")).text);
+	assert.ok(all.includes("dormir") && !all.includes("maison"));
+	await still.post("/studio/starter", { label: all });
+	assert.doesNotMatch((await still.get("/studio")).text, /Suggestions/);
+	assert.match((await still.get("/studio?show=ready")).text, /No suggestions/);
+});
+
+test("a card whose new pictures wait stays among the others, and is found once, with both to compare", async () => {
 	const { get, post, make, db, harness, idOf } = await bankOf("boire");
 	const { path } = await make("jouer");
 	const [first] = await db.all<{ id: number }>("SELECT id FROM candidates WHERE state = 'ready' ORDER BY id");
@@ -43,16 +79,18 @@ test("a card whose new pictures wait is there once, with both to compare", async
 	assert.match((await get("/studio")).text, /class="tag" data-tone="good">New</);
 	await post(`${path}/retry`);
 	await harness.idle();
-	const again = (await get("/studio")).text;
-	assert.match(again, /data-waits="ready".*data-count="2".*Compare.*class="tile-word">jouer/s);
-	assert.match(again, /class="tile-word">jouer/);
+	assert.deepEqual(tilesOf((await get("/studio")).text), ["jouer", "boire"]);
+	const compare = /data-waits="ready".*data-count="2".*Compare.*class="tile-word">jouer/s;
+	assert.match((await get("/studio?show=waiting")).text, compare);
 	await post(`/studio/cards/${idOf("jouer")}/words`, { alias: ["les cubes"] });
-	assert.deepEqual(tilesOf((await get("/studio?q=cubes")).text), ["jouer"], "found by any word of the card");
+	const found = (await get("/studio?q=cubes")).text;
+	assert.deepEqual(tilesOf(found), ["jouer"], "by any word of the card");
+	assert.match(found, compare);
 	db.run("UPDATE batches SET state = 'running'");
-	const busy = (await get("/studio")).text;
-	assert.deepEqual(tilesOf(busy), ["jouer", "boire"]);
+	const busy = (await get("/studio?show=waiting")).text;
+	assert.deepEqual([tilesOf(busy), countOf(busy, "To review")], [["jouer"], "1"]);
 	assert.match(busy, /data-waits="drawing"/);
-	assert.match(busy, /hx-trigger="every 2s"/);
+	assert.doesNotMatch(busy, /class="count">1/, "there is nothing to choose yet");
 });
 
 test("a search looks in everything, whatever the filter is, and leads to a new card when nothing is there", async () => {
@@ -79,16 +117,23 @@ test("the page asks again only while something is drawn, and is answered only wh
 	const { get, make, db } = await bankOf("boire");
 	assert.doesNotMatch((await get("/studio")).text, /every 2s/);
 	await make("jouer");
-	db.run("UPDATE batches SET state = 'running'");
-	const { text } = await get("/studio");
-	const [, asks = ""] = /hx-get="([^"]*seen=[^"]*)" hx-trigger="every 2s"/.exec(text) ?? [];
-	assert.notEqual(asks, "");
-	const same = await get(asks);
-	assert.ok(same.status === 204 && same.text === "", "the page stays as it is");
-	db.run("UPDATE batches SET state = 'done'");
-	const drawn = await get(asks);
-	assert.deepEqual([drawn.status, tilesOf(drawn.text)], [200, ["jouer", "boire"]]);
-	assert.doesNotMatch(drawn.text, /every 2s/, "nothing is drawn any more");
+	for (const [path, tiles] of [
+		["/studio?show=waiting", ["jouer"]],
+		// Its other parts say how much there is to choose.
+		["/studio", ["boire"]],
+	] as const) {
+		db.run("UPDATE batches SET state = 'running'");
+		const { text } = await get(path);
+		const asks = read(/hx-get="([^"]*seen=[^"]*)" hx-trigger="every 2s"/.exec(text)?.[1]);
+		assert.notEqual(asks, "", path);
+		const same = await get(asks);
+		assert.ok(same.status === 204 && same.text === "", "the page stays as it is");
+		db.run("UPDATE batches SET state = 'done'");
+		const drawn = await get(asks);
+		assert.deepEqual([drawn.status, tilesOf(drawn.text)], [200, tiles]);
+		assert.match(drawn.text, /To review <span class="count">1</);
+		assert.doesNotMatch(drawn.text, /every 2s/, "nothing is drawn any more");
+	}
 });
 
 test("the page is another one once the only card is taken back, and is drawn again", async () => {
@@ -188,6 +233,7 @@ test("several cards are taken out, printed or drawn again at once", async () => 
 	// Nobody of the family is at the swimming pool: that one stays as it is, and it is said.
 	const drawn = await post("/studio/cards/redraw", { card: [...ids, String(idOf("piscine"))] });
 	assert.equal(told(drawn).tell?.text, "Updating 2 cards… · 1 card unchanged");
+	assert.equal(drawn.headers.get("hx-redirect"), "/studio?show=waiting");
 	await harness.idle();
 });
 

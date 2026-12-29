@@ -1,83 +1,15 @@
-// The studio's smaller pages: the pictures that come with the app, printing and the settings.
+// The studio's smaller pages: printing and the settings.
 
 import type { Card } from "../../bank/bank.ts";
 import { APP_NAME_MAX, DAILY_LIMIT_MAX, QUICK_BUTTONS_MAX, type Settings } from "../../bank/settings.ts";
 import { type Text, t } from "../../i18n.ts";
-import { STYLE_MAX, type StarterConcept } from "../../recipe/recipes.ts";
-import { about, dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
+import { STYLE_MAX } from "../../recipe/recipes.ts";
+import { dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Page } from "../page.tsx";
-import { PictureView, StarterPicture } from "../picture.tsx";
-import { bankAddress, PickTile, TickAll } from "./bank.tsx";
+import { PictureView } from "../picture.tsx";
+import { bankAddress } from "./bank.tsx";
 import { Check, type Frame, Heading, STUDIO_SCRIPTS, Studio, spentToday, WordChips, Words } from "./layout.tsx";
-
-/** The concepts that come with the app and have no card yet, by what there is to do for each. */
-export type StarterView = {
-	/** Their pictures show this family, or nobody: they can be cards at once. */
-	ready: readonly StarterConcept[];
-	/** Their pictures show another family: they are drawn again, the same, with this one. */
-	redraw: readonly StarterConcept[];
-	/** They have no picture yet. */
-	draw: readonly StarterConcept[];
-	canDraw: boolean;
-	/** What one card of each of these two groups usually costs. */
-	costs: { redraw: number; draw: number };
-};
-
-/** The three groups in one form, with one button: the last of the first steps, which goes on from there. */
-export function Ready({ view, language }: { view: StarterView; language: Language }) {
-	const { ready, redraw, draw, canDraw, costs } = view;
-	const send = ready.length > 0 ? "starterTake" : "starterDrawTicked";
-	const paid = (cost: number) => cost > 0 && t(language, "costEach", { cost: about(cost, language) });
-	const group = (concepts: readonly StarterConcept[], title: Text, price: string | false) => {
-		const disabled = concepts !== ready && !canDraw;
-		return concepts.length === 0 ? null : (
-			<fieldset class="grid gap-4" data-ticks>
-				<legend class="sr-only">{t(language, title)}</legend>
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<div class="flex flex-wrap items-baseline gap-x-3">
-						<h2 class="text-lg font-semibold">{t(language, title)}</h2>
-						{(disabled || price !== false) && (
-							<p class="text-sm text-muted-foreground">{disabled ? t(language, "noImages") : price}</p>
-						)}
-					</div>
-					{!disabled && <TickAll class="btn w-fit" data-variant="ghost" data-size="sm" language={language} />}
-				</div>
-				<div class={concepts === draw ? "flex flex-wrap gap-2" : "card-grid"}>
-					{concepts.map(({ label, picture }) =>
-						concepts === draw ? (
-							<label class="chip">
-								<input class="sr-only" type="checkbox" name="label" value={label} disabled={disabled} />
-								{label}
-							</label>
-						) : (
-							<PickTile name="label" value={label} label={label} checked={concepts === ready} disabled={disabled}>
-								{picture !== undefined && <StarterPicture name={picture} label="" />}
-							</PickTile>
-						),
-					)}
-				</div>
-			</fieldset>
-		);
-	};
-	return (
-		<form class="grid gap-12" hx-post="/studio/starter" hx-disabled-elt="find .send-ticked button" data-ticks>
-			<input type="hidden" name="first" value="1" />
-			{group(ready, "starterReady", t(language, "costNone"))}
-			{group(redraw, "starterRedraw", paid(costs.redraw))}
-			{group(draw, "starterRest", paid(costs.draw))}
-			{/* The button says how many are ticked, and waits for one at least. */}
-			<div class="send-ticked">
-				<button class="btn" type="submit" data-count={t(language, send)}>
-					{t(language, send, { count: "" }).replace(/\s*\(\)/, "")}
-				</button>
-				<a class="btn" data-variant="outline" href="/studio/start?step=done">
-					{t(language, "startSkip")}
-				</a>
-			</div>
-		</form>
-	);
-}
 
 /** The cards on A4, 8 cm each, six to a page, with the credit of those that need one. */
 export function PrintSheet({ frame, cards, word }: { frame: Frame; cards: readonly Card[]; word: boolean }) {
