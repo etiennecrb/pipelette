@@ -17,6 +17,7 @@
     "backup": "tsx src/cli/backup.ts",
     "evals": "tsx evals/reviewer.ts",
     "evals:matcher": "tsx evals/matcher.ts",
+    "evals:pictures": "tsx evals/pictures.ts",
     "typecheck": "tsc -p tsconfig.json",
     "format": "biome format --write .",
     "lint": "biome check .",

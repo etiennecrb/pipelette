@@ -1,6 +1,6 @@
 # The evals
 
-They call paid models, so they run by hand only. Two parts of Pipelette depend on how good a model is: [the reviewer](#the-reviewer) and [the matcher](#the-matcher). [The framings](#the-framings) the writer starts from were chosen by looking at pictures.
+They call paid models, so they run by hand only. Three parts of Pipelette depend on how good a model is: [the reviewer](#the-reviewer), [the matcher](#the-matcher) and what draws [the pictures](#the-pictures). [The framings](#the-framings) the writer starts from were chosen by looking at pictures.
 
 ## The reviewer
 
@@ -106,3 +106,47 @@ One phrase, "le déjeuner est prêt", was missed both times. A miss and a late a
 - 4 pictures were drawn: two cinemas, a television, and a television with the whale that was asked for. Each says what it is at a glance. In one cinema the adult's foot came out under the child's seat, and the reviewer did not see it. One change asked in words took it away and moved nothing else: that picture is the starter's cinema.
 
 **A house is not its rooms.** With the starter's house among the known places, a roof and a front door, the writer set 7 of 14 indoor scenes "in" it, and a sofa was drawn beside the façade. Told that a room is a place of its own, it did so in none of 28.
+
+## The pictures
+
+The eval draws a fixed set of pictures with any provider of `IMAGES`, to see what a change of model or of prompt does before it is adopted. It goes through the app's own harness, with the starter's child and family, so it shows what a family would get. It has a database of its own, in memory, and never opens `DATA_DIR`. **It gives no score: a person looks at the page and decides.**
+
+`pictures.json` has the set, 26 pictures before those drawn again:
+
+| Part | What is drawn | What to look for |
+| --- | --- | --- |
+| `scenes` | 10 scenes of the starter, each beside the approved picture | The same child, the style, the proportions, everyone whole |
+| `feelings` | 5 feelings, whose scene the writer makes | The face, and what caused the feeling |
+| `objects` | 3 objects, whose scene the writer makes | The object, and no other word |
+| `child` | 4 portraits of a second, made-up child, then 3 scenes with them | Nothing of the starter's child |
+| `correction` | One change asked in words, to a picture of the run | Everything else stays |
+
+### Run it
+
+With `IMAGES`, `WRITER`, `REVIEWER` and their keys set, as in [the settings](../docs/settings.md#the-providers):
+
+```bash
+npm run evals:pictures -- --limit 0.5
+```
+
+- `--only` draws some of it: parts or labels, comma-separated, such as `--only scenes,child` or `--only "cantine,un fruit"`.
+- `--times` says how often each picture is drawn, 1 unless set. The portraits are drawn once.
+- `--limit` is the most the run may cost, in US dollars, 0.50 unless set. It is the app's own daily limit: it is checked before each request, which counts at its highest cost until its answer comes. When it is reached, the run stops, says so, and still writes the page.
+
+The run first prints its usual and its highest cost, as the app counts them: a check counts at its highest in both, so a run often costs less than the usual. `--limit 0` prints them and pays for nothing.
+
+To try another model, set `IMAGES` for one command. Its key stays in the variable that `keyVariable` names:
+
+```bash
+IMAGES='{"provider":"openai","model":"…","keyVariable":"OPENAI_API_KEY","pricePerImage":0.04}' npm run evals:pictures
+```
+
+Without `WRITER`, the feelings and the objects are left out, and the page says so. Without `REVIEWER`, nothing is flagged or drawn again. With no provider set, the fakes draw it all for nothing.
+
+### What it writes
+
+Each run has a folder in `evals/out/`, which git ignores:
+
+- `index.html`, one file to open or to send. At the top are the provider, the models, the date, the cost, and how many first tries were flagged. Below, each new picture is beside the approved one, with its scene, its cost and the reviewer's flags with their reasons. One that was flagged and drawn again shows both. One that never came says why.
+- Each picture as a file, under a name that is the same in every run.
+- `results.json`, with all the page says and each prompt as it was sent, to compare two runs.

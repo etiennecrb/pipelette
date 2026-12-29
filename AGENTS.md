@@ -14,7 +14,7 @@ Pipelette is a self-hosted picture bank for a young child: an adult makes and ap
 - `src/live/`: from sound to cards. `src/shared/`: what both halves use, `speech/` with one module per language included.
 - `src/db/`: the database and its migrations. `src/cli/`: `doctor`, `generate`, `backup`.
 - `src/server/`: HTTP, sign-in, and the routes of each half. `src/ui/`: the pages. `public/app/`: the browser's scripts. `styles/`: the theme.
-- `starter/`: the starter character, its pictures, and the list of concepts. `evals/`: the evals of the reviewer and the matcher, run by hand.
+- `starter/`: the starter character, its pictures, and the list of concepts. `evals/`: the evals of the reviewer, the matcher and the pictures, run by hand.
 - `docs/`: for the person who hosts it. `docker/` and `compose.yaml`: how.
 
 ## Commands
