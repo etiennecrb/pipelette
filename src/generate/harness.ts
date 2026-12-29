@@ -71,6 +71,7 @@ import {
 } from "../recipe/recipes.ts";
 import { stylePicture } from "../recipe/style.ts";
 import { askedOf, keepWording, type Wording, withoutNames, withSentence } from "../recipe/wording.ts";
+import { Unreadable } from "../shared/chat.ts";
 import { type Language, onOneLine } from "../shared/language.ts";
 import { ProviderFailed } from "../shared/request.ts";
 import { type SpokenLanguage, speech } from "../shared/speech/index.ts";
@@ -109,6 +110,11 @@ export const WANTED_MAX = 8;
 export const PROPOSALS = 4;
 /** How many of a concept's scenes the writer is shown, to write others. */
 const SCENES_SHOWN = 6;
+/**
+ * How often the writer is asked when nobody can read its answer. A model fails at the shape of one now and then, whatever
+ * it is asked, and a card without a scene stops there.
+ */
+const WRITER_TRIES = 2;
 /** The picture that went with a request, unless it was deleted meanwhile, as the drawing of a character is. */
 const KEPT_REFERENCE = "(SELECT id FROM pictures WHERE id = :referenceId)";
 /** How many requests are out at once, over all batches. */
@@ -277,7 +283,7 @@ export class Harness {
 
 	/** The most a batch of `wanted` ideas may cost: their scenes, and each one drawn, checked, and once more of both. */
 	highestCost(wanted: number = this.ideas): number {
-		const writer = this.writer?.highest ?? 0;
+		const writer = WRITER_TRIES * (this.writer?.highest ?? 0);
 		const written = (wanted > 1 ? 2 : 1) * writer;
 		return (
 			(this.assistant?.highest ?? 0) +
@@ -409,13 +415,24 @@ export class Harness {
 		if (writer === undefined) {
 			throw new Refused("sceneNeeded");
 		}
-		const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-			this.#gate(() => writer.write(told, this.#language(), withPhoto)),
-		);
+		const value = await this.#ofWriter(writer, () => writer.write(told, this.#language(), withPhoto));
 		// A bath has nobody in it, whatever the writer says of its kind.
 		const emptyPlace = withPhoto && !asksForSomeone(told);
 		const withCharacter = value.withCharacter && !neverWithAChild(told.label) && !emptyPlace;
 		return { ...value, withCharacter, scene: this.#settled(told.label, { ...value, withCharacter }, withPhoto) };
+	}
+
+	/** What `writer` answers to `request`, asked again while nobody can read it. Each try is paid for. */
+	async #ofWriter<T>({ model, highest }: Writer, request: () => Promise<{ value: T; cost?: number }>): Promise<T> {
+		for (let tries = 1; ; tries++) {
+			try {
+				return (await this.#spending.pay("writer", model, highest, () => this.#gate(request))).value;
+			} catch (error) {
+				if (tries === WRITER_TRIES || !(error instanceof Unreadable)) {
+					throw error;
+				}
+			}
+		}
 	}
 
 	/**
@@ -1014,10 +1031,8 @@ export class Harness {
 			const shown = known
 				.slice(0, SCENES_SHOWN)
 				.map(({ text, withCharacter }) => ({ ...withoutPlace(db, withAnyone(text)), withCharacter }));
-			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-				this.#gate(() =>
-					writer.others(this.#told(concept.label, concept.kind, companyOf(batch)), shown, count, this.#language()),
-				),
+			const value = await this.#ofWriter(writer, () =>
+				writer.others(this.#told(concept.label, concept.kind, companyOf(batch)), shown, count, this.#language()),
 			);
 			const kept = value.flatMap(({ withCharacter: withChild, ...idea }) => {
 				try {
@@ -1380,8 +1395,8 @@ export class Harness {
 		}
 		const problems = failed(checks).map((question) => `${question}: ${checks[question].reason}`);
 		try {
-			const { value } = await this.#spending.pay("writer", writer.model, writer.highest, () =>
-				this.#gate(() => writer.tighten(concept.label, scene.text, problems, this.#language())),
+			const value = await this.#ofWriter(writer, () =>
+				writer.tighten(concept.label, scene.text, problems, this.#language()),
 			);
 			const [adult, sibling] = [relativeIn("adult", scene.text), relativeIn("sibling", scene.text)];
 			const text = this.#accompanied(value.scene, concept.label, { adult, sibling });
