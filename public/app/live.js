@@ -2,6 +2,7 @@
 // what was said to this app, and shows the picture it answers. When in doubt, the screen stays as it is.
 
 import { BEFORE, ear, heightOf, open, PER_SECOND, send as sendPhrase, VOICED_MIN, whyNot } from "./microphone.js";
+import "./sight.js";
 
 /** The button held for fewer chunks was tapped: nobody says a phrase that fast. */
 const HOLD_MIN = 3;

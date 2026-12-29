@@ -741,6 +741,137 @@ async function fieldsOfAPhone() {
 	await sideways.context().close();
 }
 
+/**
+ * A phone turned and turned back, in the app on an iPhone's home screen, which may leave the page out of its place or its
+ * document scrolled. No browser here does either, so this one is told to say so, until what cures an iPhone is done.
+ */
+async function turnedPhone() {
+	const upright = { locale: "fr-FR", viewport: WIDTHS.phone, isMobile: true, hasTouch: true };
+	/** Opens `path`, in the app on the home screen unless it is `inSafari`. */
+	const opened = async (path, { inSafari = false } = {}) => {
+		const held = await (await browser.newContext({ baseURL: url, ...upright })).newPage();
+		await held.addInitScript((standalone) => {
+			Object.defineProperty(navigator, "standalone", { value: standalone });
+			for (const [key, said] of [
+				["offsetTop", "placeSays"],
+				["height", "heightSays"],
+			]) {
+				const { get } = Object.getOwnPropertyDescriptor(VisualViewport.prototype, key);
+				Object.defineProperty(visualViewport, key, { get: () => window[said] ?? get.call(visualViewport) });
+			}
+			Object.defineProperty(visualViewport, "pageTop", { get: () => scrollY + (window.startSays ?? 0) });
+			addEventListener("DOMContentLoaded", () => {
+				const tag = document.querySelector("meta[name=viewport]");
+				const { content } = tag;
+				const done = (what) => {
+					window[what]++;
+					if (window.curedBy === what) {
+						Object.assign(window, { placeSays: undefined, startSays: undefined });
+						visualViewport.dispatchEvent(new Event("scroll"));
+					}
+				};
+				// Going back only counts once the document was somewhere else.
+				const { scrollTo } = window;
+				let from;
+				window.scrollTo = (...to) => {
+					const before = scrollY;
+					scrollTo(...to);
+					if (from !== undefined && scrollY === from) {
+						done("scrolls");
+						from = undefined;
+					} else if (scrollY !== before) {
+						from = before;
+					}
+				};
+				new MutationObserver(() => {
+					if (tag.content === content) {
+						done("rewrites");
+					}
+				}).observe(tag, { attributeFilter: ["content"] });
+			});
+		}, !inSafari);
+		await held.goto(path);
+		return held;
+	};
+	/** Turns the phone, which then says `told`, and gives where all is once the page has looked for the last time. */
+	const turn = async (held, told, { at = 0, meanwhile = () => {} } = {}) => {
+		const { width, height } = WIDTHS.phone;
+		await held.setViewportSize({ width: height, height: width });
+		await held.setViewportSize(WIDTHS.phone);
+		// The browser may scroll as it lays the page out for each: what counts is what the page does from there.
+		await held.waitForTimeout(100);
+		await held.evaluate((at) => scrollBy({ top: at - scrollY, behavior: "instant" }), at);
+		await held.evaluate((told) => {
+			const untold = { placeSays: undefined, startSays: undefined, heightSays: undefined, curedBy: undefined };
+			Object.assign(window, { rewrites: 0, scrolls: 0 }, untold, told);
+			dispatchEvent(new Event("orientationchange"));
+		}, told);
+		await held.evaluate(meanwhile);
+		// Past the last look (`SETTLED_MS`, app/sight.js).
+		await held.waitForTimeout(2600);
+		return held.evaluate(() => ({
+			at: scrollY,
+			rewrites: window.rewrites,
+			scrolls: window.scrolls,
+			cured: (window.placeSays ?? window.startSays) === undefined,
+			keyboard: document.documentElement.dataset.keyboard === "true",
+			viewport: document.querySelector("meta[name=viewport]").content,
+			minHeight: document.documentElement.style.minHeight,
+		}));
+	};
+	const scrolled = { placeSays: 62, curedBy: "scrolls" };
+	/** An iPhone may tell that the page is too low by either number. */
+	const low = [
+		{ placeSays: -62, curedBy: "rewrites" },
+		{ startSays: -62, curedBy: "rewrites" },
+	];
+
+	// The bank scrolls: it stays where one was in it, at its top as further down.
+	const bank = await opened("/studio");
+	const viewport = await bank.locator("meta[name=viewport]").getAttribute("content");
+	const whole = { cured: true, keyboard: false, viewport, minHeight: "" };
+	for (const at of [0, 600]) {
+		const { scrolls, ...after } = await turn(bank, scrolled, { at });
+		assert.ok(scrolls > 0, `the document goes back to ${at}`);
+		assert.deepEqual(after, { ...whole, at, rewrites: 0 });
+	}
+	for (const told of low) {
+		const { scrolls: _, ...laid } = await turn(bank, told, { at: 600 });
+		assert.deepEqual(laid, { ...whole, at: 600, rewrites: 1 });
+	}
+	assert.equal((await turn(bank, { placeSays: -62 })).rewrites, 3, "it does not try for ever");
+	// One scrolls on as the phone settles: nothing pulls the page back, and it is put right once it stays still.
+	const swipe = async () => {
+		for (let i = 0; i < 30; i++) {
+			scrollBy({ top: 10, behavior: "instant" });
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+	};
+	const moved = await turn(bank, scrolled, { meanwhile: swipe });
+	assert.deepEqual([moved.at, moved.cured], [300, true]);
+	await bank.context().close();
+
+	// The live display never scrolls. Its search brings a keyboard up, which a phone may say nothing of once turned.
+	const live = await opened("/live");
+	const { scrolls, ...after } = await turn(live, scrolled);
+	assert.ok(scrolls > 0, "a page with nothing to scroll goes back too");
+	assert.deepEqual(after, { ...whole, at: 0, rewrites: 0 });
+	assert.equal((await turn(live, low[1])).rewrites, 1);
+	assert.equal((await turn(live, { heightSays: 400 })).keyboard, false, "a height left from a keyboard is not one");
+	await live.getByRole("button", { name: "Rechercher", exact: true }).tap();
+	assert.equal(await live.evaluate(() => document.activeElement.type), "search");
+	for (const told of [{ placeSays: 62 }, { placeSays: 62, heightSays: 400 }]) {
+		const typing = await turn(live, told);
+		assert.deepEqual([typing.scrolls, typing.rewrites, typing.keyboard], [0, 0, true], "a keyboard is left alone");
+	}
+	await live.context().close();
+
+	const safari = await opened("/studio", { inSafari: true });
+	const there = await turn(safari, { placeSays: -62 });
+	assert.deepEqual([there.scrolls, there.rewrites], [0, 0], "a browser puts its own pages right");
+	await safari.context().close();
+}
+
 /** The live display: a phrase held by hand or by key, a search, and continuous listening shown for what it is. */
 async function display() {
 	await page.setViewportSize(TABLET);
@@ -901,6 +1032,7 @@ try {
 	await pagesOfAPhone();
 	await rest();
 	await fieldsOfAPhone();
+	await turnedPhone();
 	await display();
 	assert.deepEqual(problems, []);
 	console.log(`Every step passed. The pictures are in ${OUT}/.`);

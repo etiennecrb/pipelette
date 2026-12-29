@@ -1,9 +1,9 @@
 // What every page of the studio does: it says what goes wrong, and what was done, with a way to take it back; it makes a
-// picture smaller before it leaves, puts in the form what the assistant writes, counts what one ticks, and keeps what fills
-// a phone's screen clear of its keyboard. The crop is in `crop.js`, and the bank in `bank.js`. Everything else is the
-// server's.
+// picture smaller before it leaves, puts in the form what the assistant writes, and counts what one ticks. The crop is in
+// `crop.js`, the bank in `bank.js`, and a phone's keyboard in `sight.js`. Everything else is the server's.
 
 import { openDialog } from "./dialog.js";
+import "./sight.js";
 
 /** The page is on its way to another, as the server asked. */
 let leaving = false;
@@ -376,22 +376,3 @@ document.addEventListener("click", ({ target }) => {
 		}
 	}
 });
-
-// A phone's keyboard comes over the page, and may push it up: what fills the screen keeps to what is in sight, its title at
-// the top and its button on the keyboard.
-const sight = window.visualViewport;
-function keepInSight() {
-	const { style, dataset } = document.documentElement;
-	// Seen from nearer, what is out of sight is not under a keyboard.
-	const [height, top] = sight.scale > 1.01 ? [window.innerHeight, 0] : [sight.height, sight.offsetTop];
-	const [above, below] = [top, window.innerHeight - height - top].map((side) => Math.max(0, Math.round(side)));
-	style.setProperty("--above", `${above}px`);
-	style.setProperty("--below", `${below}px`);
-	if (above + below > 0) {
-		dataset.keyboard = "true";
-	} else {
-		delete dataset.keyboard;
-	}
-}
-sight?.addEventListener("resize", keepInSight);
-sight?.addEventListener("scroll", keepInSight);
