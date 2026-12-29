@@ -41,6 +41,7 @@ x-app-environment: &app-environment
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  META_API_KEY: ${META_API_KEY:-}
 
 services:
   # The way in on a tailnet: Serve gives https, and the person's login in Tailscale-User-Login.

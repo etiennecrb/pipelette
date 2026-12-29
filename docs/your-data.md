@@ -33,7 +33,7 @@ What a provider keeps, and for how long, is in its own terms.
 Two reasons:
 
 - **A wrong picture is worse than none.** A child should only ever see a picture that an adult looked at.
-- **The providers' terms.** Gemini's, for instance, refuse apps directed at minors. Generating is an adult's act, in the studio, and the page a child looks at has no part in it.
+- **The providers' terms.** Gemini's, for instance, refuse apps directed at minors, and Meta's refuse products aimed at people under 18. Generating is an adult's act, in the studio, and the page a child looks at has no part in it.
 
 ## Your providers' terms
 
