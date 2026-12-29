@@ -52,7 +52,7 @@ Each picture has its place on the page from the start, and says what is happenin
 
 What the day has cost shows at the top of a large screen, against the most you allow, and in **Settings**.
 
-For a place or a thing, such as "la boulangerie", some ideas show it alone and some with the child: choose the one your child understands.
+For a place or a thing, such as "la gare", some ideas show the child there, and at least one does not: a place is then drawn with the people one finds there, in the background, or with nobody when it is often empty. When a picture is about somebody, it is about your child. Choose the one your child understands.
 
 A child is never drawn in the bath, on the toilet or undressed: the place or the object is drawn, with nobody. At the pool or the beach, the child wears a one-piece suit with short sleeves, from the neck to the knees. Only its colour can be chosen.
 
@@ -82,7 +82,7 @@ To crop a picture, open its card once it is in the bank: pinch or use the wheel 
 
 A card that is in the bank has the same choices, under **New picture**. The card stays as it is until you replace it.
 
-A scene that works says where each hand is and what it holds, at the start or the end of the gesture, never in its middle. A coat being put on gives a third arm; a zip being pulled up does not.
+A scene that works says what each one does and looks at, and the two or three things that make the place known. When the hands do it, it says where each hand is and what it holds, at the start or the end of the gesture, never in its middle: a coat being put on gives a third arm, a zip being pulled up does not.
 
 **Picture history**, in **Settings**, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as left for another or set aside by the check, and by fault. Open one to read what was noticed, the scene it was drawn from and the full request, or to put it in the bank after all. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
 

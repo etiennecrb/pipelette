@@ -167,11 +167,24 @@ export const guardedWith = (label: string, scene: Scene, changes: readonly strin
 	guard: guardOf(label, { ...scene, text: changed(scene.text, changes) }),
 });
 
+const NOBODY = "There is nobody in the picture: no child, no adult.";
+/**
+ * Those who make a place what it is, such as travellers, when the child of the bank is not there. A picture with a clear
+ * subject is about that child, so they are scenery, other children too. Told only to be small, they were often children
+ * who shop or take the train alone.
+ */
+const ITS_OWN_PEOPLE =
+	"The people of the place are part of its background: few, small because they are far from us, fully dressed, each " +
+	"with other hair and other clothes, and busy with what one does there. Unless the scene says otherwise, they are " +
+	"mostly adults, and nobody stands out as if the picture were about them.";
 const PLACE_RULES = [
-	"There is nobody in the picture: no child, no adult.",
 	"The place or the object is the main subject, large in the frame, and recognised at a glance.",
 	"Show only what is needed to recognise it.",
-].join("\n");
+];
+
+/** Whether a scene without the child has people of its own: a station is not one without its travellers. */
+export const hasItsOwnPeople = ({ text, withCharacter, guard }: CheckedScene): boolean =>
+	!withCharacter && guard !== "nobody" && showsSomeone(text);
 
 const WHOLE_CHILD = [
 	"The child is whole, with the face visible unless the scene shows the child from behind.",
@@ -319,7 +332,9 @@ export function picturePrompt(
 	parts.push(`Style: ${recipe.style}`);
 	const withChild = kind === "place" || kind === "object" ? HELPED_RULES[kind] : recipe.rules;
 	const rules = [
-		...(scene.withCharacter ? [withChild, SAME_CLOTHES] : [PLACE_RULES]),
+		...(scene.withCharacter
+			? [withChild, SAME_CLOTHES]
+			: [hasItsOwnPeople(scene) ? ITS_OWN_PEOPLE : NOBODY, ...PLACE_RULES]),
 		...(scene.withCharacter && hasRelative("adult", scene.text) ? [SAME_ADULT] : []),
 		...(scene.withCharacter && hasRelative("sibling", scene.text) ? [SAME_SIBLING] : []),
 		...(swimming ? [COVERED] : []),
@@ -356,7 +371,8 @@ export function fixPrompt(
 				`The child has exactly two arms and two hands, and is fully dressed.${swimming ? ` ${COVERED}` : ""}`,
 		);
 	} else {
-		parts.push("There is nobody in the picture.");
+		const someone = scene.guard !== "nobody" && (hasItsOwnPeople(scene) || showsSomeone(instruction));
+		parts.push(someone ? "Everyone in the picture is fully dressed." : "There is nobody in the picture.");
 	}
 	parts.push(`The picture shows this scene, but for that change: ${wordsFor(scene, character)}`);
 	parts.push(`Style: ${recipe.style}\n${ALWAYS}`);

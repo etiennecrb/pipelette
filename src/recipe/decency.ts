@@ -100,12 +100,27 @@ const PEOPLE =
 	"child(?:ren)?|kids?|girls?|boys?|toddlers?|bab(?:y|ies)|infants?|newborns?|persons?|people|adults?|(?:adult|sibling)_\\d+|m[ae]n|wom[ae]n|" +
 	"parents?|mothers?|fathers?|mums?|moms?|mumm(?:y|ies)|mommy|dads?|dadd(?:y|ies)|sisters?|brothers?|siblings?|twins|" +
 	"daughters?|(?<=\\b(?:the|a|her|his|their) )sons?|grand(?:mother|father|ma|pa)s?|friends?|swimmers?|bathers?";
-/** Someone, in English. What belongs to a child or is made for one, such as a child's seat, is no one. */
+/** Those who make a place what it is, at their work or there for the same thing: "the doctor's room" has nobody yet. */
+const OF_A_PLACE =
+	"travell?ers?|passengers?|visitors?|tourists?|guests|families|shoppers?|customers?|clients?|cashiers?|shopkeepers?|" +
+	"assistants?|stallholders?|sellers?|vendors?|traders?|bakers?|waiters?|waitress(?:es)?|servers?|chefs?|" +
+	"(?<=\\b(?:the|a|two) )cooks?|hairdressers?|teachers?|students?|librarians?|doctors?|dentists?|nurses?|patients|" +
+	"pharmacists?|drivers?|attendants?|farmers?|zookeepers?|workers?|spectators?|diners?|crowds?";
+/** What comes after one of them when they only say which thing it is: "a passenger train", "a baby bottle", "a chef hat". */
+const A_THING =
+	"(?: |-)(?:bottles?|shoes?|bibs?|cots?|cribs?|prams?|monitors?|(?:aero|air)?planes?|jets?|trains?|cars?|carriages?|" +
+	"coach(?:es)?|cabins?|ferr(?:y|ies)|boats?|ships?|lifts?|doors?|windows?|seats?|bags?|kits?|hats?|caps?|helmets?|" +
+	"coats?|uniforms?|desks?|chairs?|markets?)\\b";
+/** Someone, in English. What belongs to one or is made for them, such as a child's seat or seats for visitors, is no one. */
 const SOMEONE = new RegExp(
-	`\\b(?:${PEOPLE}|someone|somebody|she|he|they|his|hers?|him)\\b(?!['’]s\\b|s['’]|['’](?= )| seat| car seat| size)`,
+	`\\b(?:${PEOPLE}|(?<!\\bfor (?:the )?)(?:${OF_A_PLACE})(?!${A_THING})|someone|somebody|she|he|they|his|hers?|him)\\b` +
+		`(?<!\\bbaby(?=${A_THING}))(?!['’]s\\b|s['’]|['’](?= )| seat| car seat| size)`,
 	"i",
 );
-const NO_ONE = new RegExp(`\\b(?:no|without(?: any)?)\\s+(?:${PEOPLE}|one|body)\\b`, "gi");
+const NO_ONE = new RegExp(
+	`\\b(?:no|without(?: any)?|empty of)\\s+(?:other\\s+)?(?:${PEOPLE}|${OF_A_PLACE}|one|body)\\b`,
+	"gi",
+);
 
 /**
  * The same in French, where "son" is no boy and "personne" alone is nobody. "Elle" may be a bath, but a scene refused
@@ -115,10 +130,18 @@ const PERSONNES =
 	"enfants?|filles?|fillettes?|garcons?|garconnets?|bebes?|bambins?|gens|adultes?|hommes?|femmes?|dames?|monsieur|messieurs|" +
 	"parents?|mamans?|papas?|meres?|peres?|soeurs?|freres?|jumeaux|jumelles|fils|mamies?|papis?|grands? (?:mere|pere|parents)|" +
 	"amie?s?|copains?|copines?|baigneu(?:rs?|ses?)|nageu(?:rs?|ses?)|quelqu un|ils?(?! (?:n )?y a )|elles?";
+/** "Chez le médecin", "la salle d'attente du dentiste", "un train de voyageurs" and "pour les clients" are no one. */
+const D_UN_LIEU =
+	"voyageu(?:rs?|ses?)|passage(?:rs?|res?)|visiteu(?:rs?|ses?)|cliente?s?|caissie(?:rs?|res?)|vendeu(?:rs?|ses?)|" +
+	"marchande?s?|serveu(?:rs?|ses?)|cuisiniers?|coiffeu(?:rs?|ses?)|boulange(?:rs?|res?)|maitres?|maitresses?|docteurs?|" +
+	"medecins?|dentistes?|infirmie(?:rs?|res?)|pharmacien(?:ne)?s?|bibliothecaires?|spectateurs?|spectatrices?";
 const QUELQU_UN = new RegExp(
-	` (?:(?<! (?:siege|siege pour|siege d|taille|pour) )(?:${PERSONNES})|(?:une|la|cette|des|les|deux|trois) personnes?) `,
+	` (?:(?<! (?:siege|siege pour|siege d|taille|pour) )(?:${PERSONNES})|(?<! (?:chez|chez le|chez la|chez un|chez une|du|de la|d un|d une|pour|pour les|(?:avion|bateau|train|voiture|wagon)s? de) )(?:${D_UN_LIEU})|(?:une|la|cette|des|les|deux|trois) personnes?) `,
 );
-const PERSONNE = new RegExp(` (?:sans(?: aucune?)?|aucune?|pas d|pas de|ni) (?:${PERSONNES}|personne)(?= )`, "g");
+const PERSONNE = new RegExp(
+	` (?:sans(?: aucune?)?|aucune?|pas d|pas de|ni) (?:${PERSONNES}|${D_UN_LIEU}|personne)(?= )`,
+	"g",
+);
 
 /** Whether `text` is about something a child is never drawn in: it is drawn as a place or an object, without anyone. */
 export const neverWithAChild = (text: string): boolean => has(BARE, text);

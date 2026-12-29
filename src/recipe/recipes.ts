@@ -273,6 +273,8 @@ export type StarterConcept = {
 	/** What the place of the scene looks like, for the other scenes that happen there. */
 	place?: string;
 	placeShown?: string;
+	/** What it said before, which a bank from then still has, with the picture drawn from it. */
+	former?: Pick<StarterConcept, "scene" | "shown" | "place" | "placeShown">[];
 	picture?: string;
 	/** Which adult of the starter's family that picture shows, if any. */
 	adult?: number;
