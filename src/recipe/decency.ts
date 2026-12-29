@@ -155,3 +155,9 @@ export const takesClothesOff = (text: string): boolean => neverWithAChild(text) 
 /** Whether `scene`, in English or in French, shows someone. */
 export const showsSomeone = (scene: string): boolean =>
 	SOMEONE.test(scene.replaceAll(NO_ONE, "")) || QUELQU_UN.test(wordsOf(scene).replaceAll(PERSONNE, " "));
+
+/** The child of the bank, and the pronouns that may be theirs: whoever else is there is named too. */
+const THE_CHILD = /\b(?:the child|she|he|they|hers?|his|him|l['’]enfant|elle|il)\b/gi;
+
+/** Whether `scene`, which shows the child, shows someone else with them. */
+export const showsSomeoneElse = (scene: string): boolean => showsSomeone(scene.replaceAll(THE_CHILD, " "));

@@ -65,6 +65,7 @@ for (const tested of cases) {
 		reference: pictureOf(starterPicture(reference)),
 		label: concept,
 		scene: wordsFor(checked, wearer),
+		written: checked.text,
 		clothes: clothesIn(checked, wearer),
 		kind: "action" as const,
 		guard: undefined,

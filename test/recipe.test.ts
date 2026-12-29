@@ -7,7 +7,14 @@ import { Database } from "../src/db/database.ts";
 import { DEFECTS, repairOf } from "../src/generate/checks.ts";
 import { FRAMINGS } from "../src/generate/framings.ts";
 import { coloursIn, remarksOn, type Subject } from "../src/recipe/advice.ts";
-import { neverWithAChild, POOL_SHOES, showsSomeone, sunSuit, undresses } from "../src/recipe/decency.ts";
+import {
+	neverWithAChild,
+	POOL_SHOES,
+	showsSomeone,
+	showsSomeoneElse,
+	sunSuit,
+	undresses,
+} from "../src/recipe/decency.ts";
 import {
 	characterPrompt,
 	fillScene,
@@ -332,6 +339,24 @@ test("a word for someone that only says which thing it is, or whom it is for, sh
 		assert.equal(sceneOf("la piscine", pool, false).guard, "nobody", pool);
 	}
 	assert.throws(() => sceneOf("la piscine", "A pool. Visitors watch from the seats.", false), undressed);
+});
+
+test("whoever is with the child is known from the words a picture is asked for with", () => {
+	const words = (scene: string) => wordsFor(sceneOf("x", scene, true), character);
+	for (const alone of [
+		"The child, in {their} {top}, waves with one hand and smiles. {Their} shoes are on the mat behind {them}.",
+		"L’enfant, en {top}, est assis. Il tient son verre.",
+	]) {
+		assert.ok(!showsSomeoneElse(words(alone)), alone);
+	}
+	for (const together of [
+		"The child hugs {adult}.",
+		"The child gives a ball to another child.",
+		"The child sits, and a hairdresser cuts {their} hair.",
+		"L’enfant donne la main à {adult}.",
+	]) {
+		assert.ok(showsSomeoneElse(words(together)), together);
+	}
 });
 
 test("someone of the family has one article, whatever the writer puts before them", () => {
