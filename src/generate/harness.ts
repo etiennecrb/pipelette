@@ -46,6 +46,7 @@ import {
 	fixPrompt,
 	guardedWith,
 	hasRelative,
+	inOrder,
 	picturePrompt,
 	relativeIn,
 	type Scene,
@@ -68,6 +69,7 @@ import {
 	starterPicture,
 	styleOf,
 } from "../recipe/recipes.ts";
+import { stylePicture } from "../recipe/style.ts";
 import { askedOf, keepWording, type Wording, withoutNames, withSentence } from "../recipe/wording.ts";
 import { type Language, onOneLine } from "../shared/language.ts";
 import { ProviderFailed } from "../shared/request.ts";
@@ -1170,6 +1172,11 @@ export class Harness {
 		await this.#check(batch, candidate, request, picture);
 	}
 
+	/** The page of the app's own book that goes with a request in `style`, if the provider takes one: see `stylePicture`. */
+	#stylePicture(style: string, shown?: StarterConcept): Picture | undefined {
+		return this.images?.takesStylePicture ? stylePicture(this.#db, style, shown) : undefined;
+	}
+
 	/** Everything a candidate's request is built from: its recipe, its scene, its photo and its parent. */
 	#requestOf(batch: Batch, candidate: Candidate): Request {
 		const db = this.#db;
@@ -1179,9 +1186,10 @@ export class Harness {
 				throw new Refused("gone");
 			}
 			const { character, style, drawingId: drawing } = this.#inEnglish(draft);
+			const page = this.#stylePicture(draft.style);
 			return {
-				prompt: characterPrompt(character, style, drawing !== null),
-				pictures: drawing === null ? [] : [modelPicture(db, drawing)],
+				prompt: characterPrompt(character, style, { drawing: drawing !== null, style: page !== undefined }),
+				pictures: inOrder({ drawing: drawing === null ? undefined : modelPicture(db, drawing), style: page }),
 				referenceId: drawing,
 				reference: undefined,
 				label: character.description,
@@ -1241,10 +1249,16 @@ export class Harness {
 		const model = batch.modelId === null ? undefined : modelPicture(db, batch.modelId);
 		const drawnPlace = hasPlace(row.text) ? "place" : true;
 		const modelFor = model === undefined ? false : drawnPlace;
+		const starter = starterFor([concept.label, ...concept.aliases], this.#language());
+		const style = this.#stylePicture(version.style, starter);
 		return {
 			...common,
-			prompt: picturePrompt(recipe, shown, concept.kind, { photo: photo !== undefined, model: modelFor }),
-			pictures: [model, reference, photo].filter((picture) => picture !== undefined),
+			prompt: picturePrompt(recipe, shown, concept.kind, {
+				photo: photo !== undefined,
+				model: modelFor,
+				style: style !== undefined,
+			}),
+			pictures: inOrder({ model, portrait: reference, photo, style }),
 		};
 	}
 

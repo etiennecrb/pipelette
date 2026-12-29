@@ -3,7 +3,7 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activeCard, addCard, keepConcept, renameCard } from "../src/bank/bank.ts";
-import { keepPicture } from "../src/bank/pictures.ts";
+import { keepPicture, pictureOf } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import type { Database } from "../src/db/database.ts";
 import { approve, batchOf, candidatesOf } from "../src/generate/batches.ts";
@@ -103,7 +103,15 @@ test("a card is drawn again with the family and the place of today, from its own
 	const again = harness.restage(conceptId, BY);
 	await harness.settled(again);
 	const asked = draw.asked.at(-1);
-	assert.equal(asked?.pictures.length, 2, "the picture of the card, and the child's portrait");
+	assert.deepEqual(
+		asked?.pictures.map(({ data }) => data),
+		[pictureOf(db, card?.pictureId ?? 0)?.data, starterPicture("putting-on-shoes.jpg"), starterPicture("farm.jpg")],
+		"the picture of the card, the child's portrait, and the style",
+	);
+	assert.match(
+		asked?.prompt ?? "",
+		/child of the second picture.*The composition is still the one of the first picture/s,
+	);
 	assert.match(asked?.prompt ?? "", /The first picture already shows the scene below/);
 	assert.match(asked?.prompt ?? "", /The place is the one the scene describes/);
 	assert.match(
@@ -166,7 +174,7 @@ test("a ready picture fits the family it shows, and is drawn again for any other
 	const batch = harness.restage(keepConcept(db, bread, "fr").id, BY);
 	await harness.settled(batch);
 	assert.match(draw.asked[0]?.prompt ?? "", /6-year-old boy with red curls/);
-	assert.equal(draw.asked[0]?.pictures.length, 2);
+	assert.equal(draw.asked[0]?.pictures.length, 3);
 });
 
 test("a card's picture is changed on one thing, and a picture the family uploaded is never sent", async () => {
