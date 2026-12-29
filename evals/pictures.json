@@ -1,0 +1,32 @@
+{
+  "scenes": [
+    "se laver les mains",
+    "boire",
+    "jouer",
+    "monter l'escalier",
+    "mettre son manteau",
+    "se brosser les dents",
+    "donner à manger aux poules",
+    "lire une histoire",
+    "cantine",
+    "plage"
+  ],
+  "feelings": ["tu es content", "tu es triste", "tu es en colère", "tu as peur", "tu es surpris"],
+  "objects": ["le manteau", "le verre", "un fruit"],
+  "child": {
+    "character": {
+      "description": "un garçon de 7 ans aux cheveux noirs, très courts et bouclés, à la peau brune, avec des lunettes rondes",
+      "pronoun": "he",
+      "top": "pull rouge uni",
+      "bottom": "short beige",
+      "shoes": "baskets blanches",
+      "pyjamas": "pyjama bleu uni, avec un haut à manches longues et un pantalon long assorti",
+      "coat": "imperméable jaune à capuche, avec une fermeture éclair",
+      "hat": "bonnet de laine gris",
+      "gloves": "gants de laine gris",
+      "swimsuit": "green"
+    },
+    "scenes": ["se laver les mains", "mettre son manteau", "donner à manger aux poules"]
+  },
+  "correction": { "of": "se brosser les dents", "asked": "la brosse à dents est rouge" }
+}
