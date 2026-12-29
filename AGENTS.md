@@ -4,12 +4,12 @@ Instructions for coding agents working in this repository. This is the only agen
 
 ## What Pipelette is
 
-Pipelette is a self-hosted picture bank for a young child: an adult makes and approves pictures in the studio, and the live display shows the matching one as a parent speaks. It is one TypeScript process on Node 24: Hono, server-rendered Hono JSX with Basecoat and htmx, and one SQLite file. Read [README.md](README.md) for what it is, [ARCHITECTURE.md](ARCHITECTURE.md) for the decisions and their reasons, and the code for the how.
+Pipelette is a self-hosted picture library for a young child: an adult makes and approves pictures in the studio, and the live display shows the matching one as a parent speaks. It is one TypeScript process on Node 24: Hono, server-rendered Hono JSX with Basecoat and htmx, and one SQLite file. Read [README.md](README.md) for what it is, [ARCHITECTURE.md](ARCHITECTURE.md) for the decisions and their reasons, and the code for the how.
 
 ## Repository map
 
 - `src/config.ts`: every setting read from the environment, here alone. `src/i18n.ts`: every word of the interface.
-- `src/bank/`: cards, pictures, the family's settings, spending. `src/recipe/`: the character, the style, the prompt, and what a child is never drawn in.
+- `src/bank/`: cards, pictures, the family's settings, spending. The app calls the bank the library, *l'imagier* in French. `src/recipe/`: the character, the style, the prompt, and what a child is never drawn in.
 - `src/generate/`: the harness, the writer, the reviewer, and `images/` for the picture providers.
 - `src/live/`: from sound to cards. `src/shared/`: what both halves use, `speech/` with one module per language included.
 - `src/db/`: the database and its migrations. `src/cli/`: `doctor`, `generate`, `backup`.

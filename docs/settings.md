@@ -59,7 +59,7 @@ MATCHER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVa
 | `keyVariable` | all, optional | The name of the variable that holds the key, never the key itself |
 | `quality` | `IMAGES`, optional | OpenAI's `quality` |
 | `reasoning` | `WRITER`, `REVIEWER`, `MATCHER`, optional | Sent as `reasoning_effort`. Each model has its own levels |
-| `vocabularyField` | `TRANSCRIPTION`, optional | The field that takes words to expect, such as Mistral's `context_bias`. The bank's words go there |
+| `vocabularyField` | `TRANSCRIPTION`, optional | The field that takes words to expect, such as Mistral's `context_bias`. The words of your cards go there |
 | `pricePerImage`, `pricePerMillionInput`, `pricePerMillionOutput`, `pricePerMinute` | all | The price in US dollars. The daily limit counts with it, so check it on the provider's page. `0` for a server of your own |
 
 **A picture of Gemini costs more than its `pricePerImage`.** Google also bills what the model reads, at `pricePerMillionInput`, and what it thinks before it draws, at `pricePerMillionOutput`. The app counts them from each answer: $0.05 to $0.06 for a picture in all, over 72 of them. Set both, or neither: without them only `pricePerImage` is counted, the daily limit lets more through than it says, and `npm run doctor` says so. They go with `gemini` only: for `openai`, set a `pricePerImage` that covers the whole request. Up to eight pictures go with one: the child's portrait, those of the people and of the place that are in it, and the app's page for the style. Gemini reads each for less than $0.002. If you set this price when there were three at most, check it again.

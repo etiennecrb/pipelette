@@ -90,7 +90,7 @@ test("what one types is a list of cards, each with what there is of it already",
 			["caresser un poney", "drawn", "elle caresse un poney au zoo"],
 		],
 	);
-	assert.match(text, /6 cards.*Already in the bank.*Ready picture, free.*Pictures to review/);
+	assert.match(text, /6 cards.*Already in the library.*Ready picture, free.*Pictures to review/);
 	assert.match(text, /3 pictures to choose from.*1 picture: elle caresse un poney au zoo/);
 	assert.match(text, /Add 4 cards$/, "one button for them all, last");
 	assert.deepEqual(

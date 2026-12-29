@@ -95,7 +95,7 @@ docker logs --tail 20 pipelette-app
 
 ## 5. Open it
 
-Open its address and sign in. The studio asks for a character first: [Making your bank](making-your-bank.md) goes on from there. The page to open on the child's tablet is `/live`, **Show to the child** in the menu.
+Open its address and sign in. The studio asks for a character first: [Making your library](making-your-library.md) goes on from there. The page to open on the child's tablet is `/live`, **Show to the child** in the menu.
 
 - **"Access denied"** shows the address you signed in with. Write that one in `OWNER_EMAIL`, or in `FAMILY`, then run `docker compose up -d`.
 - With Tailscale, find `pipelette` on the [Machines page](https://login.tailscale.com/admin/machines) and choose **Disable key expiry**. Otherwise it is signed out one day.
@@ -107,7 +107,7 @@ It installs as an app, with its own icon and the whole screen:
 - **iPhone and iPad**: in Safari, **Share**, then **Add to Home Screen**.
 - **Android**: in Chrome, the menu, then **Add to Home screen**.
 
-Do it from the https address you signed in to. The icon opens on the half of the app you were in: add it from **Show to the child** for the child's tablet, and from the bank for your own phone. Nothing is kept on the phone: the app needs your machine to answer.
+Do it from the https address you signed in to. The icon opens on the half of the app you were in: add it from **Show to the child** for the child's tablet, and from the library for your own phone. Nothing is kept on the phone: the app needs your machine to answer.
 
 If an icon from before an update opens pages in a browser window over the app, remove it and add it again.
 
