@@ -400,7 +400,7 @@ input[type="range"].input {
 
 		& > textarea {
 			@apply w-full resize-none bg-transparent px-3.5 py-3 text-[1.0625rem] leading-[1.45] outline-none placeholder:text-muted-foreground;
-			field-sizing: content;
+			--edge: 0.75rem;
 			max-height: 14rem;
 		}
 	}
@@ -1179,9 +1179,22 @@ input[type="range"].input {
 		}
 	}
 	.textarea.grow-field {
-		field-sizing: content;
-		min-height: 2.5rem;
+		--edge: calc(0.5rem + 1px);
 		resize: none;
+	}
+	/* Grows with what one writes in it, from as many lines as it is given rows. Such a field forgets its rows, and some
+	   versions of Safari count nothing for the example in an empty one: they would cut it at its first line. */
+	:is(.said-field > textarea, .textarea.grow-field) {
+		--rows: 1;
+		field-sizing: content;
+		min-height: calc(var(--rows) * 1lh + 2 * var(--edge));
+
+		&[rows="2"] {
+			--rows: 2;
+		}
+		&[rows="3"] {
+			--rows: 3;
+		}
 	}
 
 	/* What the app has to say about what one does, where it is about it. */

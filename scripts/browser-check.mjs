@@ -1,8 +1,8 @@
 // Uses the whole app in a real browser, as a family would on its first day, on the fakes: the first steps, a picture
 // asked for, changed and kept, a family that changes, then the live display hearing its phrase. It takes a picture
 // of each page at desktop width and at 390 px, in screenshots/, and fails on an error in the page, a refused script or
-// style, a page wider than the screen, or a button cut off. `npm run check:browser`, or with APP_URL to use an app that
-// already runs, on an empty database.
+// style, a page wider than the screen, or a button or an example cut off. `npm run check:browser`, or with APP_URL to use
+// an app that already runs, on an empty database.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -90,6 +90,17 @@ async function shoot(name, widths = WIDTHS) {
 		);
 		if (cut.length > 0) {
 			problems.push(`${name} cuts “${cut[0]}” at ${width}`);
+		}
+		// Some versions of Safari give an empty field its least height, where this browser makes room for its example.
+		const short = await page.evaluate(() =>
+			[...document.querySelectorAll("textarea:placeholder-shown")]
+				.filter(
+					(one) => one.checkVisibility() && one.offsetHeight > Number.parseFloat(getComputedStyle(one).minHeight) + 1,
+				)
+				.map((one) => one.placeholder),
+		);
+		if (short.length > 0) {
+			problems.push(`${name} cuts the example “${short[0]}” at ${width}`);
 		}
 		// The window as tall as the page: what stays at the bottom of the screen hides nothing of it.
 		const height = await page.evaluate(() => document.documentElement.scrollHeight);
