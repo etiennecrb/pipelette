@@ -61,6 +61,14 @@ export const withRelative = (role: Role, scene: string, id: number): string =>
 export const withAnyone = (scene: string): string =>
 	ROLES.reduce((text, role) => text.replaceAll(relative(role), `{$1${role.slice(1)}}`), scene);
 
+/** `scene` with no article before someone of the family: "the {adult_1}", for "la maman", would be "the an adult". */
+const withoutArticle = (scene: string): string =>
+	scene.replaceAll(
+		/(?<![\p{L}\p{N}])(?:(?:the|an?|la|le|une?) |l['’])\{((?:adult|sibling)(?:_\d+)?)\}/giu,
+		(said, name: string) =>
+			`{${/^\p{Lu}/u.test(said) ? name.charAt(0).toUpperCase() : name.charAt(0)}${name.slice(1)}}`,
+	);
+
 /** `scene` with the character's own words in place of its placeholders. */
 export function fillScene(scene: string, character: Character): string {
 	const [their, them] = POSSESSIVE[character.pronoun];
@@ -82,7 +90,7 @@ export function fillScene(scene: string, character: Character): string {
 			return `another child (${sibling?.description ?? ANY_SIBLING})`;
 		},
 	};
-	return scene.replaceAll(/\{(\w+)\}/g, (whole, name: string) => {
+	return withoutArticle(scene).replaceAll(/\{(\w+)\}/g, (whole, name: string) => {
 		const [, role = "", id] = /^([a-z]+?)(?:_(\d+))?$/.exec(name.toLowerCase()) ?? [];
 		const value = Object.hasOwn(relatives, role) ? relatives[role]?.(id) : values[name.toLowerCase()];
 		if (value === undefined) {
