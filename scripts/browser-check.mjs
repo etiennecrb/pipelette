@@ -383,6 +383,7 @@ async function pictures() {
 /** On a phone, one picture is in sight at a time, and the button at the bottom is the one that keeps it. */
 async function onePictureAtATime() {
 	await page.setViewportSize(WIDTHS.phone);
+	const ideas = page.locator(".idea");
 	const keep = page.getByRole("button", { name: "Choisir cette image" });
 	/** Waits for the picture at `place` to be the one in sight, against the side of the screen. */
 	const seen = (place) =>
@@ -397,6 +398,12 @@ async function onePictureAtATime() {
 	await page.locator("[data-see]").nth(1).click();
 	await seen(1);
 	assert.equal(await keep.filter({ visible: true }).count(), 1);
+	// What changes a picture is the foot of its frame, and slides with it.
+	const [frame, foot] = await Promise.all(
+		[".idea-picture", ".idea-change"].map((part) => ideas.nth(1).locator(part).boundingBox()),
+	);
+	assert.deepEqual([foot.x, foot.width], [frame.x, frame.width]);
+	assert.ok(Math.abs(frame.y + frame.height - foot.y) < 1);
 	await page.screenshot({ path: join(OUT, "11-choose-second-phone.png") });
 	await page.setViewportSize(WIDTHS.desktop);
 }
