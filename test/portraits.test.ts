@@ -159,7 +159,7 @@ test("the first pictures proposed show whom the child knows already, and the nex
 	const { db, sent, last, drawn, proposed } = family("The child sits beside {adult}.");
 	const card = await drawn({ label: "s’asseoir", company: { adult: [2] } }, true);
 	const { draftId, proposals } = await proposed("adult", 2);
-	assert.deepEqual([proposals.length, draftOf(db, draftId)?.modelId], [4, card.pictureId]);
+	assert.deepEqual([proposals.length, draftOf(db, draftId)?.modelId], [3, card.pictureId]);
 	assert.deepEqual(sent(), [card.pictureId, PAGE]);
 	assert.match(
 		last().prompt,
@@ -339,12 +339,12 @@ const GRANDMA = "/studio/family/adults/1";
 test("each person has a portrait on the family's page, or one click to have some to choose from", async () => {
 	const { get, post, drawn, chosen, adult, db, harness } = studio();
 	const page = async (path = "/studio/family") => (await get(path)).text;
-	const [create, choose, keep] = ["Create 4 portraits", "Choose this portrait", "Keep the current portrait"];
+	const [create, choose, keep] = ["Create 3 portraits", "Choose this portrait", "Keep the current portrait"];
 	assert.deepEqual(counts(await page(), [create, "entry-picture"]), [ADULTS.length + SIBLINGS.length, 0]);
 	const proposals = await drawn(GRANDMA);
 	assert.match(proposals, /^\/studio\/drafts\/\d+$/);
 	assert.match(await page(proposals), /<h1[^>]*>Choose a portrait<\/h1>.*Mamie/s);
-	assert.deepEqual(counts(await page(proposals), [choose, keep, "Create 4 other portraits"]), [4, 0, 1]);
+	assert.deepEqual(counts(await page(proposals), [choose, keep, "Create 3 other portraits"]), [3, 0, 1]);
 	const waiting = await page();
 	assert.deepEqual(counts(waiting, [create, `href="${proposals}"`]), [3, 1], "they wait there to be chosen");
 
@@ -352,11 +352,11 @@ test("each person has a portrait on the family's page, or one click to have some
 	assert.deepEqual([answer.headers.get("hx-redirect"), told(answer).tell?.text], ["/studio/family", "Saved"]);
 	assert.deepEqual(adult(1), { ...ADULTS[0], pictureId });
 	assert.ok((await page()).includes(`/studio/pictures/${pictureId}`));
-	assert.deepEqual(counts(await page(again), [choose, keep]), [3, 1], "hers is among them");
+	assert.deepEqual(counts(await page(again), [choose, keep]), [2, 1], "hers is among them");
 	assert.match(await page(GRANDMA), /View the other portraits/);
 	const others = (await post(`${again}/again`)).headers.get("hx-redirect") ?? "";
 	await harness.idle();
-	assert.deepEqual(counts(await page(others), [choose, keep]), [4, 1], "and is beside new ones, to compare");
+	assert.deepEqual(counts(await page(others), [choose, keep]), [3, 1], "and is beside new ones, to compare");
 	assert.equal(adult(1)?.pictureId, pictureId, "nothing changes before another is chosen");
 	assert.equal(currentRecipe(db)?.character.siblings.length, SIBLINGS.length);
 
@@ -374,15 +374,15 @@ test("a place has a picture as a person has, chosen from its own page", async ()
 	const { get, post, chosen, db } = studio();
 	await post("/studio/places/new", { ...SALON, checked: "1" });
 	const path = `/studio/places/${places(db)[0]?.id}`;
-	assert.deepEqual(counts((await get("/studio/places")).text, ["Create 4 pictures", "entry-picture"]), [1, 0]);
+	assert.deepEqual(counts((await get("/studio/places")).text, ["Create 3 pictures", "entry-picture"]), [1, 0]);
 	const { page, answer, pictureId } = await chosen(path);
 	assert.deepEqual([answer.headers.get("hx-redirect"), told(answer).tell?.text], ["/studio/places", "Saved"]);
 	assert.equal(places(db)[0]?.pictureId, pictureId);
 	const { text } = await get("/studio/places");
 	assert.ok(text.includes(`/studio/pictures/${pictureId}`));
-	assert.deepEqual(counts(text, ["Create 4 pictures"]), [0]);
+	assert.deepEqual(counts(text, ["Create 3 pictures"]), [0]);
 	assert.match((await get(page)).text, /<h1[^>]*>Choose a picture<\/h1>.*salon.*Keep the current picture/s);
-	assert.match((await get(path)).text, /View the other pictures.*Create 4 new pictures/s);
+	assert.match((await get(path)).text, /View the other pictures.*Create 3 new pictures/s);
 });
 
 test("other words for whom has a picture ask what becomes of it, and saving alone never pays for one", async () => {
@@ -403,7 +403,7 @@ test("other words for whom has a picture ask what becomes of it, and saving alon
 	const before = batches();
 	const [to, asked] = await saved(GRANDMA, form);
 	assert.equal(to, null);
-	assert.match(asked, /may no longer match the description.*value="new".*Create 4 portraits.*value="keep"/s);
+	assert.match(asked, /may no longer match the description.*value="new".*Create 3 portraits.*value="keep"/s);
 	assert.equal(adult(1)?.description, ADULTS[0]?.description, "nothing is saved yet");
 	await saved(GRANDMA, { name: "Mamie Rose", description: ADULTS[0]?.description ?? "" });
 	assert.deepEqual(adult(1), { ...ADULTS[0], name: "Mamie Rose", pictureId }, "a name asks for nothing");
@@ -453,7 +453,7 @@ test("someone new may have portraits at once, and is not kept when none can be d
 	assert.equal((await none.post("/studio/family/adults/new", form)).status, 422);
 	assert.equal(none.adult(3), undefined);
 	for (const path of ["/studio/family", GRANDMA, "/studio/places/new"]) {
-		assert.deepEqual(counts((await none.get(path)).text, ["Create 4", 'name="portrait"']), [0, 0], path);
+		assert.deepEqual(counts((await none.get(path)).text, ["Create 3", 'name="portrait"']), [0, 0], path);
 	}
 });
 
@@ -463,7 +463,7 @@ test("only the owner has pictures of the family drawn, and the first steps keep 
 	for (const path of [GRANDMA, "/studio/places/1"]) {
 		assert.equal((await other.post(`${path}/pictures`)).status, 403);
 	}
-	assert.doesNotMatch((await other.get("/studio/family")).text, /Create 4 portraits/);
+	assert.doesNotMatch((await other.get("/studio/family")).text, /Create 3 portraits/);
 
 	const { post, chosen, adult } = studio();
 	const { pictureId } = await chosen(GRANDMA);

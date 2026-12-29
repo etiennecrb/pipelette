@@ -940,13 +940,13 @@ test("a character of one's own gets a few proposals from its words and its drawi
 	};
 	harness.propose({ character, style: "Soft watercolour.", drawing: jpeg(), by: BY });
 	await harness.idle();
-	assert.equal(draw.asked.length, 4);
+	assert.equal(draw.asked.length, 3);
 	assert.equal(draw.asked[0]?.pictures.length, 1, "nothing of the app's style beside another one");
 	assert.match(draw.asked[0]?.prompt ?? "", /short curly hair, in a green jumper, grey trousers and blue boots/);
-	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready");
+	assert.equal(states(candidatesOf(db, 1)), "ready ready ready");
 	harness.propose({ character, style: starterRecipe().style, drawing: jpeg(), by: BY });
 	await harness.idle();
-	const { prompt, pictures } = draw.asked[4] ?? assert.fail();
+	const { prompt, pictures } = draw.asked[3] ?? assert.fail();
 	assert.match(prompt, /The first picture is a drawing of this character.*The last picture is another page/s);
 	assert.equal(pictures.length, 2);
 	assert.deepEqual(pictures[1], ready("farm.jpg"));
@@ -1141,7 +1141,7 @@ test("a character is chosen while the others are still drawn, and the drawing it
 	release();
 	await harness.idle();
 	assert.equal(batchOf(db, 1)?.state, "done");
-	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready", "what was paid for is kept");
+	assert.equal(states(candidatesOf(db, 1)), "ready ready ready", "what was paid for is kept");
 });
 
 test("a drawing nobody decided about is deleted after a day", async () => {
@@ -1153,7 +1153,7 @@ test("a drawing nobody decided about is deleted after a day", async () => {
 	assert.equal(drawings(), 1);
 	dropOldLoans(db, Date.now() + DAY_MS + 1000);
 	assert.equal(drawings(), 0);
-	assert.equal(states(candidatesOf(db, 1)), "ready ready ready ready", "the proposals stay");
+	assert.equal(states(candidatesOf(db, 1)), "ready ready ready", "the proposals stay");
 });
 
 test("the writer gives a word no other card has, and a kind nobody chose", async () => {

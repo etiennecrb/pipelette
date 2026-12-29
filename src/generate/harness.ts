@@ -121,8 +121,8 @@ import { asksForSomeone, type Idea, type Told, type Writer, type Written } from 
 /** How many ideas a person chooses from, each with a scene of its own and one picture. */
 export const WANTED = 3;
 export const WANTED_MAX = 8;
-/** How many proposals a new character gets: there the words are the same, and the faces are not. */
-export const PROPOSALS = 4;
+/** How many proposals a portrait or a place gets: a person chooses among as many pictures everywhere. */
+export const PROPOSALS = WANTED;
 /** How many of a concept's scenes the writer is shown, to write others. */
 const SCENES_SHOWN = 6;
 /**
