@@ -12,7 +12,7 @@ A setting that is wrong stops the start, with its name. No error ever quotes a k
 | `TZ` | The family's time zone, which says when a day's spending starts again. `Europe/Paris` unless set. |
 | `COMPOSE_PROFILES` | The way in: `tailscale` or `cloudflare`. |
 | `IMAGES`, `WRITER`, `REVIEWER`, `TRANSCRIPTION`, `MATCHER` | [The providers](#the-providers). |
-| `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENAI_API_KEY` | Their keys. |
+| `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENAI_API_KEY`, `META_API_KEY` | Their keys. |
 | `TS_AUTHKEY`, `TS_HOSTNAME` | Tailscale's auth key, needed once, and the app's name on the tailnet. |
 | `FAMILY` | With a proxy's header, such as Tailscale's: the other people let in, comma-separated. |
 | `CLOUDFLARE_TUNNEL_TOKEN`, `ACCESS_TEAM`, `ACCESS_AUD` | The Cloudflare Tunnel, and the Access application in front of it. |
@@ -64,9 +64,17 @@ MATCHER='{"baseUrl":"https://api.mistral.ai/v1","model":"mistral-5-flash","keyVa
 
 **A picture of Gemini costs more than its `pricePerImage`.** Google also bills what the model reads, at `pricePerMillionInput`, and what it thinks before it draws, at `pricePerMillionOutput`. The app counts them from each answer: $0.05 to $0.06 for a picture in all, over 72 of them. Set both, or neither: without them only `pricePerImage` is counted, the daily limit lets more through than it says, and `npm run doctor` says so. They go with `gemini` only: for `openai`, set a `pricePerImage` that covers the whole request.
 
+**Meta's Muse draws too.** Its API copies OpenAI's, so its `provider` is `openai`. Put this line in place of the `IMAGES` above, and its key after `META_API_KEY=` in `.env`:
+
+```ini
+IMAGES='{"provider":"openai","baseUrl":"https://api.meta.ai/v1","model":"muse-image-2.0","keyVariable":"META_API_KEY","pricePerImage":0.01}'
+```
+
+A picture costs $0.01 in all, against $0.05 to $0.06 with Gemini: the pictures sent with a request are not billed apart. Check the price on Meta's page, since the daily limit counts with it.
+
 `WRITER`, `REVIEWER`, `TRANSCRIPTION` and `MATCHER` take any OpenAI-compatible endpoint, one on your own network included. Such a server on the machine that runs Docker is not at `127.0.0.1`: inside the container, that is the container itself.
 
-With Docker Compose, only the variables that `compose.yaml` names reach the app. For the key of another provider, add its line there, or in a `compose.override.yaml` of your own.
+With Docker Compose, only the variables that `compose.yaml` names reach the app, the four keys above included. For the key of another provider, add its line there, or in a `compose.override.yaml` of your own.
 
 `npm run doctor` tries each provider and says what is wrong. The reviewer and the matcher matter most: [the evals](../evals/README.md) say how `mistral-5-flash` was chosen, and measure another model.
 

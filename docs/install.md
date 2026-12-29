@@ -70,6 +70,7 @@ Do it in this order, so that the address is never open without its sign-in. The 
 Then the providers. `.env.example` has a complete set: Gemini for the pictures, Mistral for everything else. Write the two keys after `GEMINI_API_KEY=` and `MISTRAL_API_KEY=`, or empty the lines of the providers you do without. A line that names a key you have not set stops the start, and says so.
 
 - **Gemini** needs billing on. Without it, the picture model has a quota of zero, and every request is refused.
+- **Muse**, by Meta, can draw the pictures instead: see [the providers](settings.md#the-providers) for its line and its key.
 - Read each provider's terms before you use it: see [Where your data goes](your-data.md#your-providers-terms).
 
 ## 4. Start it

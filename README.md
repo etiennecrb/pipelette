@@ -36,7 +36,7 @@ Then open [localhost:8080](http://localhost:8080).
 One container on a Linux machine, with Docker Compose, behind Tailscale or Cloudflare Access. No port is published, and the whole installation is one SQLite file.
 
 - [Install](docs/install.md)
-- [Settings](docs/settings.md): any picture model of Gemini or OpenAI, any OpenAI-compatible model for the rest, one on your own network included. Each one may be left out.
+- [Settings](docs/settings.md): any picture model of Gemini or OpenAI, or of an API that copies OpenAI's, such as Meta's, any OpenAI-compatible model for the rest, one on your own network included. Each one may be left out.
 - [Making your bank](docs/making-your-bank.md)
 - [Back up and restore](docs/backup.md)
 - [Where your data goes](docs/your-data.md)
