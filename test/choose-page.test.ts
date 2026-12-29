@@ -29,6 +29,11 @@ test("a word typed gives pictures side by side, and one click makes one of them 
 	assert.equal(text.match(/class="idea-keep".*?Choose this picture/gs)?.length, 3);
 	assert.match(text, /class="menu".*<a class="back-to" href="\/studio\?show=waiting">.*?To review<\/a>/s);
 	assert.doesNotMatch(text, /every 1500ms|aria-label="Next card"/, "nothing to wait for, nor any other to go to");
+	assert.match(
+		text,
+		/<button[^>]*data-danger[^>]*>Discard the card</,
+		"it stands out from what asks for other pictures",
+	);
 	const kept = await app.post(`/studio/candidates/${choices[1]}/approve`, ONWARD);
 	const [card] = activeCards(app.db);
 	assert.deepEqual([led(kept), card?.candidateId, card?.approvedBy], ["/studio", choices[1], "parent@example.org"]);
@@ -73,6 +78,7 @@ test("the picture a child knows is there to compare, and is replaced or kept in 
 	await app.harness.idle();
 	const { text } = await app.get(path);
 	assert.match(text, /Current picture.*Keep the current picture.*New picture.*Replace with this picture/s);
+	assert.doesNotMatch(text, /data-danger/, "the card stays, whatever one does");
 	const latest = batchesOf(app.db, Number(path.split("/").at(-1)))[0]?.id ?? 0;
 	const fresh = candidatesOf(app.db, latest).find(({ replaced }) => !replaced)?.id;
 	const refused = await app.post(`/studio/candidates/${fresh}/approve`, ONWARD);

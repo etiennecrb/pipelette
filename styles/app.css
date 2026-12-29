@@ -994,7 +994,7 @@ input[type="range"].input {
 
 	/* Choosing: the word above, the pictures side by side as large as the window allows, and what to do under each. */
 	.choose {
-		@apply flex flex-col gap-5 sm:gap-6;
+		@apply flex flex-col gap-4 sm:gap-6;
 	}
 	/* The word, between the way back and its place. On a phone it is under them, and they stay, as over an open card. */
 	.choose-top {
@@ -1060,7 +1060,7 @@ input[type="range"].input {
 		@apply h-11 cursor-pointer px-3 font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
 	}
 	.thumb-place {
-		@apply grid aspect-square max-h-28 w-full place-content-center bg-accent text-primary/45;
+		@apply grid aspect-square max-h-20 w-full place-content-center bg-accent text-primary/45;
 	}
 	@media (width >= 40rem) {
 		/* Five rows, so that what is under one picture is level with what is under the next. */
@@ -1100,20 +1100,13 @@ input[type="range"].input {
 		}
 	}
 	/*
-	 * On a phone the pictures slide sideways, one at a time, over small ones that say which is in sight. What there is to do
-	 * with that one stays where the thumb is: the button that keeps it at the bottom of the screen, and the one that changes
-	 * it under the small pictures.
+	 * On a phone the pictures slide sideways, one at a time, over small ones that say which is in sight. The button that
+	 * keeps that one stays where the thumb is, at the bottom of the screen. The one that changes a picture is the foot of
+	 * its frame, and slides with it: what is under them all is about the word.
 	 */
 	@media (width < 40rem) {
 		.studio:has(.choose) > .menu {
 			display: none;
-		}
-		.gallery {
-			@apply relative;
-
-			&:has(.idea-change) {
-				@apply pb-14;
-			}
 		}
 		.ideas {
 			@apply -mx-4 grid gap-x-3 overflow-x-auto overscroll-x-contain px-4 py-1;
@@ -1136,7 +1129,13 @@ input[type="range"].input {
 			}
 		}
 		.idea-change {
-			@apply absolute bottom-0 left-0 w-full rounded-[0.625rem] border bg-card text-[0.9375rem] text-foreground shadow-xs;
+			@apply row-start-3 w-full rounded-b-[1.125rem] bg-card text-[0.9375rem] text-tint-foreground ring-1 ring-border focus-visible:ring-inset;
+		}
+		.idea-picture:has(~ .idea-change) {
+			@apply rounded-b-none;
+		}
+		.idea-said {
+			@apply row-start-4;
 		}
 		.idea {
 			@apply content-start;
@@ -1147,8 +1146,12 @@ input[type="range"].input {
 			&[data-now] {
 				order: 1;
 			}
-			&:not([data-seen]) > :is(.idea-keep, .idea-change) {
+			&:not([data-seen]) > .idea-keep {
 				display: none;
+			}
+			/* The foot has its place from the start: nothing moves when the picture comes. */
+			&[aria-busy] {
+				@apply pb-11;
 			}
 		}
 		/* The pictures as small as a finger. */
@@ -1159,7 +1162,7 @@ input[type="range"].input {
 				@apply grid min-w-0 cursor-pointer content-start overflow-hidden rounded-xl bg-card ring-1 ring-border outline-none focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:ring-[3px] aria-[current]:ring-primary;
 
 				& > svg {
-					@apply mx-auto max-h-28 w-full;
+					@apply mx-auto max-h-20 w-full;
 				}
 				& > span:not(.thumb-place) {
 					@apply px-1 py-1.5 text-center text-[0.8125rem] leading-tight font-medium;

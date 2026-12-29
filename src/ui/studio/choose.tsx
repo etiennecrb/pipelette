@@ -89,6 +89,7 @@ function Leave({ view, text }: { view: ChooseView; text: string }) {
 		<button
 			class="btn"
 			data-variant="outline"
+			data-danger={view.card === undefined ? "true" : undefined}
 			type="button"
 			hx-post={`/studio/concepts/${view.concept.id}/drop`}
 			hx-disabled-elt="this"
@@ -398,7 +399,7 @@ export function ChoosePage({
 				<input type="hidden" id="onward" name="onward" value="1" />
 				<Top view={view} language={language} />
 				{proposals.length > 0 && (
-					<div class="gallery">
+					<div>
 						<div id="ideas" class="ideas" data-count={all > 4 ? undefined : all}>
 							{card !== undefined && <Now card={card} view={view} language={language} />}
 							{proposals.map((proposal, index) => (
