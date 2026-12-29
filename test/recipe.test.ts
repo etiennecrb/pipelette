@@ -547,6 +547,7 @@ test("every scene of the starter passes the app's own rules, with words for any 
 		sceneOf(label, scene, child);
 		assert.doesNotMatch(fillScene(scene, character), /[{}]/, label);
 		assert.ok(child || kind !== "action", label);
+		assert.ok(!neverWithAChild(label) || kind === "place", "one goes to the bath, or to the toilet");
 	}
 });
 

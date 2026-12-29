@@ -253,6 +253,8 @@ Then the writer gave each scene in French too, and 6 more pictures were drawn, o
 
 **A house is not its rooms.** With the starter's house among the known places, a roof and a front door, the writer set 7 of 14 indoor scenes "in" it, and a sofa was drawn beside the façade. Told that a room is a place of its own, it did so in none of 28.
 
+**One goes to the toilet as to a place.** On 2026-12-29, `mistral-5-flash` at `low` was asked for the kind of ten phrases about the bathroom, one look each. The writer called the bath, the shower and "faire pipi" objects, since nobody is drawn there, and the assistant called four of the ten actions. Told that the bath, the shower and the toilet are places, both still missed "faire pipi", and the assistant called the potty a place. Told so of "what one does there", and that a potty is an object, both had all ten right: the towel stayed an object, and washing one's hands and swimming stayed actions.
+
 ## The matcher
 
 It finds the card that means what was said, and shows none for the rest. `matcher.json` has 69 made-up phrases, for the cards of the starter: 29 that a card means, 10 of them open to doubt, and 40 that no card does. A phrase that plain code settles is not asked about.

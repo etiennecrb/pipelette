@@ -575,7 +575,7 @@
   },
   {
     "label": "bain",
-    "kind": "object",
+    "kind": "place",
     "child": false,
     "aliases": ["bain", "baignoire"],
     "scene": "A white bathtub filled with warm water and foam, seen from the side at a slight angle, a yellow rubber duck floating on the foam, and a folded green towel on a small stool beside it. The place is empty.",
@@ -583,7 +583,7 @@
   },
   {
     "label": "toilettes",
-    "kind": "object",
+    "kind": "place",
     "child": false,
     "aliases": ["toilettes", "pipi", "caca"],
     "scene": "A white toilet seen from the front at a slight angle, with a small coloured training seat on it, a wooden step in front of it, and a roll of paper on the wall beside it. The place is empty.",
