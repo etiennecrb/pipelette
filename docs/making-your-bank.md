@@ -48,7 +48,7 @@ The cards are listed as you go, and nothing is drawn before you have looked them
 
 One button does all of the list, with its estimated cost beside it. The scenes, the words that lead to each card and the checks are taken care of, and you can go on with something else.
 
-Each picture has its place on the page from the start, and says what is happening to it: a scene is thought of, it is drawn, it is checked. One that fails a check is drawn once more by itself, in the same place, and the first try stays under it, small, with the fault that was found: open it if you prefer it. You can leave the page: the word is the first one in the bank, and says when its pictures can be chosen from.
+Each picture has its place on the page from the start, and says what is happening to it: a scene is thought of, it is drawn, it is checked. One that fails a check is drawn once more by itself, in the same place, and the first try stays under it, small, with the fault that was found: open it if you prefer it. You can leave the page: the word is in the bank, under **To review**, and says when its pictures can be chosen from.
 
 A ring at the top of a large screen fills up as the day's budget is spent. The amounts are in **Settings**, under **Spending**.
 
@@ -58,7 +58,7 @@ A child is never drawn in the bath, on the toilet or undressed: the place or the
 
 ## 3. Choose
 
-The words whose pictures are ready come first in the bank. Open one: its pictures are side by side, or one at a time on a phone, where you slide from one to the next. **Choose this picture** puts it in the bank and leads to the next word that waits, so that ten words are ten looks and ten clicks. **Choose later** goes back to the bank, and nothing is lost.
+The words whose pictures are ready are in the bank, under **To review**, and the menu says how many there are. Open one: its pictures are side by side, or one at a time on a phone, where you slide from one to the next. **Choose this picture** puts it in the bank and leads to the next word that waits, so that ten words are ten looks and ten clicks. **Choose later** goes back to the bank, and nothing is lost.
 
 Look closely: details vanish once the picture is on a card. The remarks under a picture are a machine's: it misses some, and approves nothing. Only you decide.
 
@@ -69,9 +69,9 @@ Look closely: details vanish once the picture is on a card. The remarks under a 
 
 When a card already has the word, the picture your child knows is beside the new ones. It changes only if you press **Replace with this picture**, and it is kept, so you can restore it from the card.
 
-A try that stopped, or that gave no picture, waits in the bank too: open it to see why.
+A try that stopped, or that gave no picture, waits there too: open it to see why.
 
-When none is right, the choices are under the pictures. What you ask for takes a while, so you go on with the next word, and it waits for you in the bank.
+When none is right, the choices are under the pictures. What you ask for takes a while, so you go on with the next word, and it waits for you under **To review**.
 
 - **Edit a detail**, on one picture: say it in your own words, such as "remove the lamp", "the bowl is blue" or "they are inside, and look at the tables", or select what is wrong. The rest of the picture stays the same, and the one you had is kept.
 - **Create 3 new pictures**: other ideas of the same thing, unlike those you have seen. Without a writer, or with a photo, it is **Create a new picture**: the same scene once more.
@@ -88,13 +88,18 @@ A scene that works says what each one does and looks at, and the two or three th
 
 ## 4. Look after the bank
 
-**Bank** has everything on one page: first the words whose pictures you can choose from, then the cards, the ones you have just added before the others.
+**Bank** is one page with three parts, each with how much is in it. One with nothing in it is not there.
+
+- **Cards** are what the display can show your child, the ones you have just added first. The filters keep the actions, the places, the objects, those **To update** or those you **Removed**.
+- **To review** has the words whose pictures you can choose from, then those being drawn.
+- **Suggestions** are the words that come with the app and that you have not taken. Select those you want, and one button adds them all. **Ready pictures** are free, and cards at once. The others are drawn first, for the price said beside them: some have a picture that shows another family, and some are a word alone.
+
+On the page:
 
 - **Search** looks in everything at once: the cards, all the words that show them, the pictures that come with the app and the cards you removed. When nothing has the word, one click adds it.
-- **The filters** keep one thing: **To review**, **To update**, **Suggestions**, the actions, the places, the objects, **Removed**. One that would be empty is not there.
 - **A click on a card** opens it beside the others: its name, its crop, its picture and its keywords. What you change is kept at once.
 - **Show full screen**, or a click on the picture of an open card, shows it alone on a white screen, as the child sees it on the live display. The arrow, Escape or the phone's Back closes it. A touch on the picture does not: a child points at what they see.
-- **Select** takes several cards at once, to print them, to remove them from the bank, or to have their pictures updated for your family of today.
+- **Print, remove…** lets you select several cards at once, to print them, to have their pictures updated for your family of today, or to remove them from the bank.
 - **Undo** shows for a few seconds after a card is added, removed or restored, or given another picture. A card you removed is kept with its words and its pictures, under **Removed**, for as long as you like.
 
 ## 5. Abstract words, and pictures of your own
@@ -135,4 +140,4 @@ What was said in front of the child without finding a card is proposed in **Add 
 - "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing, and the line under the button says **No results**.
 - **Continuous listening** has to be allowed by the owner. It sends only the stretches with speech, shows that it is on, and stops after ten quiet minutes.
 
-**Print**, once you have selected cards in the bank, makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.
+**Print, remove…**, in the bank, lets you select cards, and **Print** then makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.

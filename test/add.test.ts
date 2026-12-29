@@ -103,7 +103,7 @@ test("one button does all of the list, and says what came of it", async () => {
 	archiveCard(db, activeCards(db)[0]?.id ?? 0);
 	const list = await type("dormir, boire, le zoo, elle caresse un poney au zoo");
 	const answer = await send(list);
-	assert.equal(answer.headers.get("hx-redirect"), "/studio");
+	assert.equal(answer.headers.get("hx-redirect"), "/studio?show=waiting");
 	assert.match(told(answer).tell?.text ?? "", /2 cards.*2 cards/);
 	await harness.idle();
 	assert.deepEqual(

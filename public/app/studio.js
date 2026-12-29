@@ -244,9 +244,14 @@ function showTicks(form) {
 		button.textContent = ticksOf(button).every(isTicked) ? button.dataset.tickNone : button.dataset.tickAll;
 	}
 }
-for (const form of document.querySelectorAll("form[data-ticks]")) {
-	showTicks(form);
-}
+const showAllTicks = (page) => {
+	for (const form of page.querySelectorAll("form[data-ticks]")) {
+		showTicks(form);
+	}
+};
+showAllTicks(document);
+// So does a list that is drawn again.
+document.addEventListener("htmx:load", ({ detail }) => showAllTicks(detail.elt));
 document.addEventListener("change", ({ target }) => {
 	const form = target.closest("form[data-ticks]");
 	if (form !== null) {

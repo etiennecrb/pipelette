@@ -108,9 +108,10 @@ test("what is asked for there leads on as well, since it takes a while, and show
 		"one that is being drawn is not one to choose yet",
 	);
 	const wish = "The child sits at a table, seen from the side, and holds a cup with both hands.";
-	assert.equal(led(await app.post(`${path}/imagine`, { ...ONWARD, wish })), "/studio");
+	const whereItShows = "/studio?show=waiting";
+	assert.equal(led(await app.post(`${path}/imagine`, { ...ONWARD, wish })), whereItShows);
 	const fields = { defect: ["hands", "made up"], asked: "the cup is blue" };
-	assert.equal(led(await app.post(`/studio/candidates/${choices[0]}/fix`, fields)), "/studio", "nor from a card");
+	assert.equal(led(await app.post(`/studio/candidates/${choices[0]}/fix`, fields)), whereItShows, "so from a card");
 	draws();
 	await app.harness.idle();
 	const [edited, wished, again] = batchesOf(app.db, Number(path.split("/").at(-1)));

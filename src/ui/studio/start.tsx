@@ -8,9 +8,10 @@ import type { Child, Relative, Role } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
+import { bankAddress } from "./bank.tsx";
 import { Bare, CheckedForm, type Frame, Heading, Notice } from "./layout.tsx";
-import { Ready, type StarterView } from "./others.tsx";
 import { ChildFields, PersonFields } from "./people.tsx";
+import { FirstCards, type StarterView } from "./starter.tsx";
 
 export const STEPS = ["child", "family", "pictures"] as const;
 export type Step = (typeof STEPS)[number];
@@ -272,7 +273,7 @@ export function StartPictures({ frame, done, view }: StepProps & { view: Starter
 	const { language } = frame;
 	return (
 		<StartPage frame={frame} at="pictures" done={done} title={t(language, "startPicturesTitle")}>
-			<Ready view={view} language={language} />
+			<FirstCards view={view} language={language} />
 		</StartPage>
 	);
 }
@@ -294,7 +295,11 @@ export function StartDone({ frame, cards, drawing }: { frame: Frame; cards: numb
 			text={t(language, cards === 1 ? "startDoneOne" : "startDoneText", { count: cards })}
 		>
 			{drawing > 0 && (
-				<Notice text={t(language, "startDrawing", { count: drawing })} href="/studio" class="mb-6">
+				<Notice
+					text={t(language, "startDrawing", { count: drawing })}
+					href={bankAddress({ show: "waiting" })}
+					class="mb-6"
+				>
 					{t(language, "see")}
 				</Notice>
 			)}

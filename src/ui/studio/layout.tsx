@@ -145,19 +145,26 @@ export function Studio({
 	);
 }
 
-/** The pages of one section, side by side. */
+/** The pages of one section, side by side, each with how much is in it when that is known. */
 export function Tabs({
 	label,
 	tabs,
 }: {
 	label: string;
-	tabs: readonly { href: string; text: string; here: boolean }[];
+	tabs: readonly {
+		href: string;
+		text: string;
+		here: boolean;
+		count?: number;
+		/** Something in it waits for a person: its number stands out, as the one in the menu does. */
+		asks?: boolean;
+	}[];
 }) {
 	return (
 		<nav class="segments" aria-label={label}>
-			{tabs.map(({ href, text, here }) => (
+			{tabs.map(({ href, text, here, count, asks = false }) => (
 				<a href={href} aria-current={here ? "page" : undefined}>
-					{text}
+					{text} {count !== undefined && <span class={asks ? "count" : undefined}>{count}</span>}
 				</a>
 			))}
 		</nav>

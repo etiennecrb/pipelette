@@ -20,8 +20,8 @@ import type { Language } from "../../shared/language.ts";
 import { compared } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
 import type { Frame } from "../../ui/studio/layout.tsx";
-import type { StarterView } from "../../ui/studio/others.tsx";
 import type { BatchView, Idea } from "../../ui/studio/review.tsx";
+import type { StarterView } from "../../ui/studio/starter.tsx";
 import { type Context, field, idOf } from "../http.ts";
 import type { Services } from "../services.ts";
 

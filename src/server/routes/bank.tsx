@@ -1,6 +1,5 @@
 // The bank's routes: its page, what one does to its cards, one or several, and taking back what was just done. What
-// waits for a person, what shows the family as before, the pictures that come with the app and the cards taken out are
-// all on that one page.
+// waits for a person and the words that come with the app are two other parts of that one page.
 
 import type { Hono } from "hono";
 import {
@@ -25,8 +24,17 @@ import { takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
 import { cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
 import { t } from "../../i18n.ts";
 import { compared } from "../../shared/speech/index.ts";
-import { BankPage, type BankView, isEmpty, isShow, type Show, type Waiting } from "../../ui/studio/bank.tsx";
+import {
+	BankPage,
+	type BankView,
+	bankAddress,
+	isEmpty,
+	isShow,
+	type Show,
+	type Waiting,
+} from "../../ui/studio/bank.tsx";
 import { CardPanel, type CardWays } from "../../ui/studio/card.tsx";
+import { starterCount } from "../../ui/studio/starter.tsx";
 import {
 	type Context,
 	type Env,
@@ -96,36 +104,38 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		);
 	}
 
-	/** What the bank shows for what is asked: a search looks in everything, whatever the filter is. */
+	/** What the bank shows for what is asked: a search looks in everything, whatever part of the page one is in. */
 	function bankOf(c: Context, waiting: readonly Waiting[], version: string): BankView {
 		const language = spoken(c);
 		const query = (c.req.query("q") ?? "").trim();
-		const asked = c.req.query("show");
 		const select = c.req.query("select") === "1";
+		const all = activeCards(db);
+		// Before there is any card, one comes to choose the first.
+		const asked = c.req.query("show") ?? (all.length === 0 && waiting.length > 0 && !select ? "waiting" : "all");
 		const show: Show = query === "" && isShow(asked) ? asked : "all";
 		const words = compared(query, language);
 		type Named = { label: string; aliases?: readonly string[] };
 		const found = ({ label, aliases = [] }: Named) =>
 			words === "" ? query === "" : [label, ...aliases].some((text) => compared(text, language).includes(words));
-		const all = activeCards(db);
 		const out = cardsTakenOut(db);
 		const outdated = new Set(outdatedCards(db, language).map(({ id }) => id));
-		const { ready, redraw, draw, canDraw } = starterView(c);
-		const rest = canDraw ? [...redraw, ...draw] : [];
+		const offered = starterView(c);
+		// What nothing here can draw is not worth offering.
+		const starter = offered.canDraw ? offered : { ...offered, redraw: [], draw: [] };
 		const fresh = freshCards(all);
 		const waits = new Set(waiting.map(({ id }) => id));
 		const shown = all.filter(
 			(card) =>
 				found(card) &&
-				// The tile of its new pictures shows the card too.
+				// In a search, the tile of its new pictures shows the card too.
 				(show === "all"
-					? select || !waits.has(card.conceptId)
+					? query === "" || !waits.has(card.conceptId)
 					: card.kind === show || (show === "outdated" && outdated.has(card.id))),
 		);
 		// What was just added comes first, the latest before the others.
-		const first = select ? [] : shown.filter(({ id }) => fresh.has(id)).sort((a, b) => b.id - a.id);
-		/** What of `some`, none of which is in the bank, a search finds, or its own filter shows. */
-		const aside = <One extends Named>(one: Show, some: readonly One[]) =>
+		const latest = select ? [] : shown.filter(({ id }) => fresh.has(id)).sort((a, b) => b.id - a.id);
+		/** What of `some`, none of which is in the bank as it is, a search finds, or its own part of the page shows. */
+		const aside = <One extends Named>(one: "ready" | "out", some: readonly One[]) =>
 			!select && (query !== "" || show === one) ? some.filter(found) : [];
 		return {
 			select,
@@ -133,9 +143,9 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			query,
 			counts: {
 				all: all.length,
-				waiting: waiting.filter(({ drawing }) => !drawing).length,
+				waiting: waiting.length,
 				outdated: outdated.size,
-				ready: ready.length > 0 ? ready.length : rest.length,
+				ready: starterCount(starter),
 				...(Object.fromEntries(KINDS.map((kind) => [kind, all.filter((card) => card.kind === kind).length])) as Record<
 					(typeof KINDS)[number],
 					number
@@ -143,11 +153,17 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 				out: out.length,
 			},
 			// The words of a card find the tile that shows it with its new pictures.
-			waiting: !select && (show === "all" || show === "waiting") ? waiting.filter((one) => found(one.card ?? one)) : [],
-			cards: [...first, ...shown.filter((card) => !first.includes(card))],
-			ready: aside("ready", ready),
-			rest: aside("ready", rest),
+			waiting: !select && (query !== "" || show === "waiting") ? waiting.filter((one) => found(one.card ?? one)) : [],
+			cards: [...latest, ...shown.filter((card) => !latest.includes(card))],
+			starter: {
+				...starter,
+				ready: aside("ready", starter.ready),
+				redraw: aside("ready", starter.redraw),
+				draw: aside("ready", starter.draw),
+			},
 			out: aside("out", out),
+			choosing: waiting.some(({ drawing }) => !drawing),
+			drawing: waiting.some(({ drawing }) => drawing),
 			outdated,
 			fresh,
 			version,
@@ -335,7 +351,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		if (same > 0) {
 			said.push(t(language, same === 1 ? "toldSameOne" : "toldSameMany", { count: same }));
 		}
-		return goTo(c, "/studio", { tell: { text: said.join(" · ") } });
+		return goTo(c, bankAddress({ show: "waiting" }), { tell: { text: said.join(" · ") } });
 	});
 
 	// Taking back.
