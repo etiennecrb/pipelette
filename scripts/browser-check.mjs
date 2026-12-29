@@ -545,8 +545,14 @@ async function bank() {
 	await button("Effacer la recherche").click();
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length > 1);
 
-	// Several cards at once, then a sheet of them to print.
-	await link("Imprimer, retirer…").click();
+	// Several cards at once, then a sheet of them to print. The way there is beside the button that adds, or beside the
+	// search on a phone, whose menu has that button, and in one word there.
+	const line = async (one) => (await one.boundingBox()).y;
+	assert.equal(await line(link("Gérer les cartes")), await line(link("Ajouter des cartes")));
+	await page.setViewportSize(WIDTHS.phone);
+	assert.equal(await line(link("Gérer")), await line(page.locator(".search")));
+	await page.setViewportSize(WIDTHS.desktop);
+	await link("Gérer les cartes").click();
 	const boxes = page.locator("[name=card]");
 	assert.ok(await button("Imprimer").isDisabled());
 	await boxes.first().check();

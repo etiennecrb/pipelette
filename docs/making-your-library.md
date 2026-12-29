@@ -29,7 +29,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 **Replace the character** changes nothing until you have chosen the portrait of the new one. Those you had before stay at the bottom of **Family**, and you can go back to any of them.
 
-**When someone or a place changes**, the cards you have stay as they are, and the library lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Update the picture**. A first portrait changes nothing for your cards. To have some drawn again with it, select them under **Print, remove…** and press **Update the pictures**.
+**When someone or a place changes**, the cards you have stay as they are, and the library lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Update the picture**. A first portrait changes nothing for your cards. To have some drawn again with it, select them under **Manage cards** and press **Update the pictures**.
 
 **The drawing style** is the app's own, and is in **Settings**, where you can write another. Your new pictures have it, and your cards stay as they are. If you never changed it, a new version of the app may bring a better one, once: put your old words back if you liked them more, and they stay.
 
@@ -101,7 +101,7 @@ On the page:
 - **Search** looks in everything at once: the cards, all the words that show them, the pictures that come with the app and the cards you removed. When nothing has the word, one click adds it.
 - **A click on a card** opens it beside the others: its name, its crop, its picture and its keywords. What you change is kept at once.
 - **Show full screen**, or a click on the picture of an open card, shows it alone on a white screen, as the child sees it on the live display. The arrow, Escape or the phone's Back closes it. A touch on the picture does not: a child points at what they see.
-- **Print, remove…** lets you select several cards at once, to print them, to have their pictures updated for your family of today, or to remove them from the library.
+- **Manage cards**, at the top, lets you select several cards at once, to print them, to have their pictures updated for your family of today, or to remove them from the library.
 - **Undo** shows for a few seconds after a card is added, removed or restored, or given another picture. A card you removed is kept with its words and its pictures, under **Removed**, for as long as you like.
 
 ## 5. Abstract words, and pictures of your own
@@ -142,4 +142,4 @@ What was said in front of the child without finding a card is proposed in **Add 
 - "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing, and the line under the button says **No results**.
 - **Continuous listening** has to be allowed by the owner. It sends only the stretches with speech, shows that it is on, and stops after ten quiet minutes.
 
-**Print, remove…**, in the library, lets you select cards, and **Print** then makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.
+**Manage cards**, in the library, lets you select cards, and **Print** then makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.
