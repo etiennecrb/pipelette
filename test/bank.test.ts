@@ -233,6 +233,21 @@ test("a picture is what its bytes say, and anything else is refused", async () =
 	assert.equal(readPicture(huge), undefined, "a picture too wide to open");
 });
 
+test("a WebP picture, which some models draw, is kept and sent again as what it is, in each of its three forms", () => {
+	const db = new Database(":memory:");
+	// 20 by 12 pixels: with loss, without loss, and with a header of its own.
+	for (const base64 of [
+		"UklGRj4AAABXRUJQVlA4IDIAAAAQAwCdASoUAAwAPxFysFAsJqSisAgBgCIJQBUkUAAQNgAA/sTv5r4gQH9tmD6DzbSwAA==",
+		"UklGRh4AAABXRUJQVlA4TBEAAAAvE8ACAAdQqCIXpf+BiOh/AAA=",
+		"UklGRmIAAABXRUJQVlA4WAoAAAAIAAAAEwAACwAAVlA4IDIAAAAQAwCdASoUAAwAPxFysFAsJqSisAgBgCIJQBUkUAAQNgAA/sTv5r4gQH9tmD6DzbSwAEVYSUYKAAAATU0AKgAAAAgAAA==",
+	]) {
+		const data = new Uint8Array(Buffer.from(base64, "base64"));
+		const { width, height } = readPicture(data) ?? {};
+		assert.deepEqual([width, height], [20, 12]);
+		assert.deepEqual(modelPicture(db, keepPicture(db, "generated", data)), { type: "image/webp", data });
+	}
+});
+
 test("a family's own picture and an ARASAAC pictogram are never one a model may be sent", async () => {
 	const db = new Database(":memory:");
 	const keep = async (origin: Origin) => keepPicture(db, origin, await png());
