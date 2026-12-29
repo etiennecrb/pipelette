@@ -8,7 +8,8 @@ import { comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
 import { starterConcepts } from "./recipes.ts";
 
 export type Place = { name: string; description: string };
-export type KeptPlace = Place & { id: number };
+/** `pictureId` is the picture of it that whatever happens there is drawn from, once one was chosen. */
+export type KeptPlace = Place & { id: number; pictureId: number | null };
 
 /** More would be a long read for the writer, who is told them all. */
 export const PLACES_MAX = 40;
@@ -17,8 +18,10 @@ export const PLACE_LOOKS_MAX = 300;
 
 const PLACE = /\{(p)lace(?:_(\d+))?\}/gi;
 
+const PLACES = "SELECT id, name, description, picture_id AS pictureId FROM places";
+
 export function places(db: Database): KeptPlace[] {
-	return db.all<KeptPlace>("SELECT id, name, description FROM places WHERE removed_at IS NULL ORDER BY id");
+	return db.all<KeptPlace>(`${PLACES} WHERE removed_at IS NULL ORDER BY id`);
 }
 
 const same = (language: SpokenLanguage, name: string) => {
@@ -62,8 +65,15 @@ const insert = (db: Database, place: Place) =>
 		now: new Date().toISOString(),
 	});
 
-/** Writes one place of the family, a new one when it has no `id`, and gives its number. */
-export function changePlace(db: Database, id: number | undefined, given: Place): number {
+/**
+ * Writes one place of the family, a new one when it has no `id`, and gives its number. Its picture stays when none is
+ * given, and goes when that is `null`.
+ */
+export function changePlace(
+	db: Database,
+	id: number | undefined,
+	given: Place & { pictureId?: number | null | undefined },
+): number {
 	const place = { name: onOneLine(given.name), description: onOneLine(given.description) };
 	const said =
 		place.name !== "" &&
@@ -79,7 +89,12 @@ export function changePlace(db: Database, id: number | undefined, given: Place):
 		}
 		return insert(db, place);
 	}
-	db.run("UPDATE places SET name = :name, description = :description WHERE id = :id", { id, ...place });
+	const { pictureId = places(db).find((one) => one.id === id)?.pictureId ?? null } = given;
+	db.run("UPDATE places SET name = :name, description = :description, picture_id = :pictureId WHERE id = :id", {
+		id,
+		...place,
+		pictureId,
+	});
 	return id;
 }
 
@@ -104,7 +119,8 @@ export const withPlace = (scene: string, id: number): string => scene.replaceAll
 
 /** `scene` with no place chosen, as the writer writes it, and the place it had. */
 export function withoutPlace(db: Database, scene: string): { scene: string; place?: Place } {
-	const place = placeIn(db, scene);
+	const { name, description } = placeIn(db, scene) ?? {};
+	const place = name === undefined || description === undefined ? undefined : { name, description };
 	return { scene: scene.replaceAll(PLACE, "{$1lace}"), ...(place === undefined ? {} : { place }) };
 }
 
@@ -115,9 +131,9 @@ function placeNumber(scene: string): number | undefined {
 }
 
 /** The place a scene has, one the family has since removed included. */
-export function placeIn(db: Database, scene: string): Place | undefined {
+export function placeIn(db: Database, scene: string): KeptPlace | undefined {
 	const id = placeNumber(scene);
-	return id === undefined ? undefined : db.get<Place>("SELECT name, description FROM places WHERE id = :id", { id });
+	return id === undefined ? undefined : db.get<KeptPlace>(`${PLACES} WHERE id = :id`, { id });
 }
 
 /** `text`, which a writer wrote again from `scene`, with the place that one has, or `somewhere` when it has none. */

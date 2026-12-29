@@ -127,7 +127,7 @@ test("a picture of Gemini costs what its answer counts, and no cost is made up w
 	const { pricePerMillionInput: _input, pricePerMillionOutput: _output, ...alone } = GEMINI;
 	near(await costWith(alone, { promptTokenCount: 1000, thoughtsTokenCount: 400 }), 0.0336);
 	assert.equal(imageProvider(alone)?.highest, 0.0336, "without the prices of tokens, only the picture is counted");
-	near(imageProvider(GEMINI)?.highest, 0.07335);
+	near(imageProvider(GEMINI)?.highest, 0.08205);
 });
 
 test("a picture Gemini declines to draw says why, and is not asked for again", async () => {

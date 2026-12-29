@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { changeSettings, DEFAULT_SETTINGS, readSettings } from "../src/bank/settings.ts";
 import { backUp, Database, DataInUse, lockData } from "../src/db/database.ts";
 import { MIGRATIONS } from "../src/db/migrations.ts";
-import { batchesOf } from "../src/generate/batches.ts";
+import { batchesOf, candidatesOf, draftOf } from "../src/generate/batches.ts";
+import { places } from "../src/recipe/places.ts";
+import { starterRecipe } from "../src/recipe/recipes.ts";
 import { keepWording, shownIn } from "../src/recipe/wording.ts";
 import { compared } from "../src/shared/speech/index.ts";
 
@@ -198,6 +200,37 @@ test("migration 10 keeps whom a person chose for a batch, now one of several", (
 		batchesOf(db, 1).map(({ company }) => company),
 		[{}, { sibling: [3] }, { adult: [2], sibling: [1] }],
 	);
+	db.close();
+});
+
+test("migration 11 leaves the places, the portraits and the pictures of before with nothing of what is new", () => {
+	const path = join(dir, "portraits.sqlite");
+	const old = new Database(path, 10);
+	old.run("INSERT INTO places (name, description, created_at) VALUES ('salon', 'a yellow sofa', :NOW)", { NOW });
+	const { character } = starterRecipe();
+	old.run(
+		`INSERT INTO drafts (character, style, created_by, created_at)
+		 VALUES (:character, 'Watercolour.', 'a@example.org', :NOW)`,
+		{ character: JSON.stringify(character), NOW },
+	);
+	old.run(
+		`INSERT INTO batches (draft_id, wanted, state, created_by, created_at)
+		 VALUES (1, 1, 'done', 'a@example.org', :NOW)`,
+		{ NOW },
+	);
+	old.run("INSERT INTO candidates (batch_id, round, place, state) VALUES (1, 1, 1, 'failed')");
+	old.close();
+	const db = new Database(path);
+	assert.deepEqual(places(db), [{ id: 1, name: "salon", description: "a yellow sofa", pictureId: null }]);
+	assert.deepEqual(draftOf(db, 1), {
+		character,
+		style: "Watercolour.",
+		drawingId: null,
+		about: undefined,
+		modelId: null,
+	});
+	assert.deepEqual(candidatesOf(db, 1)[0]?.sent, {});
+	assert.throws(() => db.run("UPDATE drafts SET subject = 'dog' WHERE id = 1", {}));
 	db.close();
 });
 

@@ -1,11 +1,10 @@
-// Who and what every picture shows: the child, the adults, the other children, and the places. Each has a card, and a
-// page of its own with one button that saves it.
+// Who and what every picture shows: the child, the adults, the other children, and the places. Each has a card with the
+// picture that the others are drawn from, and a page of its own.
 
 import type { Child as Node } from "hono/jsx";
 import { PROPOSALS } from "../../generate/harness.ts";
 import { type Text, t } from "../../i18n.ts";
-import type { KeptPlace } from "../../recipe/places.ts";
-import type { Character, Child, Relative, Role } from "../../recipe/recipes.ts";
+import type { Character, Child, Role } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
@@ -17,34 +16,110 @@ import { type BatchView, NoPicture, Paused } from "./review.tsx";
 /** An adult of the family, or another child: the segment of their addresses. */
 export const ROLE_PATH = { adult: "adults", sibling: "siblings" } as const satisfies Record<Role, string>;
 
-/** One person or one place: who, what they look like, and the way to change it. */
-function Entry({
-	name,
-	description,
-	href,
-	language,
-	icon,
-}: {
+/** Someone of the family or a place, with its picture and the last ones proposed for it, when there are some. */
+export type Pictured = {
+	id: number;
 	name: string;
 	description: string;
-	href: string | undefined;
+	shown: Shown | undefined;
+	draftId: number | undefined;
+};
+
+/** What the pages say of the picture of a person, the child too, and of that of a place. */
+const PICTURE_TEXT = {
+	person: {
+		draw: "childDraw",
+		more: "portraitAgain",
+		pick: "portraitsTitle",
+		others: "pastPortraits",
+		choose: "portraitChoose",
+		keep: "portraitKeep",
+		mayDiffer: "portraitTitle",
+	},
+	place: {
+		draw: "placeDraw",
+		more: "drawMore",
+		pick: "pictureChoose",
+		others: "pastPictures",
+		choose: "keepThis",
+		keep: "keepCard",
+		mayDiffer: "pictureTitle",
+	},
+} as const satisfies Record<"person" | "place", Record<string, Text>>;
+type Pictures = keyof typeof PICTURE_TEXT;
+
+/** Of someone who stands whole in the middle of their portrait, what one knows them by in a small one. */
+const BUST = { x: 0.25, y: 0.02, size: 0.5 };
+
+/** One person or one place: its picture, what they look like, and the way to change it, or to give it a picture. */
+function Entry({
+	of,
+	one: { name, description, shown, draftId },
+	path,
+	owner,
+	canDraw,
+	language,
+}: {
+	of: Pictures;
+	one: Pictured;
+	path: string;
+	owner: boolean;
+	/** Whether its picture may be drawn. */
+	canDraw: boolean;
 	language: Language;
-	icon: "character" | "place";
 }) {
+	const { draw, pick } = PICTURE_TEXT[of];
 	return (
 		<article class="entry">
-			<span class="entry-mark">
-				<Icon name={icon} class="size-5" />
-			</span>
-			<div class="min-w-0 flex-1">
-				<h3 class="font-semibold">{name}</h3>
-				<p class="text-sm text-muted-foreground">{description}</p>
-			</div>
-			{href !== undefined && (
-				<a class="btn" data-variant="outline" data-size="sm" href={href} aria-label={t(language, "changeOf", { name })}>
-					{t(language, "change")}
-				</a>
+			{shown === undefined ? (
+				<span class="entry-mark">
+					<Icon name={of === "place" ? "place" : "character"} class="size-7" />
+				</span>
+			) : (
+				<PictureView
+					shown={of === "person" ? { ...shown, crop: BUST } : shown}
+					label={name}
+					from="/studio"
+					class="entry-picture"
+				/>
 			)}
+			<div class="grid min-w-0 flex-1 gap-3">
+				<div>
+					<h3 class="font-semibold">{name}</h3>
+					<p class="text-sm text-muted-foreground">{description}</p>
+				</div>
+				{owner && (
+					<div class="flex flex-wrap gap-2">
+						<a
+							class="btn"
+							data-variant="outline"
+							data-size="sm"
+							href={path}
+							aria-label={t(language, "changeOf", { name })}
+						>
+							{t(language, "change")}
+						</a>
+						{shown === undefined && draftId !== undefined && (
+							<a class="btn" data-size="sm" href={`/studio/drafts/${draftId}`}>
+								{t(language, pick)}
+							</a>
+						)}
+						{shown === undefined && draftId === undefined && canDraw && (
+							<button
+								class="btn"
+								data-variant="outline"
+								data-size="sm"
+								type="button"
+								hx-post={`${path}/pictures`}
+								hx-disabled-elt="this"
+							>
+								<Icon name="ideas" />
+								{t(language, draw, { count: PROPOSALS })}
+							</button>
+						)}
+					</div>
+				)}
+			</div>
 		</article>
 	);
 }
@@ -82,12 +157,17 @@ export function FamilyPage({
 	frame,
 	character,
 	portrait,
+	people,
+	canDraw,
 	outdated,
 	earlier,
 }: {
 	frame: Frame;
 	character: Character;
 	portrait: Shown | undefined;
+	people: Record<Role, readonly Pictured[]>;
+	/** Whether the pictures of the adults and of the other children may be drawn. */
+	canDraw: boolean;
 	/** How many cards still show the family as it was. */
 	outdated: number;
 	earlier: readonly EarlierChild[];
@@ -99,12 +179,13 @@ export function FamilyPage({
 			title={t(language, title)}
 			add={owner ? { href: `/studio/family/${ROLE_PATH[role]}/new`, label: t(language, add) } : undefined}
 		>
-			{character[`${role}s`].map(({ id, name, description: looks }) => (
+			{people[role].map((one) => (
 				<Entry
-					name={name}
-					description={looks}
-					icon="character"
-					href={owner ? `/studio/family/${ROLE_PATH[role]}/${id}` : undefined}
+					of="person"
+					one={one}
+					path={`/studio/family/${ROLE_PATH[role]}/${one.id}`}
+					owner={owner}
+					canDraw={canDraw}
 					language={language}
 				/>
 			))}
@@ -201,6 +282,37 @@ export function OutdatedNotice({ count, language }: { count: number; language: L
 	);
 }
 
+/** The picture of whom or of what a page changes, and the way to the others proposed for it. */
+function ItsPicture({
+	of,
+	one: { name, shown, draftId },
+	language,
+}: {
+	of: Pictures;
+	one: Pictured;
+	language: Language;
+}) {
+	return (
+		(shown !== undefined || draftId !== undefined) && (
+			<div class="mb-8 flex flex-wrap items-end gap-4">
+				{shown !== undefined && (
+					<PictureView
+						shown={shown}
+						label={name}
+						from="/studio"
+						class="aspect-square w-56 rounded-xl bg-card shadow-xs"
+					/>
+				)}
+				{draftId !== undefined && (
+					<a class="btn" data-variant="outline" href={`/studio/drafts/${draftId}`}>
+						{t(language, PICTURE_TEXT[of][shown === undefined ? "pick" : "others"])}
+					</a>
+				)}
+			</div>
+		)
+	);
+}
+
 /** A page with one form: what it changes, one button that saves, and one that leaves things as they were. */
 function EditPage({
 	frame,
@@ -209,6 +321,7 @@ function EditPage({
 	back,
 	path,
 	save,
+	picture,
 	remove,
 	children,
 }: {
@@ -218,6 +331,8 @@ function EditPage({
 	back: { href: string; label: string };
 	path: string;
 	save: string;
+	/** What is changed, when it has a picture that the others are drawn from, and whether one may be drawn. */
+	picture?: { of: Pictures; one: Pictured | undefined; canDraw: boolean };
 	/** The name of whom or what one may take away, and where that is asked. */
 	remove?: { name: string; path: string } | undefined;
 	children: Node;
@@ -227,6 +342,7 @@ function EditPage({
 		<Studio frame={frame} title={title} at={at}>
 			<div class="max-w-2xl">
 				<Heading title={title} back={back} />
+				{picture?.one !== undefined && <ItsPicture of={picture.of} one={picture.one} language={language} />}
 				<CheckedForm
 					path={path}
 					class="gap-8"
@@ -234,6 +350,14 @@ function EditPage({
 					save={save}
 					more={
 						<>
+							{picture?.canDraw === true && (
+								<button class="btn" data-variant="outline" type="submit" name="portrait" value="new" data-other>
+									<Icon name="ideas" />
+									{t(language, PICTURE_TEXT[picture.of][picture.one?.shown === undefined ? "draw" : "more"], {
+										count: PROPOSALS,
+									})}
+								</button>
+							)}
 							<a class="btn" data-variant="outline" href={back.href}>
 								{t(language, "cancel")}
 							</a>
@@ -300,13 +424,16 @@ export function PersonPage({
 	who: role,
 	person,
 	removable,
+	canDraw,
 	assistant,
 }: {
 	frame: Frame;
 	who: Role;
-	person: Relative | undefined;
+	person: Pictured | undefined;
 	/** The last adult stays: a child is seldom alone. */
 	removable: boolean;
+	/** Whether their portrait may be drawn. */
+	canDraw: boolean;
 	assistant: boolean;
 }) {
 	const { language } = frame;
@@ -319,6 +446,7 @@ export function PersonPage({
 			back={toFamily(language)}
 			path={path}
 			save={t(language, "save")}
+			picture={{ of: "person", one: person, canDraw }}
 			remove={person !== undefined && removable ? { name: person.name, path: `${path}/remove` } : undefined}
 		>
 			<PersonFields who={role} person={person} assistant={assistant} language={language} />
@@ -329,10 +457,13 @@ export function PersonPage({
 export function PlacesPage({
 	frame,
 	places,
+	canDraw,
 	outdated,
 }: {
 	frame: Frame;
-	places: readonly KeptPlace[];
+	places: readonly Pictured[];
+	/** Whether their pictures may be drawn. */
+	canDraw: boolean;
 	/** How many cards still show the family, or a place, as it was. */
 	outdated: number;
 }) {
@@ -356,12 +487,13 @@ export function PlacesPage({
 				<p class="py-16 text-center text-muted-foreground">{t(language, "placesNone")}</p>
 			) : (
 				<div class="grid gap-3 sm:grid-cols-2">
-					{places.map(({ id, name, description }) => (
+					{places.map((place) => (
 						<Entry
-							name={name}
-							description={description}
-							icon="place"
-							href={owner ? `/studio/places/${id}` : undefined}
+							of="place"
+							one={place}
+							path={`/studio/places/${place.id}`}
+							owner={owner}
+							canDraw={canDraw}
 							language={language}
 						/>
 					))}
@@ -374,10 +506,13 @@ export function PlacesPage({
 export function PlacePage({
 	frame,
 	place,
+	canDraw,
 	assistant,
 }: {
 	frame: Frame;
-	place: KeptPlace | undefined;
+	place: Pictured | undefined;
+	/** Whether its picture may be drawn. */
+	canDraw: boolean;
 	assistant: boolean;
 }) {
 	const { language } = frame;
@@ -390,6 +525,7 @@ export function PlacePage({
 			back={{ href: "/studio/places", label: t(language, "places") }}
 			path={path}
 			save={t(language, "save")}
+			picture={{ of: "place", one: place, canDraw }}
 			remove={place && { name: place.name, path: `${path}/remove` }}
 		>
 			<PlaceFields place={place} assistant={assistant} language={language} />
@@ -397,36 +533,52 @@ export function PlacePage({
 	);
 }
 
-/** What changes with another look: the portrait that every picture is drawn from. */
-export function PortraitChoice({ canDraw, language }: { canDraw: boolean; language: Language }) {
+/** What changes with another look: the picture that all the others are drawn from. */
+export function PortraitChoice({
+	of = "person",
+	canDraw,
+	language,
+}: {
+	of?: Pictures;
+	canDraw: boolean;
+	language: Language;
+}) {
+	const { mayDiffer, draw, keep } = PICTURE_TEXT[of];
 	return (
 		<div class="advice">
 			{/* It takes the place of the remarks, which were read by then. */}
 			<input type="hidden" name="checked" value="1" />
-			<p class="font-medium">{t(language, "portraitTitle")}</p>
+			<p class="font-medium">{t(language, mayDiffer)}</p>
 			<div class="flex flex-wrap gap-2">
 				{canDraw && (
 					<button class="btn" type="submit" name="portrait" value="new">
-						{t(language, "childDraw", { count: PROPOSALS })}
+						{t(language, draw, { count: PROPOSALS })}
 					</button>
 				)}
 				<button class="btn" data-variant="outline" type="submit" name="portrait" value="keep">
-					{t(language, "portraitKeep")}
+					{t(language, keep)}
 				</button>
 			</div>
 		</div>
 	);
 }
 
-/** The portraits of a new child, each in its place from the start. It asks for itself again until all are there. */
+/** Whose pictures a draft proposes, when it is not the child: whom or what, and the picture they have today. */
+export type Proposed = { of: Pictures; name: string; shown: Shown | undefined };
+const backTo = (of: Pictures, language: Language) =>
+	of === "place" ? { href: "/studio/places", label: t(language, "places") } : toFamily(language);
+
+/** The proposals of a draft, each in its place from the start. It asks for itself again until all are there. */
 export function Portraits({
 	draftId,
+	about,
 	view,
 	version,
 	limit,
 	language,
 }: {
 	draftId: number;
+	about: Proposed | undefined;
 	view: BatchView;
 	version: string;
 	/** The daily limit, which a paused batch may name. */
@@ -437,6 +589,14 @@ export function Portraits({
 	const running = batch.state === "running";
 	const drawn = [...candidates].sort((a, b) => a.place - b.place);
 	const slots = Array.from({ length: Math.max(batch.wanted, drawn.length) }, (_, index) => drawn[index]);
+	const { of = "person", name = t(language, "portrait"), shown: now } = about ?? {};
+	const { choose, keep, more } = PICTURE_TEXT[of];
+	const isAmong = slots.some((candidate) => candidate?.pictureId === now?.pictureId);
+	const Keep = () => (
+		<a class="btn text-center" data-variant="outline" href={backTo(of, language).href}>
+			{t(language, keep)}
+		</a>
+	);
 	return (
 		<div
 			id="proposals"
@@ -447,7 +607,7 @@ export function Portraits({
 			hx-swap={running ? "outerHTML" : undefined}
 		>
 			<Paused batch={batch} limit={limit} language={language} />
-			<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			<div class={`grid grid-cols-2 gap-4 ${now === undefined || isAmong ? "lg:grid-cols-4" : "lg:grid-cols-5"}`}>
 				{slots.map((candidate) =>
 					candidate?.shown === undefined ? (
 						<div class="tile">
@@ -455,19 +615,30 @@ export function Portraits({
 						</div>
 					) : (
 						<div class="tile grid content-start gap-2">
-							<PictureView shown={candidate.shown} label={t(language, "portrait")} from="/studio" />
-							<button
-								class="btn w-full"
-								type="button"
-								disabled={candidate.state !== "ready"}
-								hx-post={`/studio/drafts/${draftId}/choose`}
-								hx-vals={JSON.stringify({ candidate: candidate.id })}
-								hx-disabled-elt="this"
-							>
-								{t(language, candidate.state === "ready" ? "portraitChoose" : "stepChecking")}
-							</button>
+							<PictureView shown={candidate.shown} label={name} from="/studio" />
+							{now !== undefined && candidate.pictureId === now.pictureId ? (
+								<Keep />
+							) : (
+								<button
+									class="btn"
+									type="button"
+									disabled={candidate.state !== "ready"}
+									hx-post={`/studio/drafts/${draftId}/choose`}
+									hx-vals={JSON.stringify({ candidate: candidate.id })}
+									hx-disabled-elt="this"
+								>
+									{t(language, candidate.state === "ready" ? choose : "stepChecking")}
+								</button>
+							)}
 						</div>
 					),
+				)}
+				{/* The one they have, to compare with. */}
+				{now !== undefined && !isAmong && (
+					<div class="tile grid content-start gap-2">
+						<PictureView shown={now} label={name} from="/studio" />
+						<Keep />
+					</div>
 				)}
 			</div>
 			{!running && (
@@ -479,19 +650,29 @@ export function Portraits({
 					hx-disabled-elt="this"
 				>
 					<Icon name="redraw" />
-					{t(language, "portraitAgain", { count: batch.wanted })}
+					{t(language, more, { count: batch.wanted })}
 				</button>
 			)}
 		</div>
 	);
 }
 
-/** Where one of the portraits of a new child is chosen, once the family is set. */
-export function PortraitPage({ frame, children }: { frame: Frame; children: Node }) {
+/** Where one of the proposals of a draft is chosen, once the family is set. */
+export function PortraitPage({
+	frame,
+	about,
+	children,
+}: {
+	frame: Frame;
+	about: Proposed | undefined;
+	children: Node;
+}) {
 	const { language } = frame;
+	const { of = "person", name } = about ?? {};
+	const title = t(language, PICTURE_TEXT[of].pick);
 	return (
-		<Studio frame={frame} title={t(language, "portraitsTitle")} at="/studio/family">
-			<Heading title={t(language, "portraitsTitle")} back={toFamily(language)} />
+		<Studio frame={frame} title={title} at="/studio/family">
+			<Heading title={title} text={name} back={backTo(of, language)} />
 			{children}
 		</Studio>
 	);

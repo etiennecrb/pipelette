@@ -568,7 +568,7 @@ export function CheckedForm({
 	path: string;
 	/** What the button that saves says. */
 	save: Child;
-	/** What else is beside that button. */
+	/** What else is beside that button. Another one that sends the form has `data-other`. */
 	more?: Child;
 	/** Whether a file may go with it. */
 	upload?: boolean;
@@ -581,7 +581,7 @@ export function CheckedForm({
 			hx-post={path}
 			hx-encoding={upload ? "multipart/form-data" : undefined}
 			hx-target="find [data-check]"
-			hx-disabled-elt="find [data-main]"
+			hx-disabled-elt="find [data-main], find [data-other]"
 			data-guard
 		>
 			{children}

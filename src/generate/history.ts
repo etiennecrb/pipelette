@@ -2,7 +2,7 @@
 // for better. Nothing here is deleted by the app, but a child who was not fully dressed, whose place stays.
 
 import type { Database } from "../db/database.ts";
-import { type Candidate, CLOSED, drawnCandidate, drawnCandidates } from "./batches.ts";
+import { type About, type Candidate, CLOSED, drawnCandidate, drawnCandidates } from "./batches.ts";
 import { type Defect, defectsOf } from "./checks.ts";
 
 /**
@@ -17,16 +17,26 @@ export type Past = Candidate & {
 	outcome: Outcome;
 	/** What a person rejected it for, or else what the reviewer flagged. */
 	defects: readonly Defect[];
-	/** What was asked for, or `undefined` for a character's proposal, which has its draft. */
+	/** What was asked for, or `undefined` for a proposal, which has its draft. */
 	concept: { id: number; label: string } | undefined;
 	draftId: number | null;
+	/** Whom of the family, or which place, a proposal shows, when it is not the child. */
+	about: Pick<About, "subject" | "name"> | undefined;
 };
 
-type Origin = { conceptId: number | null; label: string | null; draftId: number | null; settled: number };
+type Origin = {
+	conceptId: number | null;
+	label: string | null;
+	draftId: number | null;
+	subject: About["subject"] | null;
+	name: string | null;
+	settled: number;
+};
 
 /** Where the pictures of a batch come from. It is settled once a person is done with it. */
-const ORIGIN = `SELECT batches.id, concept_id AS conceptId, concepts.label, draft_id AS draftId, ${CLOSED} AS settled
-	FROM batches LEFT JOIN concepts ON concepts.id = batches.concept_id`;
+const ORIGIN = `SELECT batches.id, concept_id AS conceptId, concepts.label, draft_id AS draftId, subject, drafts.name,
+		${CLOSED} AS settled
+	FROM batches LEFT JOIN concepts ON concepts.id = batches.concept_id LEFT JOIN drafts ON drafts.id = batches.draft_id`;
 
 function outcomeOf({ state, decision, replaced }: Candidate, settled: boolean): Outcome {
 	if (state === "deleted") {
@@ -41,12 +51,13 @@ function outcomeOf({ state, decision, replaced }: Candidate, settled: boolean): 
 	return settled ? "passed" : "waiting";
 }
 
-const past = (candidate: Candidate, { conceptId, label, draftId, settled }: Origin): Past => ({
+const past = (candidate: Candidate, { conceptId, label, draftId, subject, name, settled }: Origin): Past => ({
 	...candidate,
 	outcome: outcomeOf(candidate, settled === 1),
 	defects: candidate.reason === null ? defectsOf(candidate.checks) : [candidate.reason],
 	concept: conceptId === null || label === null ? undefined : { id: conceptId, label },
 	draftId,
+	about: subject === null || name === null ? undefined : { subject, name },
 });
 
 /** Every picture drawn, the latest first. */

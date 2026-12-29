@@ -46,8 +46,9 @@ export type Character = Child & {
 /**
  * Someone of the family, who looks the same in every picture: `description` is in any language, clothes included. The
  * name is the family's own word: it only chooses who is there, and is not sent. A scene has the number, which stays.
+ * `pictureId` is the picture of them that the others are drawn from, once one was chosen.
  */
-export type Relative = { id: number; name: string; description: string };
+export type Relative = { id: number; name: string; description: string; pictureId?: number | undefined };
 export type Family = Pick<Character, "adults" | "siblings">;
 export const ROLES = ["adult", "sibling"] as const;
 export type Role = (typeof ROLES)[number];
@@ -99,10 +100,11 @@ export function recipes(db: Database): Recipe[] {
 
 /** `given` with each text on one line, or a refusal: of no adult at all, or of anyone without a name or a look. */
 export function relativesOf(role: Role, given: readonly Relative[]): Relative[] {
-	const kept = given.map(({ id, name, description }) => ({
+	const kept = given.map(({ id, name, description, pictureId }) => ({
 		id,
 		name: onOneLine(name),
 		description: onOneLine(description),
+		...(pictureId !== undefined && { pictureId }),
 	}));
 	const said = kept.every(
 		({ name, description }) =>

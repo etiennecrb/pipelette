@@ -169,9 +169,18 @@ function said({ remarks, advice }: Found, language: Language): [field: string, t
 
 /**
  * What to look at before a description is used, with what the assistant would write. The person has the last word: the
- * form is used as it is when it is sent again.
+ * form is used as it is when it is sent again. `portrait` is the button they sent it with, when that one also asked for
+ * new pictures: only the button that goes on says it again, since the others cost nothing.
  */
-export function Checked({ found, language }: { found: readonly Found[]; language: Language }) {
+export function Checked({
+	found,
+	portrait = "",
+	language,
+}: {
+	found: readonly Found[];
+	portrait?: string;
+	language: Language;
+}) {
 	const lines = found.flatMap((one) => said(one, language).map(([field, text]) => ({ field, text, ...one })));
 	return (
 		<div class="advice" data-tone="attention" data-checked>
@@ -206,7 +215,13 @@ export function Checked({ found, language }: { found: readonly Found[]; language
 					</li>
 				))}
 			</ul>
-			<button class="btn w-fit" data-variant="outline" type="submit">
+			<button
+				class="btn w-fit"
+				data-variant="outline"
+				type="submit"
+				name={portrait === "" ? undefined : "portrait"}
+				value={portrait === "" ? undefined : portrait}
+			>
 				{t(language, "checkSkip")}
 			</button>
 		</div>

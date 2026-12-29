@@ -6,7 +6,15 @@ import { activeCard, addCard, keepConcept, renameCard } from "../src/bank/bank.t
 import { keepPicture, pictureOf } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import type { Database } from "../src/db/database.ts";
-import { approve, batchOf, candidatesOf, currentScene, keepScene } from "../src/generate/batches.ts";
+import {
+	approve,
+	batchOf,
+	candidatesOf,
+	chooseProposal,
+	currentScene,
+	draftBatches,
+	keepScene,
+} from "../src/generate/batches.ts";
 import { adultInsteadOf, originOf, outdatedCards, starterFits } from "../src/generate/likeness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import {
@@ -322,4 +330,98 @@ test("a card with a child who left is out of date only while another may take th
 	assert.deepEqual(labels(db), ["jouer"]);
 	change(db, { siblings: [] });
 	assert.deepEqual(labels(db), [], "nobody would be drawn there who is of the family");
+});
+
+test("a card is out of date once another picture of who is in it, or of where, is chosen than the one it was drawn from", async () => {
+	const park = { name: "parc", description: "a park, with a red slide" };
+	const write = writer({ scene: "The child runs in {place} after {adult}.", place: park });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const card = async (label: string) => {
+		const id = harness.order({ label, by: BY, wanted: 1, company: { adult: [1] } });
+		await harness.settled(id);
+		approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+		return batchOf(db, id)?.conceptId ?? 0;
+	};
+	/** Has pictures of someone or of the place proposed, and chooses one. */
+	const portray = async (subject: "adult" | "sibling" | "place", id: number) => {
+		const draftId = harness.portray(subject, id, BY);
+		await harness.idle();
+		const [batch] = draftBatches(db, draftId);
+		chooseProposal(db, draftId, candidatesOf(db, batch?.id ?? 0)[0]?.id ?? 0, BY);
+	};
+	await card("courir");
+	const place = places(db)[0]?.id ?? 0;
+	await portray("adult", 1);
+	await portray("place", place);
+	assert.deepEqual(labels(db), [], "a first picture shows the same words");
+	const chase = await card("attraper");
+	await portray("adult", 2);
+	await portray("sibling", 1);
+	assert.deepEqual(labels(db), [], "they are not in it");
+	await portray("adult", 1);
+	assert.deepEqual(labels(db), ["attraper"]);
+
+	const again = harness.restage(chase, BY);
+	await harness.settled(again);
+	assert.deepEqual(labels(db), [], "the new one waits");
+	approve(db, candidatesOf(db, again)[0]?.id ?? 0, { by: BY, replace: true }, "fr");
+	assert.deepEqual(labels(db), []);
+	await portray("place", place);
+	assert.deepEqual(labels(db), ["attraper"], "and another place is another place");
+});
+
+test("a picture that waits is out of date too once its place has changed, and not for someone who is not in it", async () => {
+	const park = { name: "parc", description: "a park, with a red slide" };
+	const write = writer({ scene: "The child runs in {place} after {adult}.", place: park });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const first = harness.order({ label: "courir", by: BY, wanted: 1, company: { adult: [1] } });
+	await harness.settled(first);
+	approve(db, candidatesOf(db, first)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	const [conceptId, id] = [batchOf(db, first)?.conceptId ?? 0, places(db)[0]?.id ?? 0];
+	const again = async () => {
+		const batch = harness.restage(conceptId, BY);
+		assert.deepEqual(labels(db), [], "it is being drawn");
+		await harness.settled(batch);
+		return labels(db);
+	};
+	/** Has pictures of the place proposed, and chooses one. */
+	const portray = async () => {
+		const draftId = harness.portray("place", id, BY);
+		await harness.idle();
+		const [batch] = draftBatches(db, draftId);
+		chooseProposal(db, draftId, candidatesOf(db, batch?.id ?? 0)[0]?.id ?? 0, BY);
+	};
+	changePlace(db, id, { name: "parc", description: "a park, with a blue slide" });
+	assert.deepEqual(labels(db), ["courir"]);
+	assert.deepEqual(await again(), []);
+	changePlace(db, id, { name: "parc", description: "a park, with a green slide" });
+	assert.deepEqual(labels(db), ["courir"], "the one that waits has the blue slide");
+	await portray();
+	assert.deepEqual(await again(), []);
+	await portray();
+	assert.deepEqual(labels(db), ["courir"], "it was drawn from another picture of the place");
+	assert.deepEqual(await again(), []);
+	const { adults } = currentRecipe(db)?.character ?? assert.fail();
+	change(db, { adults: adults.map((one) => (one.id === 2 ? { ...one, description: "red hair" } : one)) });
+	assert.deepEqual(labels(db), []);
+});
+
+test("a picture that waits is not asked for once more when someone in it gets a first picture meanwhile", async () => {
+	const write = writer({ scene: "The child runs after {adult}." });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const id = harness.order({ label: "courir", by: BY, wanted: 1, company: { adult: [1] } });
+	await harness.settled(id);
+	approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	const { adults } = currentRecipe(db)?.character ?? assert.fail();
+	const [grandma = assert.fail(), ...others] = adults;
+	const changed = { ...grandma, description: "a woman with a blue dress" };
+	change(db, { adults: [changed, ...others] });
+	assert.deepEqual(labels(db), ["courir"]);
+	await harness.settled(harness.restage(batchOf(db, id)?.conceptId ?? 0, BY));
+	assert.deepEqual(labels(db), []);
+	const pictureId = keepPicture(db, "generated", jpeg());
+	change(db, { adults: [{ ...changed, pictureId }, ...others] });
+	assert.deepEqual(labels(db), [], "drawn from the same words");
+	change(db, { adults: [{ ...changed, description: "red hair", pictureId }, ...others] });
+	assert.deepEqual(labels(db), ["courir"]);
 });

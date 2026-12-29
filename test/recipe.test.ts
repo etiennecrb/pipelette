@@ -20,7 +20,10 @@ import {
 	fillScene,
 	fixPrompt,
 	inOrder,
+	peopleIn,
 	picturePrompt,
+	placePrompt,
+	relativePrompt,
 	sceneOf,
 	wordsFor,
 } from "../src/recipe/prompt.ts";
@@ -504,6 +507,65 @@ test("a request names each picture by its place among those that go with it, whi
 		check(characterPrompt(character, recipe.style, { drawing: photo, style }), { drawing: photo, style });
 	}
 	assert.doesNotMatch(fixPrompt(recipe, sceneOf("x", "The child waves.", true), {}), /same book/);
+});
+
+test("the family and the place are named after those that show them, and only a place's own picture shows it whole", () => {
+	const scene = sceneOf(
+		"jouer",
+		"In a yellow room, {adult_2} and {sibling_1} sit with the child, beside {adult_1}.",
+		true,
+	);
+	const family = new Map([
+		["adult_2", 3],
+		["sibling_1", 4],
+	]);
+	assert.deepEqual(inOrder({ style: 6, place: 5, family, portrait: 2, model: 1 }), [1, 2, 3, 4, 5, 6]);
+	const sent = { model: "place", family: [...family.keys()], place: true, style: true } as const;
+	const prompt = picturePrompt(recipe, scene, "action", sent);
+	assert.match(prompt, /the child of the second picture, the reference/);
+	assert.match(prompt, /the first adult is the one of the third picture and the other child is the one of the fourth/);
+	assert.doesNotMatch(prompt, /second adult is the one/, "whoever has no picture is only described");
+	assert.match(prompt, /the place of the scene is the one of the fifth picture.*show only those the scene names/);
+	assert.match(prompt, /The place is still the one of the fifth picture: only the way it is drawn comes from the last/);
+	assert.doesNotMatch(prompt, /{|}/);
+	const whole = picturePrompt(recipe, sceneOf("salon", "A yellow room.", false), "place", { place: true });
+	assert.match(whole, /the place of the scene is the one of the attached picture/);
+	assert.doesNotMatch(whole, /show only those the scene names|Family:/);
+});
+
+test("each word of a scene is someone of the family, and an adult who left gives their place to another", () => {
+	const [grandma, uncle] = ADULTS;
+	const [brother] = SIBLINGS;
+	const people = (scene: string, now = character) => [...peopleIn(scene, now)];
+	assert.deepEqual(people("{Adult_2} holds {sibling_1}, and {adult_2} smiles at {adult_1}."), [
+		["adult_2", uncle],
+		["adult_1", grandma],
+		["sibling_1", brother],
+	]);
+	assert.deepEqual(people("{Adult} waves."), [["adult", grandma]]);
+	assert.deepEqual(people("{Adult_1} and {adult_9} wave."), [
+		["adult_1", grandma],
+		["adult_9", uncle],
+	]);
+	assert.deepEqual(people("{Sibling_9} waves."), [], "another child is another one");
+	assert.deepEqual(people("The child waves."), []);
+});
+
+test("the picture of someone, or of a place, is asked for alone and whole, dressed or with nobody", () => {
+	const [uncle, brother] = [ADULTS[1]?.description ?? "", SIBLINGS[0]?.description ?? ""];
+	const adult = relativePrompt("adult", uncle, style, { model: true, style: true });
+	assert.ok(adult.includes(`Adult: ${uncle}. An invented adult, who looks like no real person.`));
+	assert.match(adult, /The first picture is a page of the same book where this adult is with the main character/);
+	assert.match(adult, /The last picture is another page of the same book, for the style alone/);
+	assert.match(adult, /The adult is fully dressed/);
+	const child = relativePrompt("sibling", brother, style);
+	assert.match(child, /the true body of a child of that age.*The child is fully dressed|The child is fully dressed.*/s);
+	assert.doesNotMatch(child, /adult|same book/);
+	const place = placePrompt("a kitchen, with a red table", style, { style: true });
+	assert.match(place, /Scene: a kitchen, with a red table\. The place is empty/);
+	assert.match(place, /There is nobody in the picture/);
+	assert.match(place, /The attached picture is another page of the same book/);
+	assert.doesNotMatch(place, /The child/);
 });
 
 test("a body has the proportions of its age, and is whole unless the scene or the picture it is drawn from says so", () => {

@@ -636,6 +636,20 @@ async function pagesOfAPhone() {
 	await page.setViewportSize(WIDTHS.desktop);
 }
 
+/** Has pictures of whoever or whatever `name` says created, and chooses the first, which its entry then shows. */
+async function portray(name, { create, choose }, shot) {
+	const entry = page.locator(".entry", { hasText: name });
+	const from = page.url();
+	await entry.getByRole("button", { name: create }).click();
+	await page.waitForURL("**/studio/drafts/*");
+	await page.locator("#proposals:not([aria-busy])").waitFor();
+	await shoot(shot);
+	await button(choose).first().click();
+	await page.waitForURL(from);
+	await entry.locator(".entry-picture").waitFor();
+	assert.equal(await entry.getByRole("button", { name: create }).count(), 0);
+}
+
 /** Someone changes: the cards that show them are drawn again, and stay until a person has chosen. */
 async function family() {
 	await page.goto("/studio/family");
@@ -646,12 +660,14 @@ async function family() {
 	await shoot("15-person");
 	await button("Enregistrer").click();
 	await page.waitForURL("**/studio/family");
+	await portray(looks, { create: "Créer 4 portraits", choose: "Choisir ce portrait" }, "15-portraits");
 	await shoot("16-family");
 	await page.goto("/studio/places/new");
 	await page.getByLabel("Nom", { exact: true }).fill("Jardin");
 	await page.getByLabel("Description").fill("un jardin avec une clôture blanche et un grand pommier vert");
 	await button("Enregistrer").click();
 	await page.waitForURL("**/studio/places");
+	await portray("Jardin", { create: "Créer 4 images", choose: "Choisir cette image" }, "16-place-pictures");
 	await shoot("17-places");
 
 	await page.goto("/studio/family/child");

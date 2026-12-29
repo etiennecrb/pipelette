@@ -27,7 +27,7 @@ npm run evals:writer -- --keep
 
 `--keep` writes the result in `measured.json`, once the whole eval was asked and passes. Commit it with the change that it measures. A change that does not pass is not finished: the bars hold what works already. One is lowered only for a reason, written here.
 
-**What no eval tries is not held:** what puts right a fault that a person ticked, the portrait of a new child, and the words that describe someone or find the words of a card. Look at what a change to these gives, by hand.
+**What no eval tries is not held:** what puts right a fault that a person ticked, the portrait of a new child, the pictures of the family and of its places, with what a request says of them, and the words that describe someone or find the words of a card. Look at what a change to these gives, by hand.
 
 ### Add what goes wrong at home
 
@@ -205,9 +205,16 @@ Without `REVIEWER`, nothing is flagged, drawn again or scored. With no provider 
 
 **Muse was tried this way on 2026-12-29**: the four parts, 27 pictures by `muse-image-2.0`, for $0.33. The style and the child were the same in all, the background white at the four corners, and nobody was cut off. "tu as peur" showed a flat dark rectangle, more a blackboard than a door: the writer is now told of a half-open door with its handle, and it was a door 3 times out of 3.
 
+**Their own pictures keep the people and the places the same.** On the same day, `muse-image-2.0` drew a made-up mother, father, little sister and living room, each alone, then five scenes: with words alone, and with those pictures, up to five of them in a request. From words alone the father, "a bald man with round glasses", was an old man with a ring of white hair in the three scenes he is in, and the mother's dress was another green each time. With the pictures, everyone kept their face, their hair and their clothes, and the room its sofa, its lamp and its rug. The child, the style and the composition stayed as good. Two faults of the first wording are gone:
+
+- The mother stood behind the bicycle as straight as in her portrait, 3 times of 3. She now bends over the child, 3 times of 3.
+- The hug had the rest of the living room around it. It now has only what the scene names.
+
+That was 24 pictures, for $0.24. Then the app's own harness drew it all as a family would: four portraits of the mother who comes with the app, from a page that shows her, four pictures of a kitchen described in French, and with one of each, a cake, a soup with the little sister, the hens at the farm, whose picture was the one of its card, and a hug. The four portraits are the woman of that page, alone and whole. She is the same in the four scenes, the kitchen in the two that happen there, and the barn is the one of the card. The reviewer flagged none of the eight proposals, and one scene, which was drawn again. Four proposals took 12 seconds, and a scene drawn once half a minute. The 13 pictures cost $0.16, all included.
+
 **One model picture does as well as three.** 18 pictures compared what to send for the style: three pictures of the starter with its child in them, or the portrait and one page with nobody. There was no difference to see, so the app sends the one page, which cannot lend its face to another child.
 
-**What this does not say.** The scored pictures were drawn once each, by one model. The style and the page that goes with it were not tried on Gemini, nor were several pictures in one request on OpenAI's own API.
+**What this does not say.** The scored pictures were drawn once each, by one model. The style, the page that goes with it and the pictures of the family were not tried on Gemini, nor were several pictures in one request on OpenAI's own API.
 
 ## The framings
 
