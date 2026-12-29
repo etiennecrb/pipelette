@@ -68,6 +68,8 @@ What changes from one concept to the next is only the scene. What it is about de
 - **A place is shown from the inside**, where the child lives it: a classroom says school, and its front could be anything. A house, or a small shop whose window says it all, is seen from the street.
 - **A place shows one or two signs that only it has**, large: the whiteboard of a school, the open scissors of a hairdresser. The writer names them before it writes the scene.
 
+**A body has the proportions of its age, and is whole.** One model drew large heads on short bodies, and cut an adult's head off. The request says how a body is made and that nobody in front is cut, unless the scene asks for a closer view, such as from the waist up for brushing teeth. It asks for a narrow margin: with a generous one, the child came out small. This is in the request itself and not in the rules, which a recipe version keeps as they were.
+
 The prompt and the reviewer follow the same split: a rule that the child is large, meant for actions, once turned each place into a portrait.
 
 **The writer starts from framings that worked**, in `src/generate/framings.ts`: a pose, an angle and a distance, each with a scene to copy. A model that finds a new pose each time finds many that are drawn badly. One is added only for pictures that a person looked at: see [evals/README.md](evals/README.md#the-framings).
