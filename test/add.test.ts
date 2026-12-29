@@ -4,9 +4,9 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activeCards, archiveCard, conceptOf } from "../src/bank/bank.ts";
-import { openBatches, toReview } from "../src/generate/batches.ts";
+import { candidatesOf, openBatches, toReview } from "../src/generate/batches.ts";
 import { silence } from "../src/live/recording.ts";
-import { starterFamily } from "../src/recipe/recipes.ts";
+import { starterConcepts, starterFamily } from "../src/recipe/recipes.ts";
 import type { Send } from "../src/shared/request.ts";
 import { start, told, WRITE } from "./studio.ts";
 
@@ -20,6 +20,21 @@ const valuesOf = (html: string, name: string) =>
 		([input]) => / value="([^"]*)"/.exec(input)?.[1] ?? "",
 	);
 
+/** Whom and where one chose in each row, by the names of the fields. What the words say is sent by the words alone. */
+const chosenIn = (html: string): Record<string, string[]> =>
+	Object.fromEntries([
+		...[...new Set([...html.matchAll(/ name="((?:adult|sibling)-\d+)"/g)].map(([, name = ""]) => name))].map((name) => [
+			name,
+			[...html.matchAll(new RegExp(`name="${name}" value="(\\d+)" checked=""(?! disabled)`, "g"))].map(
+				([, id = ""]) => id,
+			),
+		]),
+		...[...html.matchAll(/ name="(place-\d+)">(.*?)<\/select>/gs)].map(([, name, options = ""]) => [
+			name,
+			[/value="([^"]*)" selected/.exec(options)?.[1] ?? ""],
+		]),
+	]);
+
 /** The list as its form sends it back, and as one reads it. */
 function listOf(html: string) {
 	const rows = [...html.matchAll(/<li data-fate="(\w+)">(.*?)<\/li>/gs)].map(([, fate = "", row = ""]) => ({
@@ -28,12 +43,13 @@ function listOf(html: string) {
 		scene: valuesOf(row, "scene")[0] ?? "",
 		row,
 	}));
-	const fields = {
+	const fields: Record<string, string | string[]> = {
 		text: / data-text="([^"]*)"/.exec(html)?.[1] ?? "",
 		read: valuesOf(html, "read")[0] ?? "",
 		said: valuesOf(html, "said"),
 		label: valuesOf(html, "label"),
 		scene: valuesOf(html, "scene"),
+		...chosenIn(html),
 	};
 	return { rows, fields, html, text: plain(html) };
 }
@@ -152,6 +168,65 @@ test("a word one corrects stays so as the list goes on, and is what the child wi
 	assert.deepEqual(third.fields.label, ["zoo", "caresser le poney", "cirque"], "even with a word before it");
 	await send(third);
 	assert.ok(toReview(db).some(({ id }) => label(id) === "caresser le poney"));
+});
+
+/** The people of a row, those who are in its pictures marked: `+` by a choice, and `=` by its words. */
+const peopleOf = (row = "") =>
+	[...row.matchAll(/<input id="company-(?:adult|sibling)-[^>]*>([^<]*)/g)].map(([input, name = ""]) => {
+		const how = input.includes("disabled") ? "=" : "+";
+		return `${input.includes("checked") ? how : ""}${name}`;
+	});
+const placesOf = (row = "") => [...row.matchAll(/<option value="([^"]+)"/g)].map(([, name = ""]) => name);
+
+test("one chooses who is in the pictures of each new card, several at once, and where they happen", async () => {
+	const { type, read, send, db, harness, label } = adding();
+	const first = await type("jongler, le zoo");
+	assert.deepEqual(peopleOf(first.rows[0]?.row), ["Mamie", "Tonton", "Grand frère", "Bébé"]);
+	assert.ok(placesOf(first.rows[0]?.row).includes("parc"));
+	const chosen = { "adult-0": ["1", "2"], "sibling-0": ["2"], "place-0": "parc" };
+	const second = await type("jongler, le zoo, le cirque", { ...first, fields: { ...first.fields, ...chosen } });
+	assert.deepEqual(peopleOf(second.rows[0]?.row), ["+Mamie", "+Tonton", "Grand frère", "+Bébé"]);
+	assert.deepEqual(peopleOf(second.rows[1]?.row), ["Mamie", "Tonton", "Grand frère", "Bébé"], "each has its own");
+	const third = await type("le bus, jongler, le zoo, le cirque", second);
+	assert.deepEqual(third.fields["adult-1"], ["1", "2"], "they stay with their card, wherever it is in the list");
+	const left = await read({ ...third.fields, drop: "0" });
+	assert.deepEqual([left.fields["adult-0"], left.fields["place-0"]], [["1", "2"], ["parc"]]);
+	await send(left);
+	await harness.idle();
+	const juggling = toReview(db).find(({ id }) => label(id) === "jongler")?.id ?? 0;
+	assert.deepEqual(openBatches(db, juggling)[0]?.company, { adult: [1, 2], sibling: [2], place: "parc" });
+	for (const { prompt } of candidatesOf(db, openBatches(db, juggling)[0]?.id ?? 0)) {
+		assert.match(prompt ?? "", /a playground in a park.*white hair.*chauve.*fair hair/s);
+	}
+});
+
+test("whom the words of a card name is in its pictures already, and what cannot be drawn is not offered", async () => {
+	const { type } = adding();
+	const { rows } = await type("faire du vélo avec tonton, un câlin à mamie, nager, prendre le bain, le parc");
+	const [bike, hug, swim, bath, park] = rows.map(({ row }) => row);
+	assert.deepEqual(peopleOf(bike), ["Mamie", "=Tonton", "Grand frère", "Bébé"]);
+	assert.deepEqual(peopleOf(hug), ["=Mamie", "Tonton", "Grand frère", "Bébé"]);
+	assert.deepEqual([peopleOf(swim), peopleOf(bath), placesOf(bath)], [[], [], []], "the child alone, then nobody");
+	assert.deepEqual(placesOf(park), [], "it is the place itself");
+});
+
+test("a choice that cannot be drawn says why on its card, where one can change it", async () => {
+	const { type } = adding();
+	const list = await type("jongler");
+	const beach = { ...list, fields: { ...list.fields, "adult-0": ["1"], "place-0": "plage" } };
+	const [row] = (await type("jongler", beach)).rows;
+	assert.equal(row?.fate, "refused");
+	assert.match(plain(row?.row ?? ""), /At the pool or the beach, the child is drawn alone/);
+	assert.deepEqual(peopleOf(row?.row), ["+Mamie", "Tonton", "Grand frère", "Bébé"]);
+});
+
+test("a picture that comes with the app is drawn anew once one chooses who is in it", async () => {
+	const { type } = adding();
+	const { label } = starterConcepts("fr").find((one) => one.adult && one.picture) ?? assert.fail();
+	const list = await type(label);
+	assert.equal(list.rows[0]?.fate, "redrawn", "with one of theirs in the place of the app's");
+	const [row] = (await type(label, { ...list, fields: { ...list.fields, "adult-0": ["1", "2"] } })).rows;
+	assert.deepEqual([row?.fate, row?.label], ["drawn", label]);
 });
 
 test("a card left out takes its words with it, and the others stay as they are", async () => {

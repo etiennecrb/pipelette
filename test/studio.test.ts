@@ -327,8 +327,8 @@ test("a pictogram from when the studio took them stays a card, with its credit w
 test("each picture has the adult a person chose, or the one their words name", async () => {
 	const { make, get } = start();
 	const wish = "The child stands and holds the hand of {adult}.";
-	const chosen = await make("donner la main", { wish, company: { adult: 2 } });
-	assert.match((await get(chosen.path)).text, /Automatic.*Mamie.*Tonton/s);
+	const chosen = await make("donner la main", { wish, company: { adult: [2] } });
+	assert.match((await get(chosen.path)).text, /People.*Mamie.*Tonton.*Place.*Automatic/s);
 	assert.match(chosen.candidates[0]?.prompt ?? "", /an adult \(un homme chauve/i);
 	const named = await make("faire un câlin", { wish: "The child hugs Mamie." });
 	assert.match(named.candidates[0]?.prompt ?? "", /an adult \(a woman with short white hair/i);

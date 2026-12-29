@@ -37,7 +37,7 @@ import { formOf, listOf, pagesOf } from "./pages.ts";
 
 export function chooseRoutes(app: Hono<Env>, services: Services, importing: Importing): void {
 	const { db, harness, spending, providers } = services;
-	const { spoken, frameOf, batchView, recipeNow, companyIn } = pagesOf(services);
+	const { spoken, frameOf, batchView, companyIn, choicesFor } = pagesOf(services);
 
 	function conceptAt(c: Context): Concept {
 		const concept = conceptOf(db, pathId(c));
@@ -86,7 +86,7 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 				frame={frameOf(c)}
 				view={view}
 				closest={closestCards(db, concept, spoken(c))}
-				family={recipeNow().character}
+				choices={choicesFor(c, concept)}
 				importing={importing(c, { many: false })}
 			/>,
 		);

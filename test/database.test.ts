@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { changeSettings, DEFAULT_SETTINGS, readSettings } from "../src/bank/settings.ts";
 import { backUp, Database, DataInUse, lockData } from "../src/db/database.ts";
 import { MIGRATIONS } from "../src/db/migrations.ts";
+import { batchesOf } from "../src/generate/batches.ts";
 import { keepWording, shownIn } from "../src/recipe/wording.ts";
 import { compared } from "../src/shared/speech/index.ts";
 
@@ -64,7 +65,7 @@ test("migrations 2 and 3 let a batch have its adult and its other child, and lea
 		NOW,
 	});
 	old.close();
-	const db = new Database(path);
+	const db = new Database(path, 3);
 	assert.deepEqual(db.all("SELECT wanted, adult, sibling FROM batches"), [{ wanted: 3, adult: null, sibling: null }]);
 	db.close();
 });
@@ -170,6 +171,32 @@ test("migration 9 makes the bath and the toilet places, and leaves the other obj
 			["vélo", "object"],
 			["aller aux toilettes", "action"],
 		],
+	);
+	db.close();
+});
+
+test("migration 10 keeps whom a person chose for a batch, now one of several", () => {
+	const path = join(dir, "company.sqlite");
+	const old = new Database(path, 9);
+	old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES ('sauter', 'sauter', 'action', :NOW)", {
+		NOW,
+	});
+	for (const [adult, sibling] of [
+		[2, 1],
+		[null, 3],
+		[null, null],
+	]) {
+		old.run(
+			`INSERT INTO batches (concept_id, wanted, adult, sibling, created_by, created_at)
+			 VALUES (1, 3, :adult, :sibling, 'a@example.org', :NOW)`,
+			{ adult: adult ?? null, sibling: sibling ?? null, NOW },
+		);
+	}
+	old.close();
+	const db = new Database(path);
+	assert.deepEqual(
+		batchesOf(db, 1).map(({ company }) => company),
+		[{}, { sibling: [3] }, { adult: [2], sibling: [1] }],
 	);
 	db.close();
 });

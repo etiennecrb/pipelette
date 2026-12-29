@@ -212,13 +212,22 @@ async function severalCards(word) {
 	await link("Ajouter des cartes").click();
 	await want(`dormir, ${word}, elle fait du toboggan au parc`, 3);
 	assert.deepEqual(await rows.evaluateAll((all) => all.map((one) => one.dataset.fate)), ["there", "drawn", "drawn"]);
+	// Who is in the pictures of a card, several at once, and where: the list keeps it as it changes.
+	const drawnCard = rows.nth(1);
+	for (const name of ["Maman", "Grand frère"]) {
+		await drawnCard.locator("label.chip", { hasText: name }).click();
+	}
+	await drawnCard.getByLabel("Lieu").selectOption({ index: 1 });
 	await shoot("06-add");
+	const company = () => drawnCard.locator("input[type=checkbox]:checked").count();
 	// Another word is typed at the end, and a card is corrected: the list keeps both.
 	const field = adding.getByLabel("Mots ou descriptions");
 	await field.press("End");
 	await field.pressSequentially(", le cirque");
 	await rows.nth(3).waitFor();
 	assert.ok(await field.evaluate((one) => one === document.activeElement), "one goes on typing as the list changes");
+	assert.equal(await company(), 2);
+	assert.notEqual(await drawnCard.getByLabel("Lieu").inputValue(), "");
 	const toboggan = rows.nth(2).getByLabel("Nom de la carte");
 	assert.equal(await toboggan.inputValue(), "faire du toboggan");
 	await toboggan.fill("glisser sur le toboggan");
@@ -299,6 +308,7 @@ async function pictures() {
 	await page.getByText("Modification : « les bottes sont vertes »").waitFor();
 	assert.equal(await ideas.count(), 4, "those from before are still there");
 	await button("Décrire une image").click();
+	await open.locator("label.chip", { hasText: "Maman" }).click();
 	await shoot("09-describe");
 	// It can be said too, and is then read over, and changed.
 	await open.getByRole("button", { name: "Dicter" }).click();

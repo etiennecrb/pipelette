@@ -10,37 +10,37 @@
     "told": "439dd3da6343"
   },
   "writer": {
-    "on": "2026-12-29",
+    "on": "2026-12-30",
     "model": "mistral-5-flash, reasoning low",
     "scores": {
-      "ideas asked for that can be drawn": "29 of 32",
-      "scenes that say all their word needs": "29 of 29",
+      "ideas asked for that can be drawn": "35 of 35",
+      "scenes that say all their word needs": "34 of 35",
       "changes made, with the rest kept": "6 of 6"
     },
-    "cost": 0.1061,
-    "told": "d264358749e0"
+    "cost": 0.1094,
+    "told": "9517c2029697"
   },
   "reviewer": {
-    "on": "2026-12-29",
+    "on": "2026-12-30",
     "model": "mistral-5-flash, reasoning low",
     "scores": {
-      "bad pictures whose fault is found": "28 of 30",
-      "good pictures flagged": "0 of 30",
-      "faults no model found before, found": "0 of 4"
+      "bad pictures whose fault is found": "30 of 32",
+      "good pictures flagged": "1 of 32",
+      "faults no model found before, found": "0 of 6"
     },
-    "cost": 0.1386,
-    "told": "3fa4d1d50043"
+    "cost": 0.1536,
+    "told": "2ee43bf903e2"
   },
   "pictures": {
-    "on": "2026-12-29",
+    "on": "2026-12-30",
     "model": "muse-image-2.0, scenes by mistral-5-flash",
     "scores": {
-      "words found by someone who is not told them": "12 of 12",
-      "things that must be seen, seen": "40 of 40",
+      "words found by someone who is not told them": "13 of 13",
+      "things that must be seen, seen": "42 of 42",
       "pictures without the child that are about somebody else": "0 of 2",
-      "first tries flagged": "0 of 18"
+      "first tries flagged": "0 of 19"
     },
-    "cost": 0.28,
-    "told": "e321185f60a7"
+    "cost": 0.2952,
+    "told": "c2dd02c37e07"
   }
 }

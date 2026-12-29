@@ -42,7 +42,7 @@ test("a card is out of date once the child, an adult who is in it, or its place 
 	const forest = { name: "forêt", description: "a forest, with tall green trees" };
 	const write = writer({ scene: "The child walks in {place} beside {adult}.", place: forest });
 	const { db, harness } = bench({ images: images().provider, writer: write.provider });
-	const id = harness.order({ label: "se promener", by: BY, wanted: 1, company: { adult: 1 } });
+	const id = harness.order({ label: "se promener", by: BY, wanted: 1, company: { adult: [1] } });
 	await harness.settled(id);
 	approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
 	assert.deepEqual(labels(db), []);
@@ -71,6 +71,25 @@ test("a card is out of date once the child, an adult who is in it, or its place 
 	assert.deepEqual(labels(db), ["se promener"], "a place that changed is another place");
 });
 
+test("a picture of several people is out of date once any of them has changed, or left", async () => {
+	const write = writer({ scene: "The child sits between {adult_1} and {adult_2}." });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const id = harness.order({ label: "lire à trois", by: BY, wanted: 1, company: { adult: [2, 1] } });
+	await harness.settled(id);
+	approve(db, candidatesOf(db, id)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
+	assert.deepEqual(labels(db), []);
+	const { adults } = currentRecipe(db)?.character ?? { adults: [] };
+	for (const { id: changed } of adults) {
+		change(db, { adults: adults.map((one) => (one.id === changed ? { ...one, description: "red hair" } : one)) });
+		assert.deepEqual(labels(db), ["lire à trois"]);
+	}
+	const [first] = adults;
+	change(db, { adults: adults.slice(0, 1) });
+	assert.deepEqual(labels(db), [], "nobody else can take their place");
+	change(db, { adults: [first ?? assert.fail(), { id: 9, name: "Papi", description: "a man with a white beard" }] });
+	assert.deepEqual(labels(db), ["lire à trois"]);
+});
+
 test("a ready picture drawn again keeps a mother for a mother and a father for a father, whatever they look like", () => {
 	const { db } = bench();
 	const adults = [
@@ -92,7 +111,7 @@ test("a card is drawn again with the family and the place of today, from its own
 	const write = writer({ scene: "The child walks in {place} beside {adult}.", place: forest });
 	const look = reviewer([checksBut(), checksBut("character_is_main_subject")]);
 	const { db, harness } = bench({ images: draw.provider, writer: write.provider, reviewer: look.provider });
-	const first = harness.order({ label: "se promener", by: BY, wanted: 1, company: { adult: 1 } });
+	const first = harness.order({ label: "se promener", by: BY, wanted: 1, company: { adult: [1] } });
 	await harness.settled(first);
 	approve(db, candidatesOf(db, first)[0]?.id ?? 0, { by: BY, replace: false }, "fr");
 	const conceptId = batchOf(db, first)?.conceptId ?? 0;

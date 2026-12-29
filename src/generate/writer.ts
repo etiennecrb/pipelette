@@ -6,6 +6,7 @@ import type { ChatSetting } from "../config.ts";
 import { neverWithAChild, SUIT } from "../recipe/decency.ts";
 import type { Place } from "../recipe/places.ts";
 import { PLACEHOLDERS } from "../recipe/prompt.ts";
+import type { Role } from "../recipe/recipes.ts";
 import { ask, type Fields, highestCost, type Question } from "../shared/chat.ts";
 import type { Send } from "../shared/request.ts";
 import { compared, SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "../shared/speech/index.ts";
@@ -26,21 +27,25 @@ export type Idea = {
 export type Told = {
 	label: string;
 	kind: Kind | undefined;
-	/** The words name an adult of the family, whom `{adult}` then stands for. */
-	namesAdult?: boolean;
-	/** An adult of the family was asked for: `{adult}` is in the picture. */
-	withAdult?: boolean;
-	/** Another child of the family is there too, whom `{sibling}` stands for. */
-	withSibling?: boolean;
+	/** How many adults of the family are asked for. `{adult}` stands for the one, or `{adult_1}` for the first of several. */
+	adults?: number;
+	/** How many adults of the family the words name, the first of them. */
+	adultsNamed?: number;
+	/** How many other children of the family are there too, whom `{sibling}` stands for in the same way. */
+	siblings?: number;
+	/** The place the family chose, which `{place}` then stands for. */
+	place?: Place | undefined;
 	/** The places whose look is known. */
 	places?: readonly Place[];
 	/** The picture the adult has in mind, in their own words. */
-	wish?: string;
+	wish?: string | undefined;
 };
 
+/** Whether the family chose who is in the picture, beside those the words name. */
+const asksForPeople = ({ adults = 0, adultsNamed = 0, siblings = 0 }: Told) => adults > adultsNamed || siblings > 0;
+
 /** Whether the family says who or what is in the picture: a photo that goes with it is then only where it happens. */
-export const asksForSomeone = ({ wish, withAdult, withSibling }: Told): boolean =>
-	wish !== undefined || withAdult === true || withSibling === true;
+export const asksForSomeone = (told: Told): boolean => told.wish !== undefined || asksForPeople(told);
 
 const SYSTEM = `You write the scene of one picture in a young child's picture bank. A picture is shown to the child at the moment an adult says the thing, so it must be understood at a glance, without any text. An image model draws your scene. It draws well and knows what the world looks like: tell it, in a few natural sentences, what one sees there in real life.
 
@@ -197,19 +202,65 @@ const REVISED = {
 	},
 };
 
-/** What is known of the concept: the kind a person chose or the writer said before, and whom it names. */
-const known = ({ kind, namesAdult, withAdult, withSibling, places = [] }: Told) =>
-	(kind === undefined ? "" : `\nIts kind is known: ${kind}.`) +
-	(namesAdult === true ? "\nThe adult these words name is the one {adult} stands for: they are in the scene." : "") +
-	(withAdult === true
-		? "\nThe family asks to see the adult too: {adult} is in each scene that has the child, close to them, and takes part."
-		: "") +
-	(withSibling === true
-		? "\nAnother child of the family is there: {sibling} is in each scene that has the child, and does it with them."
-		: "") +
-	(places.length === 0
-		? ""
-		: `\nThe places of the bank, by name:\n${places.map(({ name, description }) => `- ${JSON.stringify(name)}: ${description}`).join("\n")}`);
+/** The words for several people of one role: "{adult_1}, {adult_2} and {adult_3}". */
+function wordsFor(role: Role, count: number): string {
+	const all = Array.from({ length: count }, (_, at) => `{${role}_${at + 1}}`);
+	return `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
+}
+
+/** Whom of the family the scene has: one is told as the rules say, and several each have a word of their own. */
+function familyTold(told: Told): string[] {
+	const { adults = 0, adultsNamed = 0, siblings = 0 } = told;
+	const lines: string[] = [];
+	if (asksForPeople(told)) {
+		lines.push(
+			"The family chose who is with the child, so the child is in the scene, even one of a place or an object.",
+		);
+	}
+	if (adults > 1) {
+		const named = adultsNamed > 0 ? ` The words name the first${adultsNamed > 1 ? ` ${adultsNamed}` : ""}.` : "";
+		lines.push(`The family asks to see ${adults} adults, each another person: ${wordsFor("adult", adults)}.${named}`);
+	} else if (adultsNamed > 0) {
+		lines.push("The adult these words name is the one {adult} stands for: they are in the scene.");
+	} else if (adults === 1) {
+		lines.push(
+			"The family asks to see the adult too: {adult} is in each scene that has the child, close to them, and takes part.",
+		);
+	}
+	if (siblings > 1) {
+		lines.push(
+			`${siblings} other children of the family are there, each another child: ${wordsFor("sibling", siblings)}.`,
+		);
+	} else if (siblings === 1) {
+		lines.push(
+			"Another child of the family is there: {sibling} is in each scene that has the child, and does it with them.",
+		);
+	}
+	if (Math.max(adults, siblings) > 1) {
+		lines.push(
+			'So there is more than one {adult} or {sibling} here, and each numbered word stands for one person\'s whole description. All of them are in each scene that has the child, and take part in it. Write their numbered word each time the scene or its translation speaks of one of them, and never "the adult" or "the other child", which could be any of them. Say where each of them is, and what their hands do.',
+		);
+	}
+	return lines;
+}
+
+/** What is known of the concept: the kind a person chose or the writer said before, whom it names, and where it is. */
+function known(told: Told): string {
+	const { kind, place, places = [] } = told;
+	return [
+		...(kind === undefined ? [] : [`Its kind is known: ${kind}.`]),
+		...familyTold(told),
+		...(place === undefined
+			? []
+			: [
+					`The family chose where it happens: {place} is in each scene, and is the place ${JSON.stringify(place.name)}.`,
+				]),
+		...(places.length === 0 ? [] : ["The places of the bank, by name:"]),
+		...places.map(({ name, description }) => `- ${JSON.stringify(name)}: ${description}`),
+	]
+		.map((line) => `\n${line}`)
+		.join("");
+}
 
 function conceptQuestion(told: Told, language: SpokenLanguage, withPhoto: boolean): Question {
 	const name = SPOKEN_LANGUAGE_NAMES[language];
@@ -253,6 +304,9 @@ const OTHERS = {
 	},
 };
 
+const SAME_THING =
+	"The place or the object stays what each picture is about, and a place is the same one in each, from another angle or for another thing done there.";
+
 /** What the new scenes of a place or an object must have, so that the adult can choose with the child in it or without. */
 function bothWays(scenes: readonly Idea[]): string {
 	const missing = [
@@ -265,21 +319,27 @@ function bothWays(scenes: readonly Idea[]): string {
 			? []
 			: ["at least one new scene has the child in it, unless a rule forbids it"]),
 	];
-	return `The place or the object stays what each picture is about, and a place is the same one in each, from another angle or for another thing done there.${missing.map((one) => ` This is required: ${one}.`).join("")}`;
+	return `${SAME_THING}${missing.map((one) => ` This is required: ${one}.`).join("")}`;
+}
+
+/** What the new scenes of a thing said are about, and who is in them. */
+function aboutOthers(told: Told, scenes: readonly Idea[]): string {
+	if (told.kind === undefined || !isOfAThing(told.kind)) {
+		return "The child is in each of them, unless a rule forbids it.";
+	}
+	return asksForPeople(told)
+		? `${SAME_THING} The child is in each of them, with everyone the family asks to see.`
+		: bothWays(scenes);
 }
 
 function othersQuestion(told: Told, scenes: readonly Idea[], count: number, language: SpokenLanguage): Question {
-	const about =
-		told.kind !== undefined && isOfAThing(told.kind)
-			? bothWays(scenes)
-			: "The child is in each of them, unless a rule forbids it.";
 	return {
 		system: SYSTEM,
 		text: `The adult says, in ${SPOKEN_LANGUAGE_NAMES[language]}: ${JSON.stringify(told.label)}.${known(told)}
 These scenes show it already:
 ${scenes.map(({ scene, withCharacter, place }) => `- (${withCharacter ? "with the child" : "without the child"}${place === undefined ? "" : `, {place} is ${JSON.stringify(place.name)}`}) ${scene}`).join("\n")}
 
-Write exactly ${count} more, for the same thing said. An adult will choose between the pictures, so each must be another idea, told from the others at a glance even when small: another moment of the gesture or another pose, and with it another framing, or another main object. The same pose with other details is no new idea. Each one alone must still say the same thing at a glance to someone who is told nothing, at least as clearly: a part of it, or a moment before or after, says something else. ${about}`,
+Write exactly ${count} more, for the same thing said. An adult will choose between the pictures, so each must be another idea, told from the others at a glance even when small: another moment of the gesture or another pose, and with it another framing, or another main object. The same pose with other details is no new idea. Each one alone must still say the same thing at a glance to someone who is told nothing, at least as clearly: a part of it, or a moment before or after, says something else. ${aboutOthers(told, scenes)}`,
 		schema: OTHERS,
 	};
 }

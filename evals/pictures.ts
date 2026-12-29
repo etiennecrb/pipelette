@@ -150,7 +150,7 @@ await command(async () => {
 			picture === undefined ? undefined : { caption: "Starter's, approved", picture: pictureNamed(picture) };
 		// The adult of the approved picture, rather than the next in turn: the two are compared.
 		startTimes(add(part, label, beside === undefined ? {} : { beside }), () =>
-			harness.order({ label, by: BY, wanted: 1, company: { adult } }),
+			harness.order({ label, by: BY, wanted: 1, company: { adult: adult === undefined ? [] : [adult] } }),
 		);
 	}
 
@@ -291,9 +291,9 @@ await command(async () => {
 		`Usual cost: ${dollars(harness.usualCost(count), "en")}; ${dollars(most, "en")} at most. Nothing is spent past ${dollars(limit, "en")}.`,
 	);
 
-	for (const { label, ideas, named, seen, withoutChild } of drawnWords) {
+	for (const { label, ideas, named, seen, withoutChild, company } of drawnWords) {
 		startTimes(add("words", label, { named, seen, withoutChild }), () =>
-			harness.order({ label, by: BY, wanted: ideas }),
+			harness.order({ label, by: BY, wanted: ideas, company }),
 		);
 	}
 	for (const label of scenes) {

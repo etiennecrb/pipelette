@@ -55,6 +55,7 @@ const REVIEWS: Partial<ToReview>[] = [
 	{ scene: "The child and an adult walk hand in hand." },
 	{ scene: "The child puts on a coat, one arm in its sleeve." },
 	{ scene: "The child is sad, the eyebrows raised." },
+	{ scene: "The child sits between {adult_1} and {adult_2}." },
 	{ kind: "core" },
 	{ kind: "place" },
 	{ kind: "object" },
@@ -77,17 +78,21 @@ const written = () =>
 	sent((send) => {
 		const writer = new ChatWriter(SETTING, send);
 		const told = { label: "mot", kind: undefined };
-		const everyone = { namesAdult: true, withAdult: true, withSibling: true };
+		const everyone = { adults: 1, adultsNamed: 1, siblings: 1 };
 		const place = { name: "lieu", description: "a place" };
+		const several = { adults: 3, adultsNamed: 1, siblings: 2, place };
 		const scene = { scene: "A scene.", withCharacter: true, place };
 		return [
 			writer.write(told, "fr", false),
 			writer.write({ ...told, ...everyone, kind: "place", places: [place] }, "fr", true),
+			writer.write({ ...told, ...several }, "fr", false),
+			writer.write({ ...told, adults: 1 }, "fr", false),
 			writer.write({ ...told, wish: "souhait" }, "fr", false),
 			writer.write({ ...told, wish: "souhait" }, "fr", true),
 			writer.others({ ...told, kind: "action" }, [scene], 2, "fr"),
 			writer.others({ ...told, kind: "place" }, [scene], 2, "fr"),
 			writer.others({ ...told, kind: "place" }, [{ ...scene, withCharacter: false }], 2, "fr"),
+			writer.others({ ...told, kind: "place", adults: 1 }, [scene], 2, "fr"),
 			writer.tighten("mot", "A scene.", ["fault"], "fr"),
 			writer.revise("mot", scene, "changement", "fr"),
 		];
@@ -110,6 +115,7 @@ function drawn(): string[] {
 	const recipe = starterFamilyRecipe();
 	const alone = sceneOf("mot", "The child, in {top}, sits on a chair.", true);
 	const together = sceneOf("mot", "The child, in {top}, and {adult} read a book beside {sibling}.", true);
+	const several = sceneOf("mot", "{Adult_1} and {adult_2} walk with the child, {sibling_1} and {sibling_2}.", true);
 	const water = sceneOf("nager", "The child, in {top}, sits by a pool.", true);
 	const people = sceneOf("mot", "Travellers wait on a platform.", false);
 	const nobody = sceneOf("mot", "A tree in a field.", false);
@@ -119,6 +125,7 @@ function drawn(): string[] {
 		picturePrompt(recipe, together, "place", { style: true }),
 		picturePrompt(recipe, together, "object", { style: true }),
 		picturePrompt(recipe, together, "action", { model: "place", style: true }),
+		picturePrompt(recipe, several, "action", { style: true }),
 		picturePrompt(recipe, water, "action"),
 		picturePrompt(recipe, people, "place", { photo: true, style: true }),
 		picturePrompt(recipe, nobody, "place", { style: true }),

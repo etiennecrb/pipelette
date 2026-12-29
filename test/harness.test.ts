@@ -3,8 +3,8 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { activeCard, activeCards, changeKind, conceptOf, keepConcept } from "../src/bank/bank.ts";
-import { pictureOf } from "../src/bank/pictures.ts";
+import { activeCard, activeCards, addCard, changeKind, conceptOf, keepConcept } from "../src/bank/bank.ts";
+import { keepPicture, pictureOf } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import { Database } from "../src/db/database.ts";
 import { FakeAssistant } from "../src/generate/assistant.ts";
@@ -13,6 +13,7 @@ import {
 	batchesOf,
 	batchOf,
 	type Candidate,
+	type Company,
 	candidateOf,
 	candidatesOf,
 	chooseCharacter,
@@ -25,7 +26,6 @@ import {
 	takeUpAgain,
 	toReview,
 } from "../src/generate/batches.ts";
-import type { Company } from "../src/generate/harness.ts";
 import { pastPictures } from "../src/generate/history.ts";
 import type { Written } from "../src/generate/writer.ts";
 import type { Text } from "../src/i18n.ts";
@@ -120,14 +120,25 @@ test("an abstract word is drawn at once when a person said what to draw, gave a 
 	assert.equal(batchOf(db, id)?.state, "done", "the writer's word never beats a person's");
 });
 
+test("an abstract word that has a card without a scene is drawn at once when one says who is in its picture", async () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer({ kind: "core" }).provider });
+	const { id: conceptId } = keepConcept(db, { label: "encore", kind: "core", aliases: [] }, "fr");
+	const pictureId = keepPicture(db, "upload", jpeg());
+	addCard(db, { conceptId, pictureId, source: "upload", by: BY, replace: false }, "fr");
+	const id = harness.imagine(conceptId, BY, "", { adult: [1] });
+	await harness.settled(id);
+	assert.deepEqual([batchOf(db, id)?.state, candidatesOf(db, id).length], ["done", 1]);
+	assert.match(candidatesOf(db, id)[0]?.prompt ?? "", /white hair/);
+});
+
 test("an abstract word typed again keeps what is asked for now, and is drawn with the character of the day", async () => {
 	const draw = images();
 	const { db, harness } = bench({ images: draw.provider, writer: writer({ kind: "core" }).provider });
 	const id = harness.order({ label: "encore", by: BY });
 	await harness.settled(id);
-	assert.equal(harness.order({ label: "encore", by: BY, company: { adult: 2 }, wanted: 2 }), id);
+	assert.equal(harness.order({ label: "encore", by: BY, company: { adult: [2] }, wanted: 2 }), id);
 	assert.equal(draw.asked.length, 0);
-	assert.deepEqual([batchOf(db, id)?.adult, batchOf(db, id)?.wanted], [2, 2]);
+	assert.deepEqual([batchOf(db, id)?.company, batchOf(db, id)?.wanted], [{ adult: [2] }, 2]);
 	const { character, ...recipe } = currentRecipe(db) ?? assert.fail();
 	const version = addRecipe(db, { ...recipe, character: { ...character, top: "striped green jumper" }, by: BY });
 	harness.goOn(id);
@@ -498,11 +509,13 @@ test("the writer is told the kind a person chose, and nothing when nobody did", 
 	changeKind(db, keepConcept(db, { label: "le marché", kind: undefined, aliases: [] }, "fr").id, "place");
 	await harness.settled(harness.order({ label: "le marché", by: BY }));
 	await harness.settled(harness.order({ label: "sauter", by: BY }));
-	const told = write.asked.map(({ places: _, wish: __, ...rest }) => rest);
-	assert.deepEqual(told, [
-		{ label: "le marché", kind: "place", namesAdult: false, withAdult: false, withSibling: false },
-		{ label: "sauter", kind: undefined, namesAdult: false, withAdult: false, withSibling: false },
-	]);
+	assert.deepEqual(
+		write.asked.map(({ label, kind }) => [label, kind]),
+		[
+			["le marché", "place"],
+			["sauter", undefined],
+		],
+	);
 });
 
 test("another try brings ideas the concept has not had, and a picture a person describes is drawn once", async () => {
@@ -956,10 +969,10 @@ test("the adults of the family take turns, one whom the words name is there, and
 	for (const label of ["un câlin à tonton", "aller chez tonton"]) {
 		assert.match(await drawn({ label }), /chauve/, label);
 	}
-	assert.match(await drawn({ label: "sortir", company: { adult: 1 } }), /white hair/);
+	assert.match(await drawn({ label: "sortir", company: { adult: [1] } }), /white hair/);
 	const retried = harness.retry(batchOf(db, 5)?.conceptId ?? 0, BY);
 	await harness.settled(retried);
-	assert.equal(batchOf(db, retried)?.adult, 1);
+	assert.deepEqual(batchOf(db, retried)?.company, { adult: [1] });
 	for (const { prompt } of candidatesOf(db, retried)) {
 		assert.doesNotMatch(prompt ?? "", /chauve/);
 	}
@@ -975,13 +988,13 @@ test("another child of the family is there when the words name them or a person 
 		return candidatesOf(db, id)[0]?.prompt ?? "";
 	};
 	const named = await drawn("jouer avec ton grand frère");
-	assert.equal(write.asked[0]?.withSibling, true);
+	assert.equal(write.asked[0]?.siblings, 1);
 	assert.match(named, /Another child \(un garçon de 8 ans/, "added when the writer forgets them");
 	assert.match(named, /not the one of the reference picture/);
 	assert.doesNotMatch(await drawn("jouer"), /nother child/, "nobody asked for them");
-	assert.match(await drawn("jouer", { sibling: 2 }), /Another child \(a baby/, "a scene for one is not used for two");
-	assert.match(await drawn("manger", { sibling: 1 }), /Another child \(un garçon/, "nor the starter's");
-	assert.doesNotMatch(await drawn("nager avec ton grand frère", { sibling: 1 }), /nother child/);
+	assert.match(await drawn("jouer", { sibling: [2] }), /Another child \(a baby/, "a scene for one is not used for two");
+	assert.match(await drawn("manger", { sibling: [1] }), /Another child \(un garçon/, "nor the starter's");
+	assert.doesNotMatch(await drawn("nager avec ton grand frère", { sibling: [1] }), /nother child/);
 	assert.doesNotMatch(draw.asked.map(({ prompt }) => prompt).join(), /Grand frère|Bébé/);
 });
 

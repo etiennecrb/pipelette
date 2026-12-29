@@ -5,12 +5,14 @@ import type { Child } from "hono/jsx";
 import type { Card } from "../../bank/bank.ts";
 import { LABEL_MAX } from "../../bank/bank.ts";
 import type { Refused } from "../../bank/refused.ts";
+import type { Company } from "../../generate/batches.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { Pronoun, StarterConcept } from "../../recipe/recipes.ts";
 import { about, dollars, type Language } from "../../shared/language.ts";
 import type { Line } from "../../shared/speech/language.ts";
 import { Icon } from "../icons.tsx";
 import { ListedPicture, type Shown, StarterPicture } from "../picture.tsx";
+import { type Choices, CompanyFields } from "./company.tsx";
 import { ImportButtons } from "./import.tsx";
 import { DialogHead } from "./layout.tsx";
 import { SPEAK_SCRIPT, SpeakButton, speakable } from "./speak.tsx";
@@ -26,8 +28,13 @@ export const ADD_SCRIPTS = [SPEAK_SCRIPT, "/app/add.js"];
 type Fate = "drawn" | "redrawn" | "added" | "restored" | "there" | "busy" | "waiting" | "refused";
 const DONE: readonly Fate[] = ["drawn", "redrawn", "added", "restored"];
 
-export type Wanted = Line & {
+/** A card of the list as someone asks for it: whom they want in its pictures, and where. */
+export type Asked = Line & { company?: Company };
+
+export type Wanted = Asked & {
 	fate: Fate;
+	/** Whom and where its pictures may show, when they are still to draw. */
+	choices?: Choices;
 	/** How many pictures are drawn for it. */
 	pictures?: number;
 	/** The card it is, or the one that the picture they described is for. */
@@ -97,7 +104,7 @@ function pictureOf({ fate, card, shown, starter, label }: Wanted): Child {
 }
 
 function Row({ row, at, language }: { row: Wanted; at: number; language: Language }) {
-	const { fate, said, label, scene = "", card, conceptId, shown } = row;
+	const { fate, said, label, scene = "", company, choices, card, conceptId, shown } = row;
 	const picture = pictureOf(row);
 	const isNew = fate === "drawn" || fate === "refused";
 	return (
@@ -148,6 +155,11 @@ function Row({ row, at, language }: { row: Wanted; at: number; language: Languag
 			>
 				<Icon name="close" class="size-5" />
 			</button>
+			{choices !== undefined && (
+				<div class="want-company">
+					<CompanyFields at={`-${at}`} choices={choices} chosen={company} language={language} />
+				</div>
+			)}
 		</li>
 	);
 }

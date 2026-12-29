@@ -6,7 +6,7 @@ import type { Hono } from "hono";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import { activeCards, cardsTakenOut, conceptOf, keepConcept, LABEL_MAX, restoreCard } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
-import { batchOf, toReview } from "../../generate/batches.ts";
+import { batchOf, companyKept, toReview } from "../../generate/batches.ts";
 import { ASKED_MAX } from "../../generate/harness.ts";
 import { hear } from "../../live/hearing.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
@@ -14,7 +14,7 @@ import { onOneLine } from "../../shared/language.ts";
 import type { Send } from "../../shared/request.ts";
 import { comparedName, speech } from "../../shared/speech/index.ts";
 import { isSameLine, type Line } from "../../shared/speech/language.ts";
-import { AddDialog, type Wanted, WantedList, type WantedView } from "../../ui/studio/add.tsx";
+import { AddDialog, type Asked, type Wanted, WantedList, type WantedView } from "../../ui/studio/add.tsx";
 import { type Context, type Env, field, goTo } from "../http.ts";
 import type { Services } from "../services.ts";
 import { type Brought, bringOf, whereIs } from "./bring.ts";
@@ -27,20 +27,21 @@ const HEARD_SHOWN = 8;
 export type Adding = (c: Context, words?: string) => JSX.Element;
 
 /** A list as a form holds it: its cards, and the words they were read from. `lost`: something was said, and no card. */
-type Asked = { lines: readonly Line[]; text: string; lost?: boolean };
+type List = { lines: readonly Asked[]; text: string; lost?: boolean };
 
 /** `label` as one may keep it: whole words, as many as fit. */
 function fitting(label: string): string {
 	const line = onOneLine(label);
 	return line.length <= LABEL_MAX ? line : line.slice(0, line.lastIndexOf(" ", LABEL_MAX) + 1 || LABEL_MAX).trim();
 }
-const checked = ({ said, label, scene }: Line): Line => ({
+const checked = ({ said, label, scene, company = {} }: Asked): Asked => ({
+	company,
 	said: onOneLine(said),
 	label: fitting(label),
 	...(scene === undefined || scene === "" ? {} : { scene: onOneLine(scene).slice(0, ASKED_MAX) }),
 });
 
-const once = (lines: readonly Line[]) =>
+const once = (lines: readonly Asked[]) =>
 	lines.filter((line, index) => lines.findIndex((one) => isSameLine(one, line)) === index);
 
 /** Texts as one would type them, one after the other. */
@@ -56,11 +57,11 @@ export function addRoutes(
 	{ unmatched, send }: { unmatched: Unmatched; send?: Send | undefined },
 ): Adding {
 	const { db, harness, spending, providers } = services;
-	const { spoken, recipeNow, openIdeas, starterView } = pagesOf(services);
+	const { spoken, recipeNow, openIdeas, starterView, companyIn, choicesFor } = pagesOf(services);
 	const { addReady, said } = bringOf(services);
 
 	/** Each of `lines` with what there is of it already, and so with what would be done for it. */
-	function wanted(c: Context, lines: readonly Line[]): Wanted[] {
+	function wanted(c: Context, lines: readonly Asked[]): Wanted[] {
 		if (lines.length === 0) {
 			return [];
 		}
@@ -85,11 +86,14 @@ export function addRoutes(
 			const card = cards.find(isIt);
 			const waiting = waits.find(isIt);
 			const conceptId = card?.conceptId ?? waiting?.id;
+			const { company } = line;
 			if (line.scene !== undefined) {
-				const why = harness.refusal({ label: line.label, wish: line.scene, conceptId });
+				const asked = { label: line.label, wish: line.scene, company };
+				const why = harness.refusal({ ...asked, conceptId });
+				const choices = choicesFor(c, asked);
 				return why === undefined
-					? { ...line, fate: "drawn", pictures: 1, card, conceptId }
-					: { ...line, fate: "refused", why };
+					? { ...line, choices, fate: "drawn", pictures: 1, card, conceptId }
+					: { ...line, choices, fate: "refused", why };
 			}
 			if (waiting !== undefined) {
 				const { ideas, abstract } = openIdeas(c, waiting.id);
@@ -108,14 +112,17 @@ export function addRoutes(
 			if (starter !== undefined) {
 				return { ...line, label: starter.label, fate: "added", starter };
 			}
-			const why = harness.refusal({ label: line.label });
-			if (why !== undefined) {
-				return { ...line, fate: "refused", why };
-			}
 			const other = redraw.find(isIt);
-			return other === undefined
-				? { ...line, fate: "drawn", pictures: harness.ideas }
-				: { ...line, label: other.label, fate: "redrawn", pictures: 1, starter: other };
+			const label = other?.label ?? line.label;
+			const mine = { ...line, label, choices: choicesFor(c, { label, company }) };
+			const why = harness.refusal({ label, company });
+			if (why !== undefined) {
+				return { ...mine, fate: "refused", why };
+			}
+			// The picture that comes with the app shows whom it shows, where it does: other people need another one.
+			return other === undefined || companyKept(company ?? {}) !== null
+				? { ...mine, fate: "drawn", pictures: harness.ideas }
+				: { ...mine, fate: "redrawn", pictures: 1, starter: other };
 		});
 	}
 
@@ -127,7 +134,7 @@ export function addRoutes(
 	}
 
 	/** What the dialog shows for a list: the cards, or what one can begin with when there are none. */
-	function viewOf(c: Context, { lines, text, lost = false }: Asked): WantedView {
+	function viewOf(c: Context, { lines, text, lost = false }: List): WantedView {
 		const isTaken = isIn(c, lines);
 		const rows = wanted(c, lines);
 		return {
@@ -143,14 +150,16 @@ export function addRoutes(
 		};
 	}
 
-	/** The cards a form shows, as a person may have reworded them. */
-	function rowsIn(form: Record<string, unknown>): Line[] {
+	/** The cards a form shows, as a person may have reworded them, with whom and where they chose for each. */
+	function rowsIn(form: Record<string, unknown>): Asked[] {
 		const [labels, scenes] = [allOf(form, "label"), allOf(form, "scene")];
-		return allOf(form, "said").map((said, at) => checked({ said, label: labels[at] ?? "", scene: scenes[at] ?? "" }));
+		return allOf(form, "said").map((said, at) =>
+			checked({ said, label: labels[at] ?? "", scene: scenes[at] ?? "", company: companyIn(form, `-${at}`) }),
+		);
 	}
 
 	/** The cards of `text`, those that were read already as they are: what one adds to a list changes nothing of it. */
-	function readAgain(c: Context, text: string, before: string, rows: readonly Line[]): Line[] {
+	function readAgain(c: Context, text: string, before: string, rows: readonly Asked[]): Asked[] {
 		const { lines } = speech(spoken(c));
 		if (text === before) {
 			return [...rows];
@@ -159,12 +168,12 @@ export function addRoutes(
 		if (more !== undefined && /^\s*[,;.!?\n]/.test(more)) {
 			return lines(more, rows).map(checked);
 		}
-		const labels = new Map(rows.map((row) => [row.said, row.label]));
-		return lines(text).map((line) => checked({ ...line, label: labels.get(line.said) ?? line.label }));
+		const known = new Map(rows.map(({ said, label, company }) => [said, { label, company }]));
+		return lines(text).map((line) => checked({ ...line, ...known.get(line.said) }));
 	}
 
 	/** The list as it is after what someone did: typed, said something more, took one of the words heard, or a card away. */
-	async function askedIn(c: Context, form: Record<string, unknown>): Promise<Asked> {
+	async function askedIn(c: Context, form: Record<string, unknown>): Promise<List> {
 		const [text, before, aloud] = [field(form, "text"), field(form, "read"), field(form, "spoken")];
 		const rows = rowsIn(form);
 		const drop = field(form, "drop");
@@ -191,7 +200,7 @@ export function addRoutes(
 		return { lines, text: words.length === 0 ? text : joined(typed, ...words), lost };
 	}
 
-	const list = (c: Context, asked: Asked) => {
+	const list = (c: Context, asked: List) => {
 		c.header("Cache-Control", "no-store");
 		return c.html(<WantedList view={viewOf(c, asked)} language={c.get("language")} />);
 	};
@@ -213,10 +222,10 @@ export function addRoutes(
 		let refused: Refused | undefined;
 		const drawn = (batchId: number) => drawing.push(batchOf(db, batchId)?.conceptId ?? 0);
 		for (const line of lines) {
-			const { fate, label, scene, conceptId, card, starter } = line;
+			const { fate, label, scene, company, conceptId, card, starter } = line;
 			try {
 				if (fate === "drawn") {
-					drawn(harness.order({ label, by, wish: scene, conceptId }));
+					drawn(harness.order({ label, by, wish: scene, conceptId, company }));
 				} else if (fate === "redrawn" && starter !== undefined) {
 					drawn(harness.restage(keepConcept(db, starter, spoken(c)).id, by));
 				} else if (fate === "added" && starter !== undefined) {

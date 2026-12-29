@@ -8,7 +8,7 @@ import { QUESTIONS } from "../src/generate/checks.ts";
 import { FRAMINGS } from "../src/generate/framings.ts";
 import { imageProvider } from "../src/generate/images/provider.ts";
 import { ChatReviewer } from "../src/generate/reviewer.ts";
-import { ChatWriter } from "../src/generate/writer.ts";
+import { ChatWriter, type Told } from "../src/generate/writer.ts";
 import { currentRecipe } from "../src/recipe/recipes.ts";
 import { ask, type Question as ChatQuestion, highestCost } from "../src/shared/chat.ts";
 import { askJson, ProviderFailed, type Send } from "../src/shared/request.ts";
@@ -402,6 +402,36 @@ test("the writer gives the scene of a picture as it is once it is changed, and s
 	}
 });
 
+test("the writer is told how many of the family are there, each with a word of their own, and where", async () => {
+	const answer = { kind: "object", shows_child: true, place: {}, scene: "{Adult_1}.", translation: "", aliases: [] };
+	const told = async (asked: Omit<Told, "label" | "kind">, kind?: "object" | "place") => {
+		const { send, sent } = sender(says(JSON.stringify(kind ? { scenes: [answer] } : answer)));
+		const chat = new ChatWriter(CHAT, send);
+		const known = { label: "le vélo", kind, ...asked };
+		await (kind
+			? chat.others(known, [{ scene: "A bicycle.", withCharacter: true }], 1, "fr")
+			: chat.write(known, "fr", false));
+		return bodyOf<{ messages: { content: string }[] }>(sent).messages[1]?.content ?? "";
+	};
+	const park = { name: "parc", description: "a park, with a slide" };
+	const many = await told({ adults: 3, adultsNamed: 1, siblings: 2, place: park, places: [park] });
+	assert.match(
+		many,
+		/3 adults, each another person: \{adult_1\}, \{adult_2\} and \{adult_3\}\. The words name the first\./,
+	);
+	assert.match(many, /2 other children of the family are there.*\{sibling_1\} and \{sibling_2\}/);
+	assert.match(many, /The family chose where it happens: \{place\} is in each scene, and is the place "parc"/);
+	const one = await told({ adults: 1 });
+	assert.match(one, /the child is in the scene, even one of a place or an object.*\{adult\} is in each scene/s);
+	assert.doesNotMatch(one, /_1|chose where/);
+	assert.doesNotMatch(await told({}), /The family|_1/, "and nothing of it when nobody is asked for");
+	assert.match(
+		await told({ adults: 1 }, "object"),
+		/The child is in each of them, with everyone the family asks to see/,
+	);
+	assert.match(await told({}, "object"), /at least one new scene is without the child/);
+});
+
 test("the assistant keeps to the fields it was asked for, and a translation too few is no answer", async () => {
 	const answer = {
 		fields: { description: "  un homme  brun ", pronoun: "it", top: "x".repeat(400), shoes: 3, other: "no" },
@@ -529,4 +559,8 @@ test("the reviewer is told what a feeling and an object need, and a place with n
 	assert.match(await told("object", "a yellow t-shirt"), another);
 	assert.doesNotMatch(await told("place"), another);
 	assert.doesNotMatch(action, another);
+	const each = /someone who is missing, drawn twice/;
+	assert.match(await told("action", "a yellow t-shirt", "The child sits between {adult_1} and {adult_2}."), each);
+	const one = "The child holds the hand of {adult_1}. A second adult walks by.";
+	assert.doesNotMatch(await told("action", "a yellow t-shirt", one), each, "nor is it asked of one alone");
 });

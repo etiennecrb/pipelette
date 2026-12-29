@@ -89,6 +89,13 @@
     "faults": []
   },
   {
+    "picture": "evals/pictures/picnic-with-both-parents.webp",
+    "concept": "faire un pique-nique",
+    "scene": "On a red-and-white checked picnic blanket spread on the green grass in a sunny meadow, with green grass and two large round leafy trees, the child sits cross-legged in front, large and close to us, seen from the front, in {their} {top}, {bottom} and {shoes}. The child holds a sandwich in one hand and looks at it, the other hand flat on {their} knee. Behind an open wicker picnic basket with a bottle and a round cheese in it, {adult_1} sits cross-legged at the child’s left, one hand holding a baguette and the other flat on a knee, while {adult_2} sits cross-legged at the child’s right, one hand holding an apple and the other holding a cup of water. The child, {adult_1} and {adult_2} all look at the food in their hands.",
+    "why": "Several people of the family, each there once, and the child is in front of them.",
+    "faults": []
+  },
+  {
     "picture": "evals/pictures/putting-on-jumper.jpg",
     "concept": "mettre son pull",
     "scene": "The child is putting on a thick green jumper over {their} {top}. The child's head is already through the neck and both arms are in the sleeves. With both hands the child grips the bottom edge of the jumper and pulls it down.",
@@ -197,6 +204,13 @@
     "concept": "lire une histoire",
     "scene": "{Adult_1} sits in an armchair with the child, in {their} {top}, {bottom} and {shoes}, on their knees, and reads a book to the child.",
     "why": "An old man in a red jumper, where the family's adult is a woman with long brown hair in a grey one.",
+    "faults": ["matches_reference"]
+  },
+  {
+    "picture": "evals/pictures/snack-without-the-mother.webp",
+    "concept": "partager son goûter",
+    "scene": "The child sits on a small wooden chair at a low wooden table, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}. {Adult_2} sits on the chair opposite, and {adult_1} stands between them on the far side of the table, both hands around a mug. One half of a round golden biscuit lies on a small plate in front of the child; the child holds the other half out on an open palm, and {adult_2} takes it with one hand, the other hand resting on the table. The child's other hand lies flat on the table, and all three look at the biscuit half being shared.",
+    "why": "The mother is missing: the picture was drawn for the same scene without her.",
     "faults": ["matches_reference"]
   },
   {

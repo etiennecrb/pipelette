@@ -126,8 +126,27 @@ test("what is asked for there leads on as well, since it takes a while, and show
 		text,
 		/New picture.*Change: “the cup is blue”.*Previous picture.*Description: “The child sits at a table/s,
 	);
-	assert.equal((await app.post(`${path}/imagine`, { wish: " " })).status, 422);
+	const nothing = await app.post(`${path}/imagine`, { wish: " ", place: "" });
+	assert.equal(nothing.status, 422);
+	assert.match(await nothing.text(), /Add a description/);
 	assert.equal((await app.post(`/studio/candidates/${choices[0]}/fix`, { asked: " " })).status, 422);
+});
+
+test("one describes a picture in words, or only says who is in it and where, for an abstract word too", async () => {
+	const app = start();
+	for (const label of ["boire", "encore"]) {
+		const { path } = await app.make(label);
+		const page = await app.get(path);
+		const [, form = ""] = /<dialog id="wish"(.*?)<\/dialog>/s.exec(page.text) ?? [];
+		assert.match(form, /type="checkbox" name="adult" value="2".*name="sibling" value="1".*<select[^>]*name="place"/s);
+		const company = { adult: ["1", "2"], sibling: "1", place: "école" };
+		assert.ok((await app.post(`${path}/imagine`, { wish: "", ...company })).status < 400);
+		await app.harness.idle();
+		const [last] = batchesOf(app.db, Number(path.split("/").at(-1)));
+		assert.deepEqual([last?.wanted, last?.state], [1, "done"], label);
+		assert.deepEqual(last?.company, { adult: [1, 2], sibling: [1], place: "école" });
+		assert.match(candidatesOf(app.db, last?.id ?? 0)[0]?.prompt ?? "", /classroom.*white hair.*chauve.*cheveux roux/s);
+	}
 });
 
 test("a place is there for each picture to come, and the page asks again only until they are", async () => {
