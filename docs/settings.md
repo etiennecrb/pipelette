@@ -88,7 +88,7 @@ With Docker Compose, only the variables that `compose.yaml` names reach the app,
 | The favourites, on the page the child looks at, eight at most | manger, boire, dormir, toilettes |
 | The word under the picture | Written |
 | Continuous listening | Not allowed |
-| The drawing style, which holds for every picture | The ready child's |
+| The drawing style, which holds for every new picture | The app's own. While you leave it as it is, a release may bring a better one: your cards stay |
 | The most to spend in a day | $2 |
 
 The page also says which address the sound and the words go to, and what the last days have cost. The child and the family are on the **Family** page.

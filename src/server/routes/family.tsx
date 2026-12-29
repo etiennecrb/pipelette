@@ -587,7 +587,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			throw new Refused("gone");
 		}
 		const drawing = draft.drawingId === null ? undefined : pictureOf(db, draft.drawingId)?.data;
-		const { style } = currentRecipe(db) ?? draft;
+		const { style } = currentRecipe(db) ?? starterRecipe();
 		const draftId = harness.propose({ character: draft.character, style, by: c.get("person"), drawing });
 		return goTo(c, `/studio/drafts/${draftId}`);
 	});

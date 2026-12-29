@@ -33,8 +33,12 @@ function ofTheStarter(language: Language): Wording[] {
 		return [];
 	}
 	const read = (name: string): unknown => JSON.parse(readFileSync(file(name), "utf8"));
-	const { character, style } = starterRecipe();
-	const theirs = read("character") as { character: Partial<Record<keyof Character, string>>; style: string };
+	const { character, style, formerStyles } = starterRecipe();
+	const theirs = read("character") as {
+		character: Partial<Record<keyof Character, string>>;
+		style: string;
+		formerStyles: string[];
+	};
 	const words = Object.entries(theirs.character).map(([name, shown]) => ({
 		text: String(character[name as keyof Character]),
 		shown,
@@ -47,7 +51,9 @@ function ofTheStarter(language: Language): Wording[] {
 		text: starterFamily("en").find((one) => one.id === id)?.description ?? description,
 		shown: description,
 	}));
-	return [...words, { text: style, shown: theirs.style }, ...family, ...scenes];
+	// A bank, or a picture to change, may still have a style the app had before.
+	const former = formerStyles.map((text, index) => ({ text, shown: theirs.formerStyles[index] ?? text }));
+	return [...words, { text: style, shown: theirs.style }, ...former, ...family, ...scenes];
 }
 
 /** Texts by what they say in English, and by what they say to a person. */

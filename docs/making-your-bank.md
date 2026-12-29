@@ -30,6 +30,8 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 **When someone or a place changes**, the cards you have stay as they are, and the bank lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Update the picture**.
 
+**The drawing style** is the app's own, and is in **Settings**, where you can write another. Your new pictures have it, and your cards stay as they are. If you never changed it, a new version of the app may bring a better one, once: put your old words back if you liked them more, and they stay.
+
 ## 2. Add cards
 
 **Add cards** opens over the bank, or on the whole screen of a phone. Type what you want to show, or press **Dictate** and say it. Ask for one card or for all those you need, in one go: "la boulangerie, le bus, et une carte où elle fait du toboggan au parc" makes three.

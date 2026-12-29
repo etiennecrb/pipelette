@@ -235,6 +235,8 @@ export function SettingsPage({
 							<h2 class={heading}>
 								<label for="style">{t(language, "style")}</label>
 							</h2>
+							{/* What the page shows, for the answer to tell a style someone wrote from one they left as it was. */}
+							<input type="hidden" name="styleShown" value={style} />
 							<Words id="style" name="style" value={style} rows={3} max={STYLE_MAX} disabled={disabled} />
 						</section>
 					)}

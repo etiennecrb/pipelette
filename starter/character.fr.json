@@ -9,7 +9,10 @@
     "hat": "bonnet de laine rose à pompon",
     "gloves": "gants de laine roses"
   },
-  "style": "Illustration réaliste de livre pour enfants, proportions et anatomie naturelles, lumière douce, couleurs tendres, fond blanc uni. Pas une photo, pas de 3D, pas un dessin animé aux couleurs plates.",
+  "style": "Illustration classique de livre pour enfants, comme un album des années 1960 que l’on aime depuis toujours. Trait à l’encre brune, fin, léger et un peu irrégulier. Lavis d’aquarelle fins et transparents. Couleurs chaudes, sourdes, un peu passées. Cheveux mats aux traits de plume visibles, sans reflets. Calme, tendre, fait à la main. Fond blanc uni, le dessin se fond doucement dans le blanc avant les bords. Ni brillant, ni saturé, ni numérique, pas un dessin animé, pas une photo, pas de 3D.",
+  "formerStyles": [
+    "Illustration réaliste de livre pour enfants, proportions et anatomie naturelles, lumière douce, couleurs tendres, fond blanc uni. Pas une photo, pas de 3D, pas un dessin animé aux couleurs plates."
+  ],
   "family": [
     {
       "id": 1,

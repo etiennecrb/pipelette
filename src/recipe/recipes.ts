@@ -224,9 +224,11 @@ function starterJson(name: string): unknown {
 	return known;
 }
 
-/** The character and the style the app comes with. */
-export function starterRecipe(): { character: Character; style: string; reference: string } {
-	return starterJson("character.json") as { character: Character; style: string; reference: string };
+/** The character and the style the app comes with, and the styles it came with before. */
+export type Starter = { character: Character; style: string; formerStyles: string[]; reference: string };
+
+export function starterRecipe(): Starter {
+	return starterJson("character.json") as Starter;
 }
 
 /** The adults the starter's pictures were drawn with, in `language` when it has them there. */

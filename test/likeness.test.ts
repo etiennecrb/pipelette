@@ -16,7 +16,9 @@ import {
 	starterConcepts,
 	starterFamily,
 	starterPicture,
+	starterRecipe,
 } from "../src/recipe/recipes.ts";
+import { renewStyle } from "../src/recipe/style.ts";
 import { BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
 
 const change = (db: Database, character: Partial<Character>) => {
@@ -114,6 +116,21 @@ test("a card is drawn again with the family and the place of today, from its own
 	const [fresh] = candidatesOf(db, again);
 	approve(db, fresh?.id ?? 0, { by: BY, replace: true }, "fr");
 	assert.deepEqual(labels(db), []);
+});
+
+test("a picture drawn again and not chosen yet is not asked for once more when only the style is new", async () => {
+	const { db, harness } = bench({ images: images().provider });
+	addRecipe(db, { style: starterRecipe().formerStyles[0] ?? assert.fail(), by: BY });
+	const drink = addStarter(db, "boire");
+	change(db, { top: "red jumper" });
+	assert.deepEqual(labels(db), ["boire"]);
+	await harness.settled(harness.restage(drink, BY));
+	assert.deepEqual(labels(db), []);
+	renewStyle(db);
+	assert.equal(currentRecipe(db)?.style, starterRecipe().style);
+	assert.deepEqual(labels(db), [], "it shows the family of today");
+	change(db, { top: "blue jumper" });
+	assert.deepEqual(labels(db), ["boire"]);
 });
 
 test("a place with nobody in it is drawn again only when it changed", async () => {

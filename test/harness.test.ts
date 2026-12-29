@@ -29,7 +29,8 @@ import { pastPictures } from "../src/generate/history.ts";
 import type { Written } from "../src/generate/writer.ts";
 import type { Text } from "../src/i18n.ts";
 import { changePlace, placed, places, removePlace } from "../src/recipe/places.ts";
-import { addRecipe, currentRecipe } from "../src/recipe/recipes.ts";
+import { addRecipe, currentRecipe, starterRecipe } from "../src/recipe/recipes.ts";
+import { renewStyle } from "../src/recipe/style.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
 import { ADULTS, BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
@@ -378,6 +379,26 @@ test("a stop of the app never asks again for a picture it received, and finishes
 	assert.equal(batchOf(db, id)?.state, "done");
 	assert.ok(Math.abs(spending.today() - 0.0405) < 1e-9, "the one cut short stays counted");
 	db.close();
+});
+
+test("a batch under way when the app's style changes is finished in the one it was asked for in", async () => {
+	const [former = assert.fail()] = starterRecipe().formerStyles;
+	const draw = images();
+	const { db, harness } = bench({ images: draw.provider, limit: 0 });
+	addRecipe(db, { style: former, by: BY });
+	const id = harness.order({ label: "manger", by: BY, wanted: 1 });
+	await harness.settled(id);
+	assert.equal(batchOf(db, id)?.state, "paused");
+	renewStyle(db);
+	db.run("UPDATE batches SET state = 'running' WHERE id = :id", { id });
+	const after = bench({ db, recipe: false, images: draw.provider });
+	after.harness.resume();
+	await after.harness.settled(id);
+	assert.equal(batchOf(db, id)?.state, "done");
+	const { style } = starterRecipe();
+	assert.ok(draw.asked[0]?.prompt.includes(former) && !draw.asked[0].prompt.includes(style));
+	await after.harness.settled(after.harness.retry(batchOf(db, id)?.conceptId ?? 0, BY));
+	assert.ok(draw.asked[1]?.prompt.includes(style), "and the next one has the new style");
 });
 
 test("a place may be drawn alone in one idea and with the child in another, and each is held to its own rules", async () => {

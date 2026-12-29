@@ -11,7 +11,9 @@ import { appDir } from "../src/config.ts";
 import { batchesOf, batchOf, candidatesOf } from "../src/generate/batches.ts";
 import { pastPictures } from "../src/generate/history.ts";
 import { places } from "../src/recipe/places.ts";
-import { currentRecipe, starterConcepts, starterFamily } from "../src/recipe/recipes.ts";
+import { addRecipe, currentRecipe, starterConcepts, starterFamily, starterRecipe } from "../src/recipe/recipes.ts";
+import { renewStyle } from "../src/recipe/style.ts";
+import { wordingOf } from "../src/recipe/wording.ts";
 import { ADULTS, BY, jpeg } from "./fixtures.ts";
 import { HTML, start, told, WRITE } from "./studio.ts";
 
@@ -198,7 +200,7 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 	const childPage = await read("/studio/family/child");
 	assert.match(childPage, />t-shirt jaune uni</);
 	const settingsPage = await read("/studio/settings");
-	assert.match(settingsPage, /Illustration réaliste/);
+	assert.match(settingsPage, /Illustration classique/);
 	assert.doesNotMatch(childPage + settingsPage, /plain yellow|picture book|two arms|anglais/);
 	const before = currentRecipe(db)?.character ?? assert.fail();
 	const fields = {
@@ -502,6 +504,42 @@ test("the owner changes the settings, and a value that is not possible changes n
 	assert.deepEqual([version(), currentRecipe(db)?.style], [2, "Watercolour, plain white background."]);
 	assert.equal((await post("/studio/settings", { ...settings, appName: "Lost", style: " " })).status, 422);
 	assert.equal(readSettings(db).appName, "Images", "nothing is half saved");
+});
+
+test("a settings page opened before the app's style changed never puts the old one back, and its owner may", async () => {
+	const { post, get, db } = start();
+	const { style, formerStyles } = starterRecipe();
+	const [former = assert.fail()] = formerStyles;
+	addRecipe(db, { style: former, by: BY });
+	const formOf = (html: string) => ({
+		...{ appName: "Pipelette", dailyLimit: "2" },
+		styleShown: /name="styleShown" value="([^"]*)"/.exec(html)?.[1]?.replaceAll("&#39;", "'") ?? assert.fail(),
+	});
+	const stale = formOf((await get("/studio/settings")).text);
+	assert.equal(stale.styleShown, former);
+	renewStyle(db);
+	const now = () => currentRecipe(db)?.style;
+	const { styleShown: _, ...older } = stale;
+	const french = wordingOf(db, "fr", former) ?? assert.fail();
+	for (const form of [
+		{ ...stale, style: former },
+		{ ...older, style: former },
+		{ ...older, style: french },
+	]) {
+		assert.equal((await post("/studio/settings", form)).status, 204);
+		assert.equal(now(), style, "nobody wrote it");
+	}
+	await post("/studio/settings", { ...older, style: "Ink alone." });
+	assert.equal(now(), "Ink alone.", "what someone writes in an older page is kept");
+	await post("/studio/settings", { ...stale, style: `${former} In blue.` });
+	assert.equal(now(), `${former} In blue.`, "and in a stale one");
+
+	const fresh = formOf((await get("/studio/settings")).text);
+	await post("/studio/settings", { ...fresh, style: former });
+	assert.equal(now(), former, "the owner put the old words back");
+	renewStyle(db);
+	assert.equal(now(), former);
+	assert.equal((await post("/studio/settings", { ...fresh, style: " " })).status, 422);
 });
 
 test("what a model or a person wrote is text on the page, never markup", async () => {

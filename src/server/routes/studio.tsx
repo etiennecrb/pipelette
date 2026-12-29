@@ -13,13 +13,14 @@ import { isOutcome, type Outcome, pastPicture, pastPictures } from "../../genera
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
+import { isFormerStyle } from "../../recipe/style.ts";
 import { sceneRead } from "../../recipe/wording.ts";
-import { isLanguage, preferredLanguage } from "../../shared/language.ts";
+import { isLanguage, onOneLine, preferredLanguage } from "../../shared/language.ts";
 import type { Send } from "../../shared/request.ts";
 import { isSpokenLanguage } from "../../shared/speech/index.ts";
 import { HistoryPage, PastPage } from "../../ui/studio/history.tsx";
 import { PrintSheet, type ProviderLine, SettingsPage } from "../../ui/studio/others.tsx";
-import { type Env, field, idOf, ownerOnly, page, reload, saved } from "../http.ts";
+import { type Context, type Env, field, idOf, ownerOnly, page, reload, saved } from "../http.ts";
 import type { Services } from "../services.ts";
 import { addRoutes } from "./add.tsx";
 import { bankRoutes } from "./bank.tsx";
@@ -176,6 +177,21 @@ export function studioRoutes(
 		);
 	});
 
+	/**
+	 * The style a person wrote, or `undefined` when they left the one their page showed: a page opened before the style
+	 * changed says the old words again, whoever changed it, and must not bring them back. A page from before `styleShown`
+	 * does not say what it showed: there, a style the app no longer has is taken for one nobody wrote.
+	 */
+	function styleFrom(c: Context, form: Record<string, unknown>): string | undefined {
+		if (form.style === undefined) {
+			return undefined;
+		}
+		const style = onOneLine(field(form, "style"));
+		const untouched =
+			form.styleShown === undefined ? isFormerStyle(db, style) : style === onOneLine(field(form, "styleShown"));
+		return untouched ? undefined : styleOf(kept(c, style));
+	}
+
 	app.post("/studio/settings", async (c) => {
 		ownerOnly(c);
 		const form = await formOf(c);
@@ -186,7 +202,7 @@ export function studioRoutes(
 			.map((word) => word.trim())
 			.filter((word) => word !== "")
 			.slice(0, QUICK_BUTTONS_MAX);
-		const style = form.style === undefined ? undefined : styleOf(kept(c, field(form, "style")));
+		const style = styleFrom(c, form);
 		try {
 			db.transaction(() => {
 				changeSettings(db, {

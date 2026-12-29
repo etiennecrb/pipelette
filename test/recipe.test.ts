@@ -21,6 +21,7 @@ import {
 	storedCharacter,
 	useStarterRecipe,
 } from "../src/recipe/recipes.ts";
+import { renewStyle } from "../src/recipe/style.ts";
 import { askedOf, keepWording, keptFrom, sceneRead, shownIn, wordingOf } from "../src/recipe/wording.ts";
 import { ADULTS, BY, SIBLINGS } from "./fixtures.ts";
 
@@ -156,8 +157,9 @@ test("a scene a person writes in French is held to the same rules", () => {
 
 test("the starter says all it has in French too, which a person may change and still have drawn", () => {
 	const db = new Database(":memory:");
-	const { character, style } = starterRecipe();
-	for (const text of [character.description, character.top, character.pyjamas, character.gloves, style]) {
+	const { character, style, formerStyles } = starterRecipe();
+	const { description, top, pyjamas, gloves } = character;
+	for (const text of [description, top, pyjamas, gloves, style, ...formerStyles]) {
 		const shown = wordingOf(db, "fr", text) ?? assert.fail(text);
 		assert.equal(keptFrom(db, "fr", shown), text);
 		assert.equal(shownIn(db, "en", text), text);
@@ -167,6 +169,41 @@ test("the starter says all it has in French too, which a person may change and s
 		assert.equal(sceneOf(label, `${shown} Voilà.`, child).withCharacter, child, label);
 		assert.ok(place === undefined || wordingOf(db, "fr", place) !== undefined, label);
 	}
+});
+
+test("a bank that never touched the app's style gets the new one once, whoever puts the old words back", () => {
+	const [former = assert.fail()] = starterRecipe().formerStyles;
+	const db = new Database(":memory:");
+	useStarterRecipe(db, BY);
+	const before = addRecipe(db, { style: wordingOf(db, "fr", former) ?? assert.fail(), by: BY });
+	const { character, referenceId } = currentRecipe(db) ?? assert.fail();
+	renewStyle(db);
+	const now = currentRecipe(db) ?? assert.fail();
+	assert.deepEqual([now.version, now.style], [before + 1, style], "in French too, as a person may have saved it");
+	assert.deepEqual([now.character, now.referenceId], [character, referenceId], "and nothing else is new");
+	addRecipe(db, { style: former, by: BY });
+	renewStyle(db);
+	assert.equal(currentRecipe(db)?.style, former);
+	db.run(`UPDATE settings SET value = '"One between the two."' WHERE name = 'styleGiven'`);
+	renewStyle(db);
+	assert.equal(currentRecipe(db)?.style, former, "nor does another style of the app, later");
+});
+
+test("a style of the family's own stays, and a bank with no child yet starts with the app's", () => {
+	const [former = assert.fail()] = starterRecipe().formerStyles;
+	const db = new Database(":memory:");
+	useStarterRecipe(db, BY);
+	addRecipe(db, { style: `${former} In black and white.`, by: BY });
+	renewStyle(db);
+	assert.equal(currentRecipe(db)?.version, 2);
+	const empty = new Database(":memory:");
+	renewStyle(empty);
+	assert.equal(currentRecipe(empty), undefined);
+	useStarterRecipe(empty, BY);
+	assert.equal(currentRecipe(empty)?.style, style);
+	addRecipe(empty, { style: former, by: BY });
+	renewStyle(empty);
+	assert.equal(currentRecipe(empty)?.style, former, "chosen since");
 });
 
 test("a person reads their own clothes and people in a scene, never a word between braces", () => {

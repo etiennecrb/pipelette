@@ -9,6 +9,7 @@ import { failed } from "../generate/checks.ts";
 import { WANTED } from "../generate/harness.ts";
 import { t } from "../i18n.ts";
 import { currentRecipe, useStarterRecipe } from "../recipe/recipes.ts";
+import { renewStyle } from "../recipe/style.ts";
 import { services } from "../server/services.ts";
 import { dollars } from "../shared/language.ts";
 import { command, say } from "./terminal.ts";
@@ -38,6 +39,8 @@ await command(async () => {
 	const unlock = lockData(config.dataDir);
 	const db = new Database(config.databasePath);
 	try {
+		// As the server does when it starts: the same word gives the same picture, whichever of them runs first.
+		renewStyle(db);
 		if (values.starter && currentRecipe(db) === undefined) {
 			useStarterRecipe(db, config.ownerEmail);
 		}

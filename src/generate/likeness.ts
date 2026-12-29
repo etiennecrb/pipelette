@@ -1,6 +1,7 @@
 // Whether a picture still shows the family and its places as they are described today. One drawn before the child, an
 // adult or a place changed shows another: it is offered again with the same scene, drawn anew (`Harness.restage`).
 
+import { isDeepStrictEqual } from "node:util";
 import { activeCards, type Card } from "../bank/bank.ts";
 import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
@@ -182,14 +183,25 @@ export function cardFits(
 export const canRefresh = ({ text, withCharacter }: Pick<CheckedScene, "text" | "withCharacter">): boolean =>
 	withCharacter || hasPlace(text);
 
-/** Whether a concept's picture was drawn again with the family of today, and waits for a person. */
-function isUpdated(db: Database, conceptId: number): boolean {
-	const version = currentRecipe(db)?.version;
+/**
+ * Whether a concept's picture was drawn again with the family of today, and waits for a person. A version that only
+ * has another style shows the same family: the picture would be paid for twice.
+ */
+function isUpdated(
+	db: Database,
+	conceptId: number,
+	now: Recipe | undefined,
+	versionAt: (version: number) => Recipe | undefined,
+): boolean {
+	const showsToday = (version: number | null) => {
+		const then = version === null ? undefined : versionAt(version);
+		return then?.referenceId === now?.referenceId && isDeepStrictEqual(then?.character, now?.character);
+	};
 	return openBatches(db, conceptId).some(
 		(batch) =>
 			batch.modelId !== null &&
 			!isEdit(batch) &&
-			batch.recipeVersion === version &&
+			showsToday(batch.recipeVersion) &&
 			(batch.state !== "done" ||
 				candidatesOf(db, batch.id).some(({ decision, pictureId }) => decision === null && pictureId !== null)),
 	);
@@ -199,6 +211,8 @@ function isUpdated(db: Database, conceptId: number): boolean {
 export function outdatedCards(db: Database, language: SpokenLanguage): Card[] {
 	const now = currentRecipe(db);
 	const versions = new Map(recipes(db).map((one) => [one.version, one]));
-	const fits = (card: Card) => cardFits(db, card, language, now, (version) => versions.get(version));
-	return activeCards(db).filter((card) => !fits(card) && !isUpdated(db, card.conceptId));
+	const versionAt = (version: number) => versions.get(version);
+	return activeCards(db).filter(
+		(card) => !cardFits(db, card, language, now, versionAt) && !isUpdated(db, card.conceptId, now, versionAt),
+	);
 }
