@@ -9,7 +9,7 @@ import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Page } from "../page.tsx";
 import { PictureView, StarterPicture } from "../picture.tsx";
 import { bankAddress, PickTile, TickAll } from "./bank.tsx";
-import { Check, type Frame, Heading, STUDIO_SCRIPTS, Studio, WordChips, Words } from "./layout.tsx";
+import { Check, type Frame, Heading, STUDIO_SCRIPTS, Studio, spentToday, WordChips, Words } from "./layout.tsx";
 
 /** The concepts that come with the app and have no card yet, by what there is to do for each. */
 export type StarterView = {
@@ -242,6 +242,7 @@ export function SettingsPage({
 					)}
 					<section id="spending" class={section}>
 						<h2 class={heading}>{t(language, "spending")}</h2>
+						<p class="tabular-nums">{spentToday(frame)}</p>
 						<Row id="dailyLimit" label={t(language, "dailyLimit")}>
 							<input
 								id="dailyLimit"
