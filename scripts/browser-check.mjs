@@ -335,17 +335,14 @@ async function pictures() {
 	await crop();
 
 	// Its card, beside the bank: each word is kept as it is added.
-	for (const [label, word] of [
-		["Mots-clés", "saute dans les flaques"],
-		["Mots exclus", "flaque d’huile"],
-	]) {
-		await page.getByLabel(label).fill(word);
+	for (const added of ["saute dans les flaques", "une flaque"]) {
+		await page.getByLabel("Mots-clés").fill(added);
 		const kept = page.waitForResponse("**/words");
 		await page.keyboard.press("Enter");
 		assert.ok((await kept).ok());
 	}
 	await page.reload();
-	assert.match((await page.locator(".word-chip").allTextContents()).join(), /saute dans les flaques.*flaque d’huile/s);
+	assert.match((await page.locator(".word-chip").allTextContents()).join(), /saute dans les flaques.*une flaque/s);
 	await shoot("13-card");
 
 	// Another picture of a word the child knows is compared with it, and changes nothing until a person says so.

@@ -9,7 +9,6 @@ import {
 	cardOf,
 	cardsTakenOut,
 	changeAliases,
-	changeAvoid,
 	changeCrop,
 	closestCards,
 	conceptOf,
@@ -58,7 +57,6 @@ test("a concept is the same however it is spelt, and keeps its label and its ali
 		label: "Mettre ses chaussures",
 		kind: "action",
 		aliases: ["Mettre ses chaussures", "mets tes chaussures"],
-		avoid: [],
 	});
 	assert.throws(() => keepConcept(db, { label: " ?! ", kind: "action", aliases: [] }, "fr"), refusal("labelMissing"));
 });
@@ -153,12 +151,10 @@ test("a card given another word answers to it and to what was said before, and t
 	const id = await card(db, "vélo", ["bicyclette"]);
 	await card(db, "lire", ["lis"]);
 	const conceptId = cardOf(db, id)?.conceptId ?? assert.fail();
-	changeAvoid(db, conceptId, ["trottinette", "vélo électrique"], "fr");
 	renameCard(db, id, " Trottinette ", "fr");
 	const renamed = cardOf(db, id);
 	assert.equal(renamed?.label, "Trottinette");
 	assert.deepEqual(renamed?.aliases, ["Trottinette", "bicyclette", "vélo"]);
-	assert.deepEqual(renamed?.avoid, ["vélo électrique"], "its own word never keeps it off the display");
 	assert.equal(findConcept(db, "vélo", "fr")?.id, conceptId, "a habit goes on working");
 	assert.throws(() => renameCard(db, id, "lis", "fr"), refusal("aliasTaken"));
 	assert.throws(() => renameCard(db, id, "Lire", "fr"), refusal("alreadyInBank"));

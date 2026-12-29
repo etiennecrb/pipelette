@@ -18,8 +18,6 @@ export type Concept = {
 	label: string;
 	kind: Kind;
 	aliases: string[];
-	/** The words that keep its card off the display: "voiture" does not show for "voiture de police". */
-	avoid: string[];
 };
 /** Where a card came from. `arasaac` is a pictogram from when the studio took them: none is added any more. */
 export type Source = "candidate" | "starter" | "upload" | "arasaac";
@@ -41,7 +39,6 @@ export type Card = {
 	approvedAt: string;
 	archivedAt: string | null;
 	aliases: string[];
-	avoid: string[];
 };
 
 export const LABEL_MAX = 60;
@@ -78,13 +75,9 @@ export function aliasesOf(texts: readonly string[], language: SpokenLanguage): s
 	return [...found.values()].slice(0, ALIASES_MAX);
 }
 
-type ConceptRow = Omit<Concept, "aliases" | "avoid"> & { aliases: string; avoid: string };
-const CONCEPT = "SELECT id, label, kind, aliases, avoid FROM concepts";
-const concept = (row: ConceptRow): Concept => ({
-	...row,
-	aliases: JSON.parse(row.aliases) as string[],
-	avoid: JSON.parse(row.avoid) as string[],
-});
+type ConceptRow = Omit<Concept, "aliases"> & { aliases: string };
+const CONCEPT = "SELECT id, label, kind, aliases FROM concepts";
+const concept = (row: ConceptRow): Concept => ({ ...row, aliases: JSON.parse(row.aliases) as string[] });
 
 export function conceptOf(db: Database, id: number): Concept | undefined {
 	const row = db.get<ConceptRow>(`${CONCEPT} WHERE id = :id`, { id });
@@ -133,22 +126,20 @@ export function keepConcept(
 			now: now(),
 		},
 	);
-	return { id, label: clean, kind: kind ?? "action", aliases: list, avoid: [] };
+	return { id, label: clean, kind: kind ?? "action", aliases: list };
 }
 
 const CARD = `
 	SELECT cards.id, concept_id AS conceptId, concepts.label, concepts.kind, picture_id AS pictureId, width, height,
 		crop, source, candidate_id AS candidateId, recipe_version AS recipeVersion, credit, approved_by AS approvedBy,
 		approved_at AS approvedAt, archived_at AS archivedAt,
-		(SELECT json_group_array(text) FROM (SELECT text FROM aliases WHERE card_id = cards.id ORDER BY text)) AS aliases,
-		avoid
+		(SELECT json_group_array(text) FROM (SELECT text FROM aliases WHERE card_id = cards.id ORDER BY text)) AS aliases
 	FROM cards JOIN concepts ON concepts.id = concept_id JOIN pictures ON pictures.id = picture_id`;
 
-type CardRow = Omit<Card, "aliases" | "avoid" | "crop"> & { aliases: string; avoid: string; crop: string | null };
+type CardRow = Omit<Card, "aliases" | "crop"> & { aliases: string; crop: string | null };
 const card = (row: CardRow): Card => ({
 	...row,
 	aliases: JSON.parse(row.aliases) as string[],
-	avoid: JSON.parse(row.avoid) as string[],
 	crop: row.crop === null ? undefined : (JSON.parse(row.crop) as Crop),
 });
 
@@ -418,7 +409,7 @@ export function renameCard(db: Database, id: number, text: string, language: Spo
 		if (renamed === undefined || renamed.archivedAt !== null) {
 			throw new Refused("gone");
 		}
-		const { conceptId, aliases, avoid } = renamed;
+		const { conceptId, aliases } = renamed;
 		const label = labelOf(text, language);
 		refuseTaken(db, [label], conceptId, language);
 		const values = { conceptId, normal: compared(label, language) };
@@ -426,7 +417,6 @@ export function renameCard(db: Database, id: number, text: string, language: Spo
 		db.run("UPDATE concepts SET normal = normal || '#' || id WHERE normal = :normal AND id <> :conceptId", values);
 		db.run("UPDATE concepts SET label = :label, normal = :normal WHERE id = :conceptId", { ...values, label });
 		changeAliases(db, id, aliases, language);
-		changeAvoid(db, conceptId, avoid, language);
 	});
 }
 
@@ -437,17 +427,6 @@ function changeConceptAliases(db: Database, id: number, texts: readonly string[]
 		const aliases = JSON.stringify(aliasesOf([changed.label, ...texts], language));
 		db.run("UPDATE concepts SET aliases = :aliases WHERE id = :id", { id, aliases });
 	}
-}
-
-/** Changes the words that keep a concept's card off the display. Its own words are never among them. */
-export function changeAvoid(db: Database, id: number, texts: readonly string[], language: SpokenLanguage): void {
-	const changed = conceptOf(db, id);
-	if (changed === undefined) {
-		throw new Refused("gone");
-	}
-	const own = new Set([changed.label, ...changed.aliases].map((alias) => compared(alias, language)));
-	const avoid = aliasesOf(texts, language).filter((text) => !own.has(compared(text, language)));
-	db.run("UPDATE concepts SET avoid = :avoid WHERE id = :id", { id, avoid: JSON.stringify(avoid) });
 }
 
 /** Whether `words` still are only the label: nobody and nothing has said another way yet. */

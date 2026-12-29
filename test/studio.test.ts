@@ -239,36 +239,35 @@ test("in French, all a person reads is in French, and what they leave keeps the 
 	assert.doesNotMatch(drawn(), /mamie/i, "a name is never sent");
 });
 
-test("a card's words are a few keywords, with those it never shows for, and no two cards share one", async () => {
+test("a card's words are a few keywords, and no two cards share one", async () => {
 	const { post, get, db } = start();
 	const picture = new Blob([jpeg()]);
 	await post("/studio/upload/card", { label: "voiture", picture });
 	const id = activeCards(db)[0]?.id ?? assert.fail();
-	const words = { alias: ["voiture", "auto"], avoid: ["voiture de police"] };
+	const words = { alias: ["voiture", "auto"] };
 	assert.equal(told(await post(`/studio/cards/${id}/words`, words)).tell?.text, "Saved");
 	const page = (await get(`/studio/cards/${id}`)).text;
 	assert.match(page, /name="alias" value="auto"/);
-	assert.match(page, /name="avoid" value="voiture de police"/);
 	await post("/studio/upload/card", { label: "camion", picture });
 	const other = activeCards(db).find(({ label }) => label === "camion")?.id;
-	assert.equal((await post(`/studio/cards/${other}/words`, { ...words, avoid: [] })).status, 422);
+	assert.equal((await post(`/studio/cards/${other}/words`, words)).status, 422);
 });
 
 test("a card loses only the words someone takes away, even from a page that does not show them all yet", async () => {
 	const { post, db } = start();
 	await post("/studio/upload/card", { label: "voiture", picture: new Blob([jpeg()]) });
 	const id = activeCards(db)[0]?.id ?? assert.fail();
-	const words = () => activeCards(db).map(({ aliases, avoid }) => [aliases.toSorted(), avoid])[0];
-	await post(`/studio/cards/${id}/words`, { alias: ["auto"], avoid: ["voiture de police"] });
+	const words = () => activeCards(db)[0]?.aliases.toSorted();
+	await post(`/studio/cards/${id}/words`, { alias: ["auto"] });
 	await post(`/studio/cards/${id}/name`, { label: "bagnole" });
 	// The page was drawn before the card had that name, and knows nothing of the word it was then given.
-	await post(`/studio/cards/${id}/words`, { alias: ["auto", "caisse"], avoid: ["voiture de police"] });
-	assert.deepEqual(words(), [["auto", "bagnole", "caisse", "voiture"], ["voiture de police"]]);
-	await post(`/studio/cards/${id}/words`, { alias: ["caisse"], aliasGone: ["Auto"], avoidGone: ["voiture de police"] });
-	assert.deepEqual(words(), [["bagnole", "caisse", "voiture"], []]);
+	await post(`/studio/cards/${id}/words`, { alias: ["auto", "caisse"] });
+	assert.deepEqual(words(), ["auto", "bagnole", "caisse", "voiture"]);
+	await post(`/studio/cards/${id}/words`, { alias: ["caisse"], aliasGone: ["Auto"] });
+	assert.deepEqual(words(), ["bagnole", "caisse", "voiture"]);
 	// Taken away, then added again.
 	await post(`/studio/cards/${id}/words`, { alias: ["voiture", "caisse"], aliasGone: ["voiture"] });
-	assert.deepEqual(words(), [["bagnole", "caisse", "voiture"], []]);
+	assert.deepEqual(words(), ["bagnole", "caisse", "voiture"]);
 });
 
 test("a card is given another word on its page, and a ready picture that has one is not offered again", async () => {

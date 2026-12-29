@@ -123,11 +123,10 @@ function Section({ title, children }: { title: string; children: Child }) {
 	);
 }
 
-/** The words that show the card, and those that never do: each is kept as it is added or taken away. */
+/** The words that show the card: each is kept as it is added or taken away. */
 function CardWords({ card, language }: { card: Card; language: Language }) {
 	return (
 		<form
-			class="grid gap-6"
 			hx-post={`/studio/cards/${card.id}/words`}
 			hx-trigger="words"
 			hx-sync="this:queue last"
@@ -141,9 +140,6 @@ function CardWords({ card, language }: { card: Card; language: Language }) {
 					words={card.aliases.filter((alias) => alias !== card.label)}
 					language={language}
 				/>
-			</Section>
-			<Section title={t(language, "avoid")}>
-				<WordChips id="avoid" label={t(language, "avoid")} words={card.avoid} language={language} />
 			</Section>
 		</form>
 	);

@@ -12,8 +12,6 @@ export type Candidate = {
 	id: number;
 	kind: Kind;
 	aliases: readonly string[];
-	/** Words that say this card is not the one meant, wherever they are in the phrase. */
-	avoid?: readonly string[];
 };
 
 /**
@@ -31,8 +29,6 @@ type Found<T> = { card: T; start: number; end: number };
 export class Matcher<T extends Candidate> {
 	readonly #rules: SpeechRules;
 	readonly #aliases: Alias<T>[];
-	/** What keeps each card away, by its id. */
-	readonly #avoided = new Map<number, string[][]>();
 	/** The ids of the cards that always win and show alone. */
 	readonly #urgent: ReadonlySet<number>;
 
@@ -42,10 +38,6 @@ export class Matcher<T extends Candidate> {
 			.flatMap((card) => card.aliases.map((alias) => ({ card, words: rules.words(alias).map((word) => word.form) })))
 			.filter(({ words }) => words.length > 0)
 			.sort((a, b) => b.words.length - a.words.length);
-		for (const { id, avoid = [] } of cards) {
-			const words = avoid.map((text) => rules.words(text).map((word) => word.form)).filter((one) => one.length > 0);
-			this.#avoided.set(id, words);
-		}
 		this.#urgent = new Set(
 			this.#aliases.filter(({ words }) => rules.urgent.has(words.join(" "))).map(({ card }) => card.id),
 		);
@@ -91,9 +83,7 @@ export class Matcher<T extends Candidate> {
 		const named = new Set(this.#find(words, true).map(({ card }) => card.id));
 		const cards = this.#aliases
 			.map(({ card }) => card)
-			.filter(
-				({ id, kind }) => kind !== "core" && !this.#urgent.has(id) && !named.has(id) && !this.#isAvoided(words, id),
-			);
+			.filter(({ id, kind }) => kind !== "core" && !this.#urgent.has(id) && !named.has(id));
 		return said.length === 0 || cards.length === 0
 			? undefined
 			: { said: said.map((clause) => clause.join(" ").replaceAll("' ", "'")).join(", "), cards: [...new Set(cards)] };
@@ -110,9 +100,6 @@ export class Matcher<T extends Candidate> {
 			found.push(one);
 		};
 		for (const { card, words: alias } of this.#aliases) {
-			if (!misread && this.#isAvoided(words, card.id)) {
-				continue;
-			}
 			for (let start = 0; start < words.length; start++) {
 				const end = this.#endOf(alias, words, start);
 				const free = end !== undefined && !words.slice(start, end).some((_, index) => taken.has(start + index));
@@ -125,12 +112,6 @@ export class Matcher<T extends Candidate> {
 			take(one);
 		}
 		return found.sort((a, b) => a.start - b.start);
-	}
-
-	/** Whether `words` have one of those that keep card `id` away. */
-	#isAvoided(words: readonly Word[], id: number): boolean {
-		const avoided = this.#avoided.get(id) ?? [];
-		return avoided.some((said) => words.some((_, start) => this.#endOf(said, words, start) !== undefined));
 	}
 
 	/** Where `alias` ends in `words` when it starts at `start`: every word in order, with only fillers in between. */
@@ -164,10 +145,7 @@ export class Matcher<T extends Candidate> {
 			while (at !== undefined) {
 				const from = at;
 				const next = this.#aliases
-					.filter(
-						({ card, words: [first, ...rest] }) =>
-							first === verb && rest.length > 0 && !this.#isAvoided(words, card.id),
-					)
+					.filter(({ words: [first, ...rest] }) => first === verb && rest.length > 0)
 					.map((alias) => ({ ...alias, end: this.#endOf(alias.words.slice(1), words, from) }))
 					.find((alias) => alias.end !== undefined && !taken.has(from));
 				if (next?.end === undefined) {
