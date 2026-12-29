@@ -223,20 +223,6 @@ test("the longest alias wins over a shorter one inside it", () => {
 	);
 });
 
-test("the words a card never shows for keep it silent, and every other card as it was", () => {
-	const bank = [
-		{ id: 1, label: "voiture", kind: "object" as const, aliases: ["voiture"], avoid: ["voiture de police"] },
-		{ id: 2, label: "parc", kind: "place" as const, aliases: ["parc"], avoid: [] },
-	];
-	const own = new Matcher(bank, speech("fr"));
-	const ids = (phrase: string) => own.match(phrase)?.cards.map(({ id }) => id);
-	assert.deepEqual(ids("on monte en voiture"), [1]);
-	assert.equal(ids("regarde la voiture de police"), undefined);
-	assert.deepEqual(ids("une voiture de police près du parc"), [2]);
-	const left = own.left("oh une voiture de police");
-	assert.ok(!left?.cards.some(({ id }) => id === 1), "nor is it left for a model to choose");
-});
-
 test("a phrase as long as a page is read at once", () => {
 	const start = performance.now();
 	matcher.match("après on va à la piscine et on mange ".repeat(200));

@@ -11,7 +11,6 @@ import {
 	cardOf,
 	cardsTakenOut,
 	changeAliases,
-	changeAvoid,
 	changeCrop,
 	changeKind,
 	earlierCards,
@@ -254,14 +253,9 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		const form = await formOf(c);
 		const language = spoken(c);
 		// The form says which words go. One it does not know of stays, such as the name the card had a moment ago.
-		const wordsOf = (name: string, had: readonly string[]) => {
-			const gone = new Set(listOf(form, `${name}Gone`).map((word) => compared(word, language)));
-			return [...had.filter((word) => !gone.has(compared(word, language))), ...listOf(form, name)];
-		};
-		db.transaction(() => {
-			changeAliases(db, card.id, wordsOf("alias", card.aliases), language);
-			changeAvoid(db, card.conceptId, wordsOf("avoid", card.avoid), language);
-		});
+		const gone = new Set(listOf(form, "aliasGone").map((word) => compared(word, language)));
+		const stay = card.aliases.filter((word) => !gone.has(compared(word, language)));
+		changeAliases(db, card.id, [...stay, ...listOf(form, "alias")], language);
 		return tell(c, saved(c));
 	});
 

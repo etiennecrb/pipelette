@@ -120,10 +120,7 @@ There is nothing to fill in. The words that lead to a card are found for you, an
 
 The word under a picture is the **Card name**: what you say to the child. Change it when you say it another way: what you said before still shows the card.
 
-An open card has two short lists:
-
-- **Keywords** show the card: add a word or two of your family's own, such as the name you give a cuddly toy. One word leads to one card only.
-- **Excluded words** never show it: those that would at the wrong time, such as "voiture de police" on the card "voiture".
+The **Keywords** of an open card show it too: add a word or two of your family's own, such as the name you give a cuddly toy. One word leads to one card only.
 
 What was said in front of the child without finding a card is proposed in **Add cards**, until the app restarts. It is the best list of what to make next, and one press takes one.
 
