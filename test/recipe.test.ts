@@ -316,6 +316,12 @@ test("the face of the reference is kept, but its expression comes from the scene
 	assert.doesNotMatch(alone, /expression/);
 });
 
+test("the sun suit may be drawn laid flat with nobody, in the family's colour", () => {
+	const scene = sceneOf("le maillot de bain", "A {sunsuit}, laid flat, closed and empty, seen from above.", false);
+	assert.equal(scene.guard, "nobody");
+	assert.ok(wordsFor(scene, character).includes(sunSuit(character.swimsuit)));
+});
+
 test("outside, in a shop or in a vehicle, no framing and no scene of the starter shows the child alone", () => {
 	const scenes = [
 		...FRAMINGS.map(({ name, example, child }) => ({ name, scene: example, child })),

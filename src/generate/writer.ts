@@ -62,6 +62,8 @@ Write the scene in plain English, in two to five short sentences, for one action
 - Clothes that touch each other have clearly different colours: name them.
 - Name the furniture and the angle, such as "sits on a small wooden chair, seen from a three-quarter angle". Without them the child floats.
 - Everyone looks at what they do or watch, and not at us. Where one goes to watch something, such as a cinema, a show or an aquarium, they are large and close to us, seen from behind, their faces turned to what they watch: then the scene says "seen from behind". In all other scenes the child's face is seen.
+- An object drawn with nobody is one thing, whole, turned to the side that tells it best. A garment lies flat or hangs from a hook, closed and empty, never filled out as if someone wore it. What goes in pairs, such as socks or gloves, is a pair. What is poured or eaten is in what it is served in at home. A white or a clear thing stands on or before something of a plain colour, since the background is white. Name the one part that tells it from what looks like it, such as the handle of a cup. A garment of the child's is always its placeholder, here too, in every idea.
+- A word for many things, such as "un fruit", "un jouet" or "les vêtements", shows three or four different ones side by side: one alone is the picture of that one.
 - Only the objects the action needs, used as in real life.
 - Choose a pose or an object that no other everyday action has, so that two pictures are never confused.
 - Things look as they do in everyday life where the family's language is spoken, and not as in American films.
@@ -107,7 +109,7 @@ const SIGNS = {
 	type: "array",
 	items: { type: "string" },
 	description:
-		"For a place, the one or two things that only such a place has. For a feeling, its cause. The scene must show them. Else empty.",
+		"For a place, the one or two things that only such a place has. For a feeling, its cause. For an object, the part that tells it from what looks like it. The scene must show them. Else empty.",
 };
 
 const PLACE = {
