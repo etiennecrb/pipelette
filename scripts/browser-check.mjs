@@ -528,7 +528,7 @@ async function bank() {
 	const all = page.locator("#filters a").first();
 	const cards = await all.textContent();
 	await tile.click();
-	await button("Retirer de la banque").click();
+	await button("Retirer de l’imagier").click();
 	await page.waitForFunction((cards) => document.querySelector("#filters a").textContent !== cards, cards);
 	await shoot("34-taken-out");
 	await button("Annuler").click();

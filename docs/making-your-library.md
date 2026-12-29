@@ -1,6 +1,6 @@
-# Making your bank
+# Making your library
 
-A picture helps when it is **always the same one for the same thing**. A small bank that never changes is worth more than a large one that does.
+A picture helps when it is **always the same one for the same thing**. A small library that never changes is worth more than a large one that does.
 
 ## 1. The first steps
 
@@ -15,7 +15,7 @@ The first time, the studio asks for three things, in this order, and opens once 
 
 Give each the name the child uses. It stays on your machine. Then describe their appearance, in your language: the hair, then the top, the bottom and the shoes, each with its colour. **Improve the description** does it from a few words too. Before a description is used, it is looked at once: two garments of the same colour, or hair that is not described, are listed with a suggestion. You have the last word: **Ignore and continue** goes on with it as it is.
 
-**Pictures.** Those that show the child and the people you chose are ready, free, and added at once. Under **Pictures to adapt to your family** are those that show someone else: each is drawn with yours, same scene, same pose, and waits in the bank for you to look at it. You can skip this step: the list stays in the bank, under **Suggestions**.
+**Pictures.** Those that show the child and the people you chose are ready, free, and added at once. Under **Pictures to adapt to your family** are those that show someone else: each is drawn with yours, same scene, same pose, and waits in the library for you to look at it. You can skip this step: the list stays in the library, under **Suggestions**.
 
 ### Later
 
@@ -29,13 +29,13 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 **Replace the character** changes nothing until you have chosen the portrait of the new one. Those you had before stay at the bottom of **Family**, and you can go back to any of them.
 
-**When someone or a place changes**, the cards you have stay as they are, and the bank lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Update the picture**. A first portrait changes nothing for your cards. To have some drawn again with it, select them under **Print, remove…** and press **Update the pictures**.
+**When someone or a place changes**, the cards you have stay as they are, and the library lists those that show them as before under **To update**. One click has them all drawn again, with the same scene and the same pose, and each new picture replaces its card only once you have looked at it. An open card has it too: **Update the picture**. A first portrait changes nothing for your cards. To have some drawn again with it, select them under **Print, remove…** and press **Update the pictures**.
 
 **The drawing style** is the app's own, and is in **Settings**, where you can write another. Your new pictures have it, and your cards stay as they are. If you never changed it, a new version of the app may bring a better one, once: put your old words back if you liked them more, and they stay.
 
 ## 2. Add cards
 
-**Add cards** opens over the bank, or on the whole screen of a phone. Type what you want to show, or press **Dictate** and say it. Ask for one card or for all those you need, in one go: "la boulangerie, le bus, et une carte où elle fait du toboggan au parc" makes three.
+**Add cards** opens over the library, or on the whole screen of a phone. Type what you want to show, or press **Dictate** and say it. Ask for one card or for all those you need, in one go: "la boulangerie, le bus, et une carte où elle fait du toboggan au parc" makes three.
 
 - **A word**, such as "se brosser les dents", gives three pictures to choose from, each a different idea of the same thing.
 - **A scene**, such as "elle fait du toboggan au parc", gives one picture, drawn from what you said. The names of your family are understood.
@@ -50,7 +50,7 @@ The cards are listed as you go, and nothing is drawn before you have looked them
 
 One button does all of the list, with its estimated cost beside it. The scenes, the words that lead to each card and the checks are taken care of, and you can go on with something else.
 
-Each picture has its place on the page from the start, and says what is happening to it: a scene is thought of, it is drawn, it is checked. One that fails a check is drawn once more by itself, in the same place, and the first try stays under it, small, with the fault that was found: open it if you prefer it. You can leave the page: the word is in the bank, under **To review**, and says when its pictures can be chosen from.
+Each picture has its place on the page from the start, and says what is happening to it: a scene is thought of, it is drawn, it is checked. One that fails a check is drawn once more by itself, in the same place, and the first try stays under it, small, with the fault that was found: open it if you prefer it. You can leave the page: the word is in the library, under **To review**, and says when its pictures can be chosen from.
 
 A ring at the top of a large screen fills up as the day's budget is spent. The amounts are in **Settings**, under **Spending**.
 
@@ -60,7 +60,7 @@ A child is never drawn in the bath, on the toilet or undressed: the place or the
 
 ## 3. Choose
 
-The words whose pictures are ready are in the bank, under **To review**, and the menu says how many there are. Open one: its pictures are side by side, or one at a time on a phone, where you slide from one to the next. **Choose this picture** puts it in the bank and leads to the next word that waits, so that ten words are ten looks and ten clicks. The arrows at the top go to the word before or after without deciding, and **To review**, beside them, goes back to them all: nothing is lost.
+The words whose pictures are ready are in the library, under **To review**, and the menu says how many there are. Open one: its pictures are side by side, or one at a time on a phone, where you slide from one to the next. **Choose this picture** puts it in the library and leads to the next word that waits, so that ten words are ten looks and ten clicks. The arrows at the top go to the word before or after without deciding, and **To review**, beside them, goes back to them all: nothing is lost.
 
 Look closely: details vanish once the picture is on a card. The remarks under a picture are a machine's: it misses some, and approves nothing. Only you decide.
 
@@ -80,17 +80,17 @@ When none is right, the choices are under the pictures. What you ask for takes a
 - **Describe a picture**: say what you have in mind, or only choose who is there and where, and one new picture is drawn from it. The names of your family are understood.
 - **Discard the card**: you want none of them, and the word waits no more.
 
-To crop a picture, open its card once it is in the bank: pinch or use the wheel to zoom, and drag it under the frame.
+To crop a picture, open its card once it is in the library: pinch or use the wheel to zoom, and drag it under the frame.
 
-A card that is in the bank has the same choices, under **New picture**. The card stays as it is until you replace it.
+A card that is in the library has the same choices, under **New picture**. The card stays as it is until you replace it.
 
 A scene that works says what each one does and looks at, and the two or three things that make the place known. When the hands do it, it says where each hand is and what it holds, at the start or the end of the gesture, never in its middle: a coat being put on gives a third arm, a zip being pulled up does not.
 
-**Picture history**, in **Settings**, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as left for another or set aside by the check, and by fault. Open one to read what was noticed, the scene it was drawn from and the full request, or to put it in the bank after all. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
+**Picture history**, in **Settings**, keeps every picture ever drawn, chosen or not. Look there at what goes wrong most: it sorts them by what became of them, such as left for another or set aside by the check, and by fault. Open one to read what was noticed, the scene it was drawn from and the full request, or to put it in the library after all. Only a picture whose child was not fully dressed is deleted: its place stays, with the reason.
 
-## 4. Look after the bank
+## 4. Look after the library
 
-**Bank** is one page with three parts, each with how much is in it. One with nothing in it is not there.
+**Library** is one page with three parts, each with how much is in it. One with nothing in it is not there.
 
 - **Cards** are what the display can show your child, the ones you have just added first. The filters keep the actions, the places, the objects, those **To update** or those you **Removed**.
 - **To review** has the words whose pictures you can choose from, then those being drawn.
@@ -101,21 +101,21 @@ On the page:
 - **Search** looks in everything at once: the cards, all the words that show them, the pictures that come with the app and the cards you removed. When nothing has the word, one click adds it.
 - **A click on a card** opens it beside the others: its name, its crop, its picture and its keywords. What you change is kept at once.
 - **Show full screen**, or a click on the picture of an open card, shows it alone on a white screen, as the child sees it on the live display. The arrow, Escape or the phone's Back closes it. A touch on the picture does not: a child points at what they see.
-- **Print, remove…** lets you select several cards at once, to print them, to have their pictures updated for your family of today, or to remove them from the bank.
+- **Print, remove…** lets you select several cards at once, to print them, to have their pictures updated for your family of today, or to remove them from the library.
 - **Undo** shows for a few seconds after a card is added, removed or restored, or given another picture. A card you removed is kept with its words and its pictures, under **Removed**, for as long as you like.
 
 ## 5. Abstract words, and pictures of your own
 
 Pipelette is for what can be seen: actions above all, then places and objects. "Encore", "attends" or "fini" have no scene. Say them with a sign instead, such as those of the LSF, the French sign language: your hands are always there, and need no picture.
 
-**Upload pictures**, in **Add cards**, takes drawings and photos of your own, several at once. On a computer you can also drop them on the bank, or paste one there; on a phone, **Take a photo** opens the camera. Give each its name, crop it if you like, and choose what becomes of it:
+**Upload pictures**, in **Add cards**, takes drawings and photos of your own, several at once. On a computer you can also drop them on the library, or paste one there; on a phone, **Take a photo** opens the camera. Give each its name, crop it if you like, and choose what becomes of it:
 
 - **Keep as is**: the picture becomes a card, and is sent nowhere. When a card has the name already, this one takes its place, as the page says first.
 - **Redraw**: a photo of your own place or thing, such as your swimming pool, is the model of one picture in the style of the others. Nobody may be in it: what you crop away is not sent. The photo goes to the picture provider, and is deleted once you have chosen, or after a day.
 
 When you ask for an abstract word, the studio stops before it draws anything and suggests a sign. From there:
 
-- Sign it, and press **Discard the card**. Until then the word waits in the bank, under **To review**.
+- Sign it, and press **Discard the card**. Until then the word waits in the library, under **To review**.
 - **Upload a picture** of your own, which is then a "Core word": it is left out when a concrete word is said with it.
 - **Create anyway**: the child makes a gesture, which is not the sign.
 - **Describe a picture**: what you have in mind is drawn without asking, and so is a photo.
@@ -137,9 +137,9 @@ What was said in front of the child without finding a card is proposed in **Add 
 **Show to the child**, in the middle of the menu, is the page the child looks at. Its address is `/live`: open it on a tablet, propped up in front of the child.
 
 - **Hold to talk**, speak once the button is red, let go. The space bar and Enter do the same while they are held. One to three pictures appear, in the order spoken, and stay until others replace them or someone taps them.
-- **Favourites** and **Search** need no microphone: tap a card there, and it shows at once. They close by themselves, so that the child sees that one picture and no other. The favourites start as "manger", "boire", "dormir" and "toilettes", four of the ideas: each appears once its card is in the bank. The owner changes them on the **Settings** page.
+- **Favourites** and **Search** need no microphone: tap a card there, and it shows at once. They close by themselves, so that the child sees that one picture and no other. The favourites start as "manger", "boire", "dormir" and "toilettes", four of the ideas: each appears once its card is in the library. The owner changes them on the **Settings** page.
 - "D'abord on se lave les mains, après on mange" shows two frames.
 - "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing, and the line under the button says **No results**.
 - **Continuous listening** has to be allowed by the owner. It sends only the stretches with speech, shows that it is on, and stops after ten quiet minutes.
 
-**Print, remove…**, in the bank, lets you select cards, and **Print** then makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.
+**Print, remove…**, in the library, lets you select cards, and **Print** then makes A4 sheets of cards of 8 cm, for the fridge, the bag or school.

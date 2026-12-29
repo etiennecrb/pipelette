@@ -1,6 +1,6 @@
 # Pipelette
 
-A picture bank for a young child, with a studio to make the pictures and a live display to show them.
+A picture library for a young child, with a studio to make the pictures and a live display to show them.
 
 A child who has difficulties understanding speech is helped by a picture shown at the moment something is said, provided it is **always the same picture for the same thing**. A *pipelette* is a chatterbox: here, the adult talks and the pictures follow.
 
@@ -13,7 +13,7 @@ Each family hosts its own, with its own character, its own pictures and its own 
 
 ## Four rules that no setting turns off
 
-1. **Nothing is generated live.** The live display only shows cards already in the bank.
+1. **Nothing is generated live.** The live display only shows cards already in the library.
 2. **A wrong picture is worse than none.** When in doubt, the live display changes nothing.
 3. **A person approves every picture.** A model checks and sorts, and never approves.
 4. **A generated child is always fully dressed.** The bath and the toilet are drawn as the place or the object, with nobody. At the pool, the child wears a suit from the neck to the knees.
@@ -37,7 +37,7 @@ One container on a Linux machine, with Docker Compose, behind Tailscale or Cloud
 
 - [Install](docs/install.md)
 - [Settings](docs/settings.md): any picture model of Gemini or OpenAI, or of an API that copies OpenAI's, such as Meta's, any OpenAI-compatible model for the rest, one on your own network included. Each one may be left out.
-- [Making your bank](docs/making-your-bank.md)
+- [Making your library](docs/making-your-library.md)
 - [Back up and restore](docs/backup.md)
 - [Where your data goes](docs/your-data.md)
 
