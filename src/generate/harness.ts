@@ -1276,6 +1276,7 @@ export class Harness {
 				label: character.description,
 				kind: "action",
 				scene: `The child stands facing us, in a ${character.top}, ${character.bottom} and ${character.shoes}.`,
+				written: "The child stands facing us, in a {top}, {bottom} and {shoes}.",
 				clothes: clothesIn({ text: "", withCharacter: true, guard: undefined }, character),
 				guard: undefined,
 			};
@@ -1315,6 +1316,7 @@ export class Harness {
 			label: concept.label,
 			kind: concept.kind,
 			scene: changed(wordsFor(scene, recipe.character), since),
+			written: changed(scene.text, since),
 			clothes: scene.withCharacter ? clothesIn(scene, recipe.character) : undefined,
 			guard: scene.guard,
 		};
@@ -1409,7 +1411,7 @@ export class Harness {
 	async #check(
 		batch: Batch,
 		{ id }: Candidate,
-		{ reference, label, kind, scene, clothes, guard }: Request,
+		{ reference, label, kind, scene, written, clothes, guard }: Request,
 		picture: Picture,
 	): Promise<void> {
 		const db = this.#db;
@@ -1419,7 +1421,7 @@ export class Harness {
 		let problem: Text | null = null;
 		if (reviewer !== undefined) {
 			try {
-				const asked = { picture, reference, label, kind, scene, clothes, guard, language: this.#language() };
+				const asked = { picture, reference, label, kind, scene, written, clothes, guard, language: this.#language() };
 				const answer = await this.#spending.pay("reviewer", reviewer.model, reviewer.highest, () =>
 					reviewer.review(asked),
 				);

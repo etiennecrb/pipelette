@@ -444,7 +444,7 @@ test("the assistant keeps to the fields it was asked for, and a translation too 
 
 test("the reviewer sees the picture then the reference, and must answer every question", async () => {
 	const answers = Object.fromEntries(QUESTIONS.map((question) => [question, { ok: true, reason: "fine" }]));
-	const { send, sent } = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+	const { send, sent } = sender(says(JSON.stringify({ hands: [], arms: [], left_over: [], odd: "", ...answers })));
 	const picture = { type: "image/jpeg" as const, data: jpeg() };
 	const asked = {
 		picture,
@@ -452,6 +452,7 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 		label: "manger",
 		kind: "action" as const,
 		scene: "The child eats.",
+		written: "The child eats.",
 		clothes: "a yellow t-shirt",
 		guard: undefined,
 		language: "fr" as const,
@@ -463,13 +464,13 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 		content?.map(({ type }) => type),
 		["text", "image_url", "image_url"],
 	);
-	const pool = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+	const pool = sender(says(JSON.stringify(answers)));
 	await new ChatReviewer(CHAT, pool.send).review({ ...asked, clothes: "a yellow t-shirt", guard: "swimwear" });
 	assert.match(
 		JSON.stringify(bodyOf(pool.sent)),
 		/true to fully_dressed only when the shoulders, chest, belly, waist, back/,
 	);
-	const portrait = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+	const portrait = sender(says(JSON.stringify(answers)));
 	await new ChatReviewer(CHAT, portrait.send).review({ ...asked, reference: undefined });
 	assert.match(JSON.stringify(bodyOf(portrait.sent)), /Its main subject: the child/, "a portrait has no reference");
 	const missing = sender(says(JSON.stringify({ ...answers, no_text: undefined })));
@@ -479,10 +480,10 @@ test("the reviewer sees the picture then the reference, and must answer every qu
 test("the reviewer is told what a feeling and an object need, and a place with nobody asks for no more than before", async () => {
 	const answers = Object.fromEntries(QUESTIONS.map((question) => [question, { ok: true, reason: "" }]));
 	const picture = { type: "image/jpeg" as const, data: jpeg() };
-	const told = async (kind: "action" | "object" | "place", clothes?: string, scene = "A scene.") => {
-		const { send, sent } = sender(says(JSON.stringify({ hands: [], arms: [], ...answers })));
+	const told = async (kind: "action" | "object" | "place", clothes?: string, scene = "A scene.", written = scene) => {
+		const { send, sent } = sender(says(JSON.stringify(answers)));
 		await new ChatReviewer(CHAT, send).review({
-			...{ picture, reference: undefined, label: "x", kind, scene, clothes },
+			...{ picture, reference: undefined, label: "x", kind, scene, written, clothes },
 			...{ guard: undefined, language: "fr" as const },
 		});
 		return JSON.stringify(sent[0]?.body);
@@ -504,6 +505,25 @@ test("the reviewer is told what a feeling and an object need, and a place with n
 		await told("place", undefined, "A station. Travellers walk along the platform."),
 		/the place or the object, with its own people, who may be small and few\./,
 	);
+	const alone = /Nobody else is there to hide a part of the child/;
+	const together = /People who are together hide a part of each other/;
+	const waves = await told("action", "a yellow t-shirt", "The child, in her yellow t-shirt, waves and smiles.");
+	assert.match(waves, alone);
+	assert.doesNotMatch(waves, together);
+	const hug = await told("action", "a yellow t-shirt", "The child hugs an adult (a man with a brown beard).");
+	assert.match(hug, together);
+	assert.doesNotMatch(hug, alone);
+	const sleeves = /A garment is being put on\. Take each sleeve in turn/;
+	assert.match(
+		await told("action", "a green coat", "The child is putting on her coat, one arm in its sleeve."),
+		sleeves,
+	);
+	const top = "a top with long sleeves";
+	const eats = await told("action", top, `The child, in ${top}, eats.`, "The child, in {top}, eats.");
+	assert.match(eats, /The child, in a top with long sleeves, eats/);
+	for (const none of [waves, hug, eats, await told("place")]) {
+		assert.doesNotMatch(none, sleeves);
+	}
 	const another = /the object could as well be another one/;
 	assert.match(await told("object"), another);
 	assert.match(await told("object", "a yellow t-shirt"), another);

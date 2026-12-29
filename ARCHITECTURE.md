@@ -105,7 +105,8 @@ These rules for writing one come from many failed pictures, and are in the write
 - **Every request stands alone.** No provider's session, no history. The same recipe and scene give the same request, and what was asked can be read again on the picture's own page.
 - **Money is checked before each request**, at the most it may cost, against the day's limit, then counted at what the answer says it used, at the prices of the settings. Each picture is saved as it arrives, so one failure never loses the others, and a restart never pays twice for one received.
 - **Only 429 and 5xx are asked again**, and an answer of the writer that nobody can read, once. A model fails at the shape of its answer now and then, and without a scene the card would stop there: both tries are counted. A request that timed out may have been billed. An account without credit is answered 429 too, and is told apart, since asking again never helps.
-- **The reviewer answers fixed questions**, yes or no with a short reason, and lists every hand and its arm before it counts them. It flags and sorts. It hides nothing but a child who is not fully dressed.
+- **The reviewer answers fixed questions**, yes or no with a short reason, and lists every hand and every arm, and what is odd, before it answers. It flags and sorts. It hides nothing but a child who is not fully dressed.
+- **It judges the picture, and not how closely it follows the scene.** A fault is something one can point at, that a parent would mind: another number of plates, or a hand hidden in a hug, is none. What only some pictures need to be told, such as how people hide each other's arms, goes with those alone, since a rule that most pictures do not need makes the reviewer worse at the others.
 - **The reviewer's model was measured**, not guessed: [evals/README.md](evals/README.md).
 
 What a model writes is untrusted: it is read against a schema, cut to a length, and escaped like anything a person types.
