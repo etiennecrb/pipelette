@@ -222,6 +222,13 @@ test("a person reads their own clothes and people in a scene, never a word betwe
 	const read = sceneRead(db, "fr", scene);
 	assert.match(read, /^L’enfant, en t-shirt jaune uni, fait signe à Bébé près de /);
 	assert.doesNotMatch(read, /[{}]/);
+	const kept = "The child runs in {their} {shoes}.";
+	keepWording(db, "fr", kept, "L’enfant court, en {their} {shoes}.");
+	assert.equal(
+		sceneRead(db, "fr", kept),
+		"L’enfant court, en chaussures rouges.",
+		"an English word left in a translation",
+	);
 });
 
 test("no name leaves the app in what a person asks for: whoever they name is described", () => {
@@ -267,6 +274,13 @@ test("a change that takes the child's clothes off is known, however it is said",
 	]) {
 		assert.ok(!undresses(typed), typed);
 	}
+});
+
+test("someone of the family has one article, whatever the writer puts before them", () => {
+	const [first = assert.fail()] = ADULTS;
+	assert.equal(fillScene("The {adult_1} waves.", character), `An adult (${first.description}) waves.`);
+	assert.equal(fillScene("Beside the {adult_1}.", character), `Beside an adult (${first.description}).`);
+	assert.equal(fillScene("Bathe {adult_1}.", character), `Bathe an adult (${first.description}).`, "no article");
 });
 
 test("a picture drawn again keeps its composition, and takes its people and its place from today", () => {
