@@ -50,7 +50,7 @@ One button does all of the list, with its estimated cost beside it. The scenes, 
 
 Each picture has its place on the page from the start, and says what is happening to it: a scene is thought of, it is drawn, it is checked. One that fails a check is drawn once more by itself, in the same place, and the first try stays under it, small, with the fault that was found: open it if you prefer it. You can leave the page: the word is the first one in the bank, and says when its pictures can be chosen from.
 
-What the day has cost shows at the top of a large screen, against the most you allow, and in **Settings**.
+A ring at the top of a large screen fills up as the day's budget is spent. The amounts are in **Settings**, under **Spending**.
 
 For a place or a thing, such as "la gare", some ideas show the child there, and at least one does not: a place is then drawn with the people one finds there, in the background, or with nobody when it is often empty. When a picture is about somebody, it is about your child. Choose the one your child understands.
 

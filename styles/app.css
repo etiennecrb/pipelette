@@ -156,12 +156,21 @@ input[type="range"].input {
 		display: none;
 	}
 }
-/* What the day has cost: the one number of the menu. */
+/* What the day has cost, as a ring that fills up to the family's limit. */
 .gauge {
-	@apply w-fit justify-self-end rounded-md text-[0.9375rem] text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring;
+	@apply -me-2 grid size-11 place-content-center justify-self-end rounded-[0.625rem] text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
 
+	& > svg {
+		@apply size-5;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 3;
+	}
+	& circle:first-child {
+		stroke: var(--input);
+	}
 	&[data-full] {
-		@apply font-semibold text-attention;
+		@apply text-attention;
 	}
 }
 /* The app has no provider: nothing one sees is real. */

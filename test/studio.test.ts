@@ -506,6 +506,19 @@ test("the owner changes the settings, and a value that is not possible changes n
 	assert.equal(readSettings(db).appName, "Images", "nothing is half saved");
 });
 
+test("what the day has cost is a ring in the menu, and in full where its limit is set", async () => {
+	const { get, spending } = start();
+	const ring = async () => (await get("/studio")).text.match(/<a id="gauge".*?<\/a>/s)?.[0] ?? "";
+	assert.match(await ring(), /href="\/studio\/settings#spending".*<span class="sr-only">Today: \$0.00 of \$2.00</s);
+	assert.match(await ring(), /stroke-dasharray="0 1"/);
+	spending.reserve("picture", "test-brush", 0.5);
+	assert.match(await ring(), /stroke-dasharray="0.25 1"/);
+	assert.doesNotMatch(await ring(), /data-full/);
+	assert.match((await get("/studio/settings")).text, /id="spending".*Today: \$0.50 of \$2.00/s);
+	spending.reserve("picture", "test-brush", 1.4);
+	assert.match(await ring(), /data-full/, "there is hardly any left");
+});
+
 test("a settings page opened before the app's style changed never puts the old one back, and its owner may", async () => {
 	const { post, get, db } = start();
 	const { style, formerStyles } = starterRecipe();

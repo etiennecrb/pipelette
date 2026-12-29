@@ -37,18 +37,27 @@ export type At = "/studio" | "/studio/family" | "/studio/settings";
 export const STUDIO_SCRIPTS = ["/vendor/htmx.min.js", "/app/crop.js", "/app/studio.js"];
 
 /** What the day has cost, against the most it may. */
+export const spentToday = ({ language, spent: { today, limit } }: Frame): string =>
+	t(language, "gauge", { today: dollars(today, language), limit: dollars(limit, language) });
+
+/** The same as a ring that fills, which takes no room. The settings have the amounts, where one changes the limit. */
 function Gauge({ frame }: { frame: Frame }) {
-	const { language, spent } = frame;
-	const [today, limit] = [dollars(spent.today, language), dollars(spent.limit, language)];
+	const { today, limit } = frame.spent;
+	const part = today < limit ? today / limit : 1;
+	const said = spentToday(frame);
 	return (
 		<a
 			id="gauge"
 			class="gauge"
 			href="/studio/settings#spending"
-			data-full={spent.today >= 0.9 * spent.limit ? "true" : undefined}
-			title={t(language, "gaugeTip")}
+			data-full={part >= 0.9 ? "true" : undefined}
+			title={said}
 		>
-			{t(language, "gauge", { today, limit })}
+			<svg viewBox="0 0 20 20" aria-hidden="true">
+				<circle cx="10" cy="10" r="8" />
+				<circle cx="10" cy="10" r="8" pathLength="1" stroke-dasharray={`${part} 1`} transform="rotate(-90 10 10)" />
+			</svg>
+			<span class="sr-only">{said}</span>
 		</a>
 	);
 }
