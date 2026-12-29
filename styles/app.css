@@ -730,23 +730,30 @@ input[type="range"].input {
 		@apply pointer-events-none fixed inset-4 m-0 grid h-auto w-auto place-content-center rounded-2xl border-4 border-dashed border-primary bg-tint/95 text-2xl font-bold text-tint-foreground;
 	}
 
-	/* The search, which looks in everything: it stays while the cards go by. */
+	/* The search, which looks in everything, and what one does with the cards: they stay while the cards go by. Where there
+	   is no room for both, the search has a line of its own. */
 	.bank-row {
-		@apply sticky top-0 z-20 -mx-4 flex items-center gap-2.5 bg-desk px-4 pb-2 md:-mx-8 md:px-8;
+		@apply sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2.5 bg-desk px-4 pb-2 md:-mx-8 md:px-8;
 		padding-top: max(0.625rem, env(safe-area-inset-top));
 
 		@media (width >= 64rem) {
 			@apply top-16 pt-4.5;
 		}
-		& > .btn {
+		& .btn {
 			@apply h-12 rounded-xl px-3.5 text-base font-semibold;
 		}
+	}
+	/* The menu of a small screen has the button for a new card. The box around the two then counts for nothing, so that it
+	   leaves no gap beside the search where there is nothing to print either. */
+	.bank-acts {
+		@apply contents gap-2.5 lg:flex;
+
 		& > .bank-add {
 			@apply hidden lg:inline-flex;
 		}
 	}
 	.search {
-		@apply relative me-auto flex h-12 min-w-0 flex-1 items-center lg:max-w-[28.75rem];
+		@apply relative me-auto flex h-12 min-w-37 flex-1 items-center lg:max-w-[28.75rem];
 
 		& > svg {
 			@apply pointer-events-none absolute start-3 text-muted-foreground;
@@ -767,7 +774,7 @@ input[type="range"].input {
 	}
 	/* A search looks in everything, so nothing else is chosen meanwhile. */
 	main:has(.search > input[type="search"]:not(:placeholder-shown)) {
-		& :is(#parts, .bank-filters) {
+		& :is(#parts, .bank-filters, .bank-manage) {
 			display: none;
 		}
 		& #cards {
@@ -782,12 +789,12 @@ input[type="range"].input {
 			@apply flex-auto whitespace-nowrap max-sm:px-2;
 		}
 	}
-	/* What to do with several cards stands under their filters on a phone, and beside them where there is room. */
+	/* What ticks all the cards stands under their filters on a phone, and beside them where there is room. */
 	.bank-filters {
-		@apply mb-4 grid items-start gap-x-4 sm:mb-0 sm:grid-cols-[minmax(0,1fr)_auto];
+		@apply grid items-start gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto];
 
 		& > .btn {
-			@apply h-10 w-fit rounded-[0.625rem] text-[0.9375rem];
+			@apply h-10 w-fit rounded-[0.625rem] text-[0.9375rem] max-sm:mb-4;
 		}
 	}
 	.filters {

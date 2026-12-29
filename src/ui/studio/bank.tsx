@@ -274,8 +274,8 @@ function Parts({ view: { show, counts, choosing }, language }: { view: BankView;
 	);
 }
 
-/** Which cards to look at, each with how many there are. What there is nothing of is left out. `children`: what to do. */
-function Filters({ view, language, children }: { view: BankView; language: Language; children: Child }) {
+/** Which cards to look at, each with how many there are. What there is nothing of is left out. `children`: for them all. */
+function Filters({ view, language, children }: { view: BankView; language: Language; children?: Child }) {
 	const { select, show, counts } = view;
 	const there = (one: Show) => counts[one] > 0 || one === "all" || one === show;
 	return (
@@ -564,22 +564,22 @@ export function BankPage({
 								<Icon name="close" class="size-5" />
 							</button>
 						</form>
-						<a class="btn bank-add" href="/studio/new">
-							<Icon name="add" />
-							{t(language, "addCard")}
-						</a>
-					</div>
-					<Parts view={view} language={language} />
-					{isIn(FILTERS, show) && (
-						<Filters view={view} language={language}>
+						<div class="bank-acts">
 							{isIn(SELECTS, show) && counts.all > 0 && (
-								<a class="btn" data-variant="outline" href={bankAddress({ show, select: true })}>
-									<Icon name="print" />
-									{t(language, "selectFor")}
+								<a class="btn bank-manage" data-variant="outline" href={bankAddress({ show, select: true })}>
+									<Icon name="manage" />
+									<span class="max-sm:hidden">{t(language, "manageCards")}</span>
+									<span class="sm:hidden">{t(language, "manageShort")}</span>
 								</a>
 							)}
-						</Filters>
-					)}
+							<a class="btn bank-add" href="/studio/new">
+								<Icon name="add" />
+								{t(language, "addCard")}
+							</a>
+						</div>
+					</div>
+					<Parts view={view} language={language} />
+					{isIn(FILTERS, show) && <Filters view={view} language={language} />}
 					<Cards view={view} language={language} />
 				</div>
 				<aside id="panel" tabindex={-1} aria-label={t(language, "card")}>

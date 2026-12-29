@@ -40,13 +40,15 @@ test("the bank has its cards, what waits for a person, and what it may still tak
 	assert.match(waiting, /data-waits="ready".*Choose.*class="tile-word">jouer/s);
 	for (const part of [waiting, (await get("/studio?show=ready")).text]) {
 		assert.equal(countOf(part, "Places"), undefined, "only the cards are filtered");
-		assert.doesNotMatch(part, /Print, remove/);
+		assert.doesNotMatch(part, /Manage cards/);
 	}
 });
 
 test("a bank with no card yet opens on the first to choose", async () => {
 	const { get, make } = start();
-	assert.match((await get("/studio")).text, /No cards yet.*View the suggestions/s);
+	const none = (await get("/studio")).text;
+	assert.match(none, /No cards yet.*View the suggestions/s);
+	assert.doesNotMatch(none, /Manage cards/, "there is nothing to manage");
 	await make("jouer");
 	const { text } = await get("/studio");
 	assert.deepEqual(tilesOf(text), ["jouer"]);
@@ -215,6 +217,8 @@ test("a picture chosen among several is chosen again there, once it is taken bac
 
 test("several cards are taken out, printed or drawn again at once", async () => {
 	const { get, post, idOf, words, harness } = await bankOf("dormir", "boire", "manger", "piscine");
+	const way = /href="\/studio\?select=1&amp;show=action">.*Manage cards.*Add cards.*id="parts"/s;
+	assert.match((await get("/studio?show=action")).text, way, "beside the button that adds, for the cards in sight");
 	const page = (await get("/studio?select=1&show=action")).text;
 	assert.deepEqual(tilesOf(page), ["boire", "dormir", "manger"]);
 	assert.match(page, /Select cards.*Done.*Select all/s);
