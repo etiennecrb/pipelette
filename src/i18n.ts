@@ -248,7 +248,7 @@ const en = {
 	adultAdd: "Add an adult",
 	siblings: "Other children",
 	siblingNameExample: "E.g. Big brother",
-	siblingLooksExample: "E.g. an 8-year-old boy with short brown hair, navy jumper, grey trousers, black trainers",
+	siblingLooksExample: "E.g. boy aged 8, short brown hair, blue jumper, grey trousers, black trainers",
 	siblingAdd: "Add another child",
 	places: "Places",
 	placeNameExample: "E.g. Kitchen",
@@ -716,8 +716,7 @@ const fr: Record<Text, string> = {
 	adultAdd: "Ajouter un adulte",
 	siblings: "Autres enfants",
 	siblingNameExample: "Ex. : Grand frère",
-	siblingLooksExample:
-		"Ex. : un garçon de 8 ans aux cheveux bruns courts, pull bleu marine, pantalon gris, baskets noires",
+	siblingLooksExample: "Ex. : garçon de 8 ans, cheveux bruns courts, pull bleu, pantalon gris, baskets noires",
 	siblingAdd: "Ajouter un autre enfant",
 	places: "Lieux",
 	placeNameExample: "Ex. : Cuisine",
