@@ -27,7 +27,8 @@ test("a word typed gives pictures side by side, and one click makes one of them 
 	assert.match(text, /<h1>sauter dans les flaques<\/h1>/);
 	assert.equal(text.match(/class="idea"/g)?.length, 3);
 	assert.equal(text.match(/class="idea-keep".*?Choose this picture/gs)?.length, 3);
-	assert.doesNotMatch(text, /class="menu"|every 1500ms|cards to review/, "one thing to do, and nothing to wait for");
+	assert.match(text, /class="menu".*<a class="back-to" href="\/studio\?show=waiting">.*?To review<\/a>/s);
+	assert.doesNotMatch(text, /every 1500ms|aria-label="Next card"/, "nothing to wait for, nor any other to go to");
 	const kept = await app.post(`/studio/candidates/${choices[1]}/approve`, ONWARD);
 	const [card] = activeCards(app.db);
 	assert.deepEqual([led(kept), card?.candidateId, card?.approvedBy], ["/studio", choices[1], "parent@example.org"]);
@@ -49,7 +50,9 @@ test("each decision leads to the word that waits after it, in the order of the b
 		await choicesOf(app, "manger"),
 		await choicesOf(app, "jouer"),
 	];
-	assert.match((await app.get(eat.path)).text, /3 cards to review/);
+	const { text } = await app.get(eat.path);
+	const [, before, after] = /href="([^"]+)" aria-label="Previous card".*?>2 of 3<.*?href="([^"]+)"/s.exec(text) ?? [];
+	assert.deepEqual([before, after], [play.path, walk.path], "one may go to any of them without deciding");
 	const keep = async (id?: number) => led(await app.post(`/studio/candidates/${id}/approve`, ONWARD));
 	assert.equal(await keep(eat.choices[0]), walk.path, "the latest come first, as in the bank");
 	const dropped = await app.post(`${walk.path}/drop`);
@@ -144,6 +147,7 @@ test("a place is there for each picture to come, and the page asks again only un
 	const changed = await app.get(asks.replace(/slot-1-2\.[\w-]+/, "slot-1-2.checking-2-"));
 	assert.deepEqual(changed.text.match(/id="slot-[\d-]+"/g), ['id="slot-1-2"'], "only what changed");
 	assert.match(changed.text, /id="poll" hidden="" hx-swap-oob="true" hx-get/, "and what to ask for next");
+	assert.match(changed.text, /id="to-review".*?id="gauge"/s, "and what the menu counts");
 	const others = await app.get(`${path}/changes?seen=slot-9-1.done-1-ready`);
 	assert.equal(others.response.headers.get("hx-refresh"), "true", "the page is drawn again when it has other pictures");
 });

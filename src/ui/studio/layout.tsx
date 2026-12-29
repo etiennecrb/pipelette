@@ -41,7 +41,7 @@ export const spentToday = ({ language, spent: { today, limit } }: Frame): string
 	t(language, "gauge", { today: dollars(today, language), limit: dollars(limit, language) });
 
 /** The same as a ring that fills, which takes no room. The settings have the amounts, where one changes the limit. */
-function Gauge({ frame }: { frame: Frame }) {
+function Gauge({ frame, oob = false }: { frame: Frame; oob?: boolean }) {
 	const { today, limit } = frame.spent;
 	const part = today < limit ? today / limit : 1;
 	const said = spentToday(frame);
@@ -52,6 +52,7 @@ function Gauge({ frame }: { frame: Frame }) {
 			href="/studio/settings#spending"
 			data-full={part >= 0.9 ? "true" : undefined}
 			title={said}
+			hx-swap-oob={oob ? "true" : undefined}
 		>
 			<svg viewBox="0 0 20 20" aria-hidden="true">
 				<circle cx="10" cy="10" r="8" />
@@ -63,12 +64,22 @@ function Gauge({ frame }: { frame: Frame }) {
 }
 
 /** How many concepts wait for a person to choose among their pictures. */
-function Waiting({ count, language }: { count: number; language: Language }) {
+function Waiting({ count, oob = false, language }: { count: number; oob?: boolean; language: Language }) {
 	return (
-		<span id="to-review" class="count" hidden={count === 0}>
+		<span id="to-review" class="count" hidden={count === 0} hx-swap-oob={oob ? "true" : undefined}>
 			{count}
 			<span class="sr-only"> {t(language, "showWaiting")}</span>
 		</span>
+	);
+}
+
+/** What the menu counts, for a page that is told of what has been drawn since: each takes the place of the one there. */
+export function Counts({ frame }: { frame: Frame }) {
+	return (
+		<>
+			<Waiting count={frame.toReview} language={frame.language} oob />
+			<Gauge frame={frame} oob />
+		</>
 	);
 }
 
@@ -171,6 +182,47 @@ export function Tabs({
 	);
 }
 
+/** The way back to where what is open was opened from. */
+export function BackTo({ href, shuts = false, children }: { href: string; shuts?: boolean; children: Child }) {
+	return (
+		// What a script opened beside the others, it closes (`bank.js`).
+		<a class="back-to" href={href} data-shut={shuts ? "true" : undefined}>
+			<Icon name="left" class="size-5.5" />
+			{children}
+		</a>
+	);
+}
+
+/** The way to the one before what is open and to the one after, around its place among them, such as "2 of 5". */
+export function Around({
+	before,
+	after,
+	language,
+	children,
+	...kept
+}: {
+	before: string;
+	after: string;
+	language: Language;
+	children?: Child;
+	/** What a script fills it with (`bank.js`). */
+	"data-place"?: string;
+	hidden?: boolean;
+}) {
+	const step = (href: string, by: "-1" | "1", icon: IconName, name: "cardBefore" | "cardAfter") => (
+		<a href={href} aria-label={t(language, name)} data-step={by}>
+			<Icon name={icon} class="size-5.5" />
+		</a>
+	);
+	return (
+		<div class="around" {...kept}>
+			{step(before, "-1", "left", "cardBefore")}
+			<span>{children}</span>
+			{step(after, "1", "right", "cardAfter")}
+		</div>
+	);
+}
+
 /** A page that stands alone, before the studio can be used: no menu, one thing to do. */
 export function Bare({ frame, title, children }: { frame: Frame; title: string; children?: Child }) {
 	return (
@@ -184,11 +236,8 @@ export function Bare({ frame, title, children }: { frame: Frame; title: string; 
 	);
 }
 
-/**
- * What every page of the studio is made of. By itself, it is a page that has the whole screen for one thing to do: no
- * menu, and its own way out.
- */
-export function Whole({
+/** What every page of the studio is made of, with its menu or without. */
+function Whole({
 	frame: { language },
 	title,
 	scripts = [],

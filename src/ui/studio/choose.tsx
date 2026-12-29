@@ -1,6 +1,6 @@
 // The page where a person chooses among the new pictures of a word. Each has its place from the moment it is asked for,
-// and one click under it keeps it. The page has no menu: a decision leads to the next word that waits, and a request for
-// other pictures does too, since they take a while.
+// and one click under it keeps it. It opens from the bank as a card does, with the way back and the words beside it. A
+// decision leads to the next word that waits, and a request for other pictures does too, since they take a while.
 
 import type { Child } from "hono/jsx";
 import type { Card, Concept, closestCards } from "../../bank/bank.ts";
@@ -12,9 +12,9 @@ import type { Family } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
-import { CardTile, Credits } from "./bank.tsx";
+import { bankAddress, CardTile, Credits } from "./bank.tsx";
 import { IMPORT_SCRIPT, PickPictures } from "./import.tsx";
-import { Dialog, type Frame, Whole } from "./layout.tsx";
+import { Around, BackTo, Dialog, type Frame, Studio } from "./layout.tsx";
 import {
 	Approve,
 	type BatchView,
@@ -36,8 +36,8 @@ export type ChooseView = {
 	card: Card | undefined;
 	/** What was asked for and nobody has decided on, the latest first. */
 	batches: readonly BatchView[];
-	/** How many words have pictures to choose from. */
-	left: number;
+	/** Where the word is among those that wait, as the bank lists them, with the ids of those beside it. */
+	place: { at: number; count: number; before: number; after: number } | undefined;
 	/** How many pictures another try brings: one is the same scene again. */
 	more: number;
 	canDraw: boolean;
@@ -286,15 +286,22 @@ export function Thumbs({ view, oob = false, language }: { view: ChooseView; oob?
 	);
 }
 
-/** The word, how many others wait, and the way out. */
+const pathOf = (conceptId: number): string => `/studio/concepts/${conceptId}`;
+
+/** The word, the way back to those that wait, and to the ones beside it there. */
 export function Top({ view, oob = false, language }: { view: ChooseView; oob?: boolean; language: Language }) {
+	const { concept, place } = view;
 	return (
 		<header id="top" class="choose-top" hx-swap-oob={swapped(oob)}>
-			<h1>{view.concept.label}</h1>
-			{view.left > 1 && <p>{t(language, "chooseLeft", { count: view.left })}</p>}
-			<a class="btn" data-variant="outline" href="/studio">
-				{t(language, "later")}
-			</a>
+			<div>
+				<BackTo href={bankAddress({ show: "waiting" })}>{t(language, "showWaiting")}</BackTo>
+				{place !== undefined && (
+					<Around before={pathOf(place.before)} after={pathOf(place.after)} language={language}>
+						{t(language, "cardPlace", { at: place.at, count: place.count })}
+					</Around>
+				)}
+			</div>
+			<h1>{concept.label}</h1>
 		</header>
 	);
 }
@@ -379,8 +386,14 @@ export function ChoosePage({
 	const proposals = proposalsOf(view, language);
 	const all = proposals.length + (card === undefined ? 0 : 1);
 	return (
-		<Whole frame={frame} title={concept.label} scripts={["/app/choose.js", SPEAK_SCRIPT, IMPORT_SCRIPT]}>
-			<main class="choose" data-wide hx-include="#onward">
+		<Studio
+			frame={frame}
+			title={concept.label}
+			at="/studio"
+			wide
+			scripts={["/app/choose.js", SPEAK_SCRIPT, IMPORT_SCRIPT]}
+		>
+			<div class="choose" hx-include="#onward">
 				<input type="hidden" id="onward" name="onward" value="1" />
 				<Top view={view} language={language} />
 				{proposals.length > 0 && (
@@ -423,7 +436,7 @@ export function ChoosePage({
 				{canDraw && <WishDialog conceptId={concept.id} family={family} speaks={view.speaks} language={language} />}
 				{importing}
 				<Poller view={view} language={language} />
-			</main>
-		</Whole>
+			</div>
+		</Studio>
 	);
 }

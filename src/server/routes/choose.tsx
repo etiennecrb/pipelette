@@ -13,6 +13,7 @@ import {
 	leaveAside,
 	openBatches,
 	toChoose,
+	toReview,
 } from "../../generate/batches.ts";
 import { isDefect } from "../../generate/checks.ts";
 import { t } from "../../i18n.ts";
@@ -28,6 +29,7 @@ import {
 	versionsOf,
 	Ways,
 } from "../../ui/studio/choose.tsx";
+import { Counts } from "../../ui/studio/layout.tsx";
 import { type Context, type Env, type Events, field, goTo, idOf, page, pathId, reload } from "../http.ts";
 import type { Services } from "../services.ts";
 import type { Importing } from "./import.tsx";
@@ -45,12 +47,22 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 		return concept;
 	}
 
+	/** Where a word is among those that wait, in the order the bank has them, or `undefined` when it is alone. */
+	function placeOf(conceptId: number): ChooseView["place"] {
+		const ids = toReview(db).map(({ id }) => id);
+		const at = ids.indexOf(conceptId);
+		const beside = (step: number) => ids[(at + step + ids.length) % ids.length] ?? conceptId;
+		return at < 0 || ids.length < 2
+			? undefined
+			: { at: at + 1, count: ids.length, before: beside(-1), after: beside(1) };
+	}
+
 	function viewOf(c: Context, concept: Concept): ChooseView {
 		return {
 			concept,
 			card: activeCard(db, concept.id),
 			batches: openBatches(db, concept.id).map((batch) => batchView(batch, c.get("language"))),
-			left: toChoose(db).length,
+			place: placeOf(concept.id),
 			more: harness.moreFor(concept.id),
 			canDraw: harness.images !== undefined,
 			speaks: providers.transcription !== undefined,
@@ -106,6 +118,7 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 				<Top view={view} language={language} oob />
 				<Ways view={view} language={language} oob />
 				<Poller view={view} language={language} oob />
+				<Counts frame={frameOf(c)} />
 			</>,
 		);
 	});

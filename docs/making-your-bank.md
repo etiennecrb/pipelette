@@ -58,7 +58,7 @@ A child is never drawn in the bath, on the toilet or undressed: the place or the
 
 ## 3. Choose
 
-The words whose pictures are ready are in the bank, under **To review**, and the menu says how many there are. Open one: its pictures are side by side, or one at a time on a phone, where you slide from one to the next. **Choose this picture** puts it in the bank and leads to the next word that waits, so that ten words are ten looks and ten clicks. **Choose later** goes back to the bank, and nothing is lost.
+The words whose pictures are ready are in the bank, under **To review**, and the menu says how many there are. Open one: its pictures are side by side, or one at a time on a phone, where you slide from one to the next. **Choose this picture** puts it in the bank and leads to the next word that waits, so that ten words are ten looks and ten clicks. The arrows at the top go to the word before or after without deciding, and **To review**, beside them, goes back to them all: nothing is lost.
 
 Look closely: details vanish once the picture is on a card. The remarks under a picture are a machine's: it misses some, and approves nothing. Only you decide.
 

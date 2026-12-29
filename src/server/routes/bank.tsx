@@ -68,23 +68,21 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		return card;
 	}
 
-	/** What waits for a person, each with its pictures: those one can choose from come before those being drawn. */
+	/** What waits for a person, each with its pictures. */
 	function waitingFor(c: Context): Waiting[] {
-		return toReview(db)
-			.map(({ id, label, drawing }) => {
-				const { ideas, abstract } = openIdeas(c, id);
-				// A drawing that failed says nothing once another came.
-				const slots = ideas.filter(({ step, shot }) => step !== "done" || shot?.shown !== undefined);
-				return {
-					id,
-					label,
-					drawing,
-					card: activeCard(db, id),
-					slots: slots.length > 0 ? slots : ideas.slice(0, 1),
-					abstract,
-				};
-			})
-			.sort((a, b) => Number(a.drawing) - Number(b.drawing));
+		return toReview(db).map(({ id, label, drawing }) => {
+			const { ideas, abstract } = openIdeas(c, id);
+			// A drawing that failed says nothing once another came.
+			const slots = ideas.filter(({ step, shot }) => step !== "done" || shot?.shown !== undefined);
+			return {
+				id,
+				label,
+				drawing,
+				card: activeCard(db, id),
+				slots: slots.length > 0 ? slots : ideas.slice(0, 1),
+				abstract,
+			};
+		});
 	}
 
 	/**

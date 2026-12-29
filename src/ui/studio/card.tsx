@@ -6,12 +6,12 @@ import { type Card, KINDS, LABEL_MAX } from "../../bank/bank.ts";
 import { t } from "../../i18n.ts";
 import type { Family } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
-import { Icon, type IconName } from "../icons.tsx";
+import { Icon } from "../icons.tsx";
 import { LiveCard } from "../live.tsx";
 import { ListedPicture, PictureView } from "../picture.tsx";
 import { Credits, kindName } from "./bank.tsx";
 import { PickPictures } from "./import.tsx";
-import { CropDialog, DialogHead, Field, Notice, Warning, WordChips } from "./layout.tsx";
+import { Around, BackTo, CropDialog, DialogHead, Field, Notice, Warning, WordChips } from "./layout.tsx";
 import { EditDialog, WishDialog } from "./review.tsx";
 
 const SOURCE_TEXT = {
@@ -39,22 +39,12 @@ export type CardWays = {
 
 /** The way back to the bank, and the card before and after this one there (`bank.js` knows them). */
 function Head({ language }: { language: Language }) {
-	const step = (by: "-1" | "1", icon: IconName, name: "cardBefore" | "cardAfter") => (
-		<a href="/studio" aria-label={t(language, name)} data-step={by}>
-			<Icon name={icon} class="size-5.5" />
-		</a>
-	);
 	return (
 		<header class="panel-head">
-			<a class="panel-back" href="/studio" data-shut>
-				<Icon name="left" class="size-5.5" />
+			<BackTo href="/studio" shuts>
 				{t(language, "bank")}
-			</a>
-			<div class="panel-place" data-place={t(language, "cardPlace")} hidden>
-				{step("-1", "left", "cardBefore")}
-				<span />
-				{step("1", "right", "cardAfter")}
-			</div>
+			</BackTo>
+			<Around before="/studio" after="/studio" data-place={t(language, "cardPlace")} hidden language={language} />
 			<a class="btn max-lg:hidden" data-variant="outline" href="/studio" data-shut>
 				{t(language, "close")}
 			</a>

@@ -830,6 +830,20 @@ input[type="range"].input {
 			overflow: hidden;
 		}
 	}
+	/* The way back from what is open, and its place among the others. */
+	.back-to {
+		@apply -ms-2 flex h-11 items-center gap-1 rounded-lg pe-2 text-[1.0625rem] font-medium text-tint-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring;
+	}
+	.around {
+		@apply -me-2.5 flex items-center gap-1 text-muted-foreground tabular-nums;
+
+		& > a {
+			@apply grid size-11 place-content-center rounded-lg text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
+		}
+		&[hidden] {
+			display: none;
+		}
+	}
 	.panel-head {
 		@apply sticky top-0 z-10 flex min-h-15 items-center justify-between gap-3 border-b bg-card px-4 pb-2 lg:px-6;
 		padding-top: max(0.5rem, env(safe-area-inset-top));
@@ -837,18 +851,11 @@ input[type="range"].input {
 		& > .btn {
 			@apply h-11 rounded-lg text-base;
 		}
-	}
-	.panel-back {
-		@apply -ms-2 flex h-11 items-center gap-1 rounded-lg pe-2 text-[1.0625rem] font-medium text-tint-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring lg:hidden;
-	}
-	.panel-place {
-		@apply -me-2.5 flex items-center gap-1 text-muted-foreground tabular-nums lg:-ms-2.5 lg:me-0;
-
-		& > a {
-			@apply grid size-11 place-content-center rounded-lg text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring;
+		& > .back-to {
+			@apply lg:hidden;
 		}
-		&[hidden] {
-			display: none;
+		& > .around {
+			@apply lg:-ms-2.5 lg:me-0;
 		}
 	}
 	.panel-body {
@@ -968,18 +975,34 @@ input[type="range"].input {
 	.choose {
 		@apply flex flex-col gap-5 sm:gap-6;
 	}
+	/* The word, between the way back and its place. On a phone it is under them, and they stay, as over an open card. */
 	.choose-top {
-		@apply grid grid-cols-[1fr_auto] items-center gap-x-3 pb-1 sm:grid-cols-[1fr_auto_1fr] sm:pb-2;
-		padding-top: max(0.875rem, env(safe-area-inset-top));
-
 		& > h1 {
-			@apply min-w-0 text-xl leading-tight font-bold break-words sm:col-start-2 sm:row-start-1 sm:text-center sm:text-[1.625rem];
+			@apply min-w-0 text-xl leading-tight font-bold break-words;
 		}
-		& > p {
-			@apply row-start-2 text-[0.9375rem] text-muted-foreground sm:col-start-1 sm:row-start-1;
+		@media (width >= 40rem) {
+			@apply grid grid-cols-[1fr_auto_1fr] items-center gap-x-4 pt-5;
+
+			& > div {
+				display: contents;
+			}
+			& > h1 {
+				@apply col-start-2 row-start-1 text-center text-[1.625rem];
+			}
+			& .back-to {
+				@apply justify-self-start;
+			}
+			& .around {
+				@apply col-start-3 row-start-1 justify-self-end;
+			}
 		}
-		& > .btn {
-			@apply col-start-2 row-span-2 row-start-1 h-11 justify-self-end rounded-[0.625rem] px-3 text-[0.9375rem] font-semibold sm:col-start-3 sm:row-span-1 sm:px-4 sm:text-base;
+		@media (width < 40rem) {
+			display: contents;
+
+			& > div {
+				@apply sticky top-0 z-10 -mx-4 flex min-h-15 items-center justify-between gap-3 border-b bg-card px-4 pb-2;
+				padding-top: max(0.5rem, env(safe-area-inset-top));
+			}
 		}
 	}
 	.idea {
@@ -1022,7 +1045,7 @@ input[type="range"].input {
 		/* Five rows, so that what is under one picture is level with what is under the next. */
 		.ideas {
 			/* The picture, what is above it and what is under it fit in the window. */
-			--side: clamp(14rem, calc(100dvh - 25rem), 24rem);
+			--side: clamp(14rem, calc(100dvh - 28.5rem), 24rem);
 			@apply -mb-6 grid justify-center gap-x-5 lg:gap-x-7;
 			grid-template-columns: repeat(3, minmax(0, var(--side)));
 
@@ -1061,6 +1084,9 @@ input[type="range"].input {
 	 * it under the small pictures.
 	 */
 	@media (width < 40rem) {
+		.studio:has(.choose) > .menu {
+			display: none;
+		}
 		.gallery {
 			@apply relative;
 
@@ -1344,13 +1370,13 @@ input[type="range"].input {
 		bottom: 1.5rem;
 	}
 	/* Some pages have another bar at the bottom than the menu, or none. */
-	.studio:has(.choose) > & {
-		bottom: calc(1.5rem + env(safe-area-inset-bottom));
-	}
 	.studio:has(.selection) > & {
 		bottom: calc(6rem + env(safe-area-inset-bottom));
 	}
 	@media (width < 40rem) {
+		.studio:has(.choose) > & {
+			bottom: calc(1.5rem + env(safe-area-inset-bottom));
+		}
 		.studio:has(.idea-keep) > & {
 			bottom: calc(5.75rem + env(safe-area-inset-bottom));
 		}
