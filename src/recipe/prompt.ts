@@ -309,6 +309,7 @@ export function fixPrompt(
 		const kept = inOtherClothes(scene) ? "face and hair. The child is" : "face, hair and clothes:";
 		parts.push(
 			`The second picture is only the reference for the child's ${kept} ${character.description}, in ${clothesIn(scene, character)}. ` +
+				"Its smile and its pose are not to copy: both stay as they are in the first picture, unless the change is about them. " +
 				`The child has exactly two arms and two hands, and is fully dressed.${swimming ? ` ${COVERED}` : ""}`,
 		);
 	} else {
