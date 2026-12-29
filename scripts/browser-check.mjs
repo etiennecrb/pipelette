@@ -367,6 +367,7 @@ async function pictures() {
 	await page.goto("/studio?show=waiting");
 	await shoot("14-to-choose");
 	await dialogStays();
+	await lookAround();
 }
 
 /** On a phone, one picture is in sight at a time, and the button at the bottom is the one that keeps it. */
@@ -453,6 +454,20 @@ async function dialogStays() {
 	await page.keyboard.press("Escape");
 	await answer;
 	await page.unrouteAll({ behavior: "ignoreErrors" });
+}
+
+/** From a word that waits to the next, then back to them all, without deciding on any. */
+async function lookAround() {
+	const title = page.getByRole("heading", { level: 1 });
+	const word = await title.textContent();
+	await page.getByText("1 sur 2", { exact: true }).waitFor();
+	await link("Carte suivante").click();
+	await page.getByText("2 sur 2", { exact: true }).waitFor();
+	assert.notEqual(await title.textContent(), word);
+	await shoot("42-choose-next");
+	await link("À valider").click();
+	await bankAt("waiting");
+	assert.equal(await page.locator("#waiting a[data-waits]").count(), 2);
 }
 
 /** The bank: a card opens beside the others and leaves them in place, and one click takes back what was done. */

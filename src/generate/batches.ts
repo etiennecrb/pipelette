@@ -239,8 +239,8 @@ const FAILURE_MS = 7 * 24 * 60 * 60 * 1000;
 export type ToReview = { id: number; label: string; drawing: boolean };
 
 /**
- * The concepts that wait for a person, the latest first: pictures to decide on, a word that a sign would say better, or
- * a try that stopped or gave none.
+ * The concepts that wait for a person: pictures to decide on, a word that a sign would say better, or a try that stopped
+ * or gave none. Those one can decide on come before those being drawn, and the latest first.
  */
 export function toReview(db: Database, at: number = Date.now()): ToReview[] {
 	return db
@@ -255,7 +255,7 @@ export function toReview(db: Database, at: number = Date.now()): ToReview[] {
 			 FROM batches JOIN concepts ON concepts.id = batches.concept_id
 				LEFT JOIN candidates ON candidates.batch_id = batches.id
 			 WHERE NOT ${CLOSED}
-			 GROUP BY concepts.id HAVING undecided OR unfinished OR failed ORDER BY max(batches.id) DESC`,
+			 GROUP BY concepts.id HAVING undecided OR unfinished OR failed ORDER BY drawing, max(batches.id) DESC`,
 			{ since: new Date(at - FAILURE_MS).toISOString() },
 		)
 		.map(({ id, label, drawing }) => ({ id, label, drawing: drawing === 1 }));
