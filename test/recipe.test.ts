@@ -554,6 +554,10 @@ test("a fix asks to keep everything but what was wrong", () => {
 	const prompt = fixPrompt(recipe, sceneOf("sauter", "The child jumps.", true), "every letter is gone.", true);
 	assert.match(prompt, /^Keep everything in the first picture identical, but: every letter is gone\./);
 	assert.match(prompt, /second picture is only the reference/);
+	assert.match(
+		repairOf(["impossible"]),
+		/proportions of its age, and nobody in front is cut by the edge, unless the scene asks for a closer view/,
+	);
 	assert.match(prompt, /Its smile and its pose are not to copy: both stay as they are in the first picture, unless/);
 });
 
