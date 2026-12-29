@@ -167,6 +167,41 @@ test("OpenAI's API generates from text alone, and edits as soon as a picture goe
 	assert.equal(bodyOf<FormData>(copy.sent).get("store"), null, "a server that copies it may not know the field");
 });
 
+test("Meta's API is sent its pictures in JSON, in their order and with their own types, never as files", async () => {
+	const { send, sent } = sender(json({ data: [{ b64_json: "AAAA" }] }));
+	const provider = imageProvider({ ...OPENAI, baseUrl: "https://api.meta.ai/v1", model: "muse" }, send);
+	const pictures = [
+		{ type: "image/webp" as const, data: Uint8Array.of(1) },
+		{ type: "image/jpeg" as const, data: Uint8Array.of(2) },
+		{ type: "image/png" as const, data: Uint8Array.of(3) },
+	];
+	const urls = ["data:image/webp;base64,AQ==", "data:image/jpeg;base64,Ag==", "data:image/png;base64,Aw=="];
+	const fields = { model: "muse", prompt: "Draw.", size: "1024x1024" };
+	for (const count of [1, 3]) {
+		await provider?.draw({ prompt: "Draw.", pictures: pictures.slice(0, count) });
+		const request = sent.at(-1);
+		assert.equal(request?.url, "https://api.meta.ai/v1/images/edits");
+		assert.equal(request?.headers.get("content-type"), "application/json");
+		assert.deepEqual(request?.body, { ...fields, images: urls.slice(0, count).map((image_url) => ({ image_url })) });
+	}
+	await provider?.draw({ prompt: "Draw.", pictures: [] });
+	assert.equal(sent.at(-1)?.url, "https://api.meta.ai/v1/images/generations");
+	assert.deepEqual(sent.at(-1)?.body, fields);
+});
+
+test("OpenAI and the servers that copy it are sent files in their order, and one alone is plain `image`", async () => {
+	const pictures = [1, 2].map((byte) => ({ type: "image/jpeg" as const, data: Uint8Array.of(byte) }));
+	for (const baseUrl of [OPENAI.baseUrl, "http://localhost:9000/v1"]) {
+		const { send, sent } = sender(json({ data: [{ b64_json: "AAAA" }] }));
+		const provider = imageProvider({ ...OPENAI, baseUrl }, send);
+		await provider?.draw({ prompt: "Draw.", pictures });
+		await provider?.draw({ prompt: "Draw.", pictures: pictures.slice(0, 1) });
+		const files = bodyOf<FormData>(sent).getAll("image[]") as File[];
+		assert.deepEqual(await Promise.all(files.map(async (file) => (await file.bytes())[0])), [1, 2]);
+		assert.ok(bodyOf<FormData>(sent, 1).get("image") instanceof File);
+	}
+});
+
 test("a busy provider is asked again, more slowly each time, and any other refusal is final", async () => {
 	const waits: number[] = [];
 	const pause = async (ms: number) => void waits.push(ms);
