@@ -344,7 +344,7 @@ test("the writer's answer is checked before it is used", async () => {
 		place: { name: "parc", description: "a park, with a slide" },
 	});
 	const [system, user] = bodyOf<{ messages: { content: string }[] }>(sent).messages;
-	assert.match(system?.content ?? "", /Describe the pose, not the result/);
+	assert.match(system?.content ?? "", /says the adult's words, and not the name of a thing in it/);
 	assert.match(user?.content ?? "", /in French: "parc"/);
 	for (const bad of [{}, null, { ...good, kind: "person" }, { ...good, scene: "" }, { ...good, shows_child: "no" }]) {
 		const writer = new ChatWriter(CHAT, sender(says(JSON.stringify(bad))).send);
@@ -370,9 +370,9 @@ test("the writer is given the framings that work, and its ideas say each whether
 		assert.ok(system?.content.includes(name) && system.content.includes(example), name);
 	}
 	assert.match(JSON.stringify(sent[0]?.body), /"enum":\[[^\]]*"feeling_and_its_cause"/, "one it may answer");
-	assert.match(user?.content ?? "", /- \(nobody\) A school\./);
+	assert.match(user?.content ?? "", /- \(without the child\) A school\./);
 	assert.match(user?.content ?? "", /at least one new scene has the child in it/);
-	assert.doesNotMatch(user?.content ?? "", /has nobody in it/, "there is one already");
+	assert.doesNotMatch(user?.content ?? "", /at least one new scene is without the child/, "there is one already");
 	const jump = sender(says(JSON.stringify({ scenes: ideas })));
 	await new ChatWriter(CHAT, jump.send).others({ label: "sauter", kind: "action" }, known, 2, "fr");
 	assert.match(bodyOf<{ messages: { content: string }[] }>(jump.sent).messages[1]?.content ?? "", /in each of them/);
@@ -475,6 +475,11 @@ test("the reviewer is told what a feeling and an object need, and a place with n
 		/cuts off the head of someone in front.*unless the scene asks for a closer view.*legs that fade out or stop at the bottom of the picture.*are no fault/,
 	);
 	assert.match(action, /People small in the background, a body partly hidden by a table, .* are no fault/);
+	assert.match(await told("place"), /the place or the object, with nobody\./);
+	assert.match(
+		await told("place", undefined, "A station. Travellers walk along the platform."),
+		/the place or the object, with its own people, who may be small and few\./,
+	);
 	const another = /the object could as well be another one/;
 	assert.match(await told("object"), another);
 	assert.match(await told("object", "a yellow t-shirt"), another);

@@ -423,10 +423,18 @@
     "kind": "place",
     "child": true,
     "aliases": ["magasin", "supermarché", "faire les courses"],
-    "scene": "Inside a food shop: shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. {Adult} stands behind the trolley, both hands on its bar. No labels and no signs.",
-    "shown": "L’intérieur d’un magasin d’alimentation : des rayons pleins de légumes, de fruits et de lait remplissent presque toute l’image, vus de trois quarts. Devant, l’enfant, en {top}, {bottom} et {shoes}, met une pomme rouge dans un chariot où il y a déjà du pain et des carottes, une main sur le bord du chariot. {Adult} est derrière le chariot, les deux mains sur la barre. Ni étiquettes ni panneaux.",
-    "place": "a food shop, with shelves full of vegetables, fruit and milk, and shopping trolleys",
-    "placeShown": "un magasin d’alimentation, avec des rayons pleins de légumes, de fruits et de lait, et des chariots"
+    "scene": "Inside a lively supermarket, seen from a three-quarter angle, with long shelves full of vegetables, fruit, milk and boxes on both sides of a wide aisle. At the back, in plain sight, a cashier with short black hair, in a green apron, sits at the checkout and serves another customer. In front, large and close to us, the child, in {their} {top}, {bottom} and {shoes}, puts a carton of milk into a shopping trolley with bread and carrots in it. {Adult} stands behind the trolley, both hands on its bar, and looks at the child. Along the shelves, smaller, other customers with other hair and other clothes push their trolleys. No labels and no signs.",
+    "shown": "L’intérieur d’un supermarché animé, vu de trois quarts, avec de longs rayons pleins de légumes, de fruits, de lait et de boîtes de chaque côté d’une large allée. Au fond, bien visible, une caissière aux cheveux noirs et courts, en tablier vert, est assise à la caisse et sert un autre client. Devant, grand et près de nous, l’enfant, en {top}, {bottom} et {shoes}, met une brique de lait dans un chariot où il y a déjà du pain et des carottes. {Adult} est derrière le chariot, les deux mains sur la barre, et regarde l’enfant. Le long des rayons, plus petits, d’autres clients aux cheveux et aux vêtements différents poussent leur chariot. Ni étiquettes ni panneaux.",
+    "place": "a supermarket, with long shelves full of vegetables, fruit, milk and boxes on both sides of a wide aisle, and a checkout at the back",
+    "placeShown": "un supermarché, avec de longs rayons pleins de légumes, de fruits, de lait et de boîtes de chaque côté d’une large allée, et une caisse au fond",
+    "former": [
+      {
+        "scene": "Inside a food shop: shelves full of vegetables, fruit and milk fill most of the picture, seen from a three-quarter angle. In front of them, the child in {their} {top}, {bottom} and {shoes} puts a red apple into a shopping trolley with bread and carrots in it, one hand on the edge of the trolley. {Adult} stands behind the trolley, both hands on its bar. No labels and no signs.",
+        "shown": "L’intérieur d’un magasin d’alimentation : des rayons pleins de légumes, de fruits et de lait remplissent presque toute l’image, vus de trois quarts. Devant, l’enfant, en {top}, {bottom} et {shoes}, met une pomme rouge dans un chariot où il y a déjà du pain et des carottes, une main sur le bord du chariot. {Adult} est derrière le chariot, les deux mains sur la barre. Ni étiquettes ni panneaux.",
+        "place": "a food shop, with shelves full of vegetables, fruit and milk, and shopping trolleys",
+        "placeShown": "un magasin d’alimentation, avec des rayons pleins de légumes, de fruits et de lait, et des chariots"
+      }
+    ]
   },
   {
     "label": "boulangerie",
@@ -481,10 +489,18 @@
     "kind": "place",
     "child": true,
     "aliases": ["la gare", "une gare", "le train", "un train", "prendre le train"],
-    "scene": "A long white train stands along the platform of a station, seen from a three-quarter angle, with its door open, under a roof on metal posts. The child, in {their} {top}, {bottom} and {shoes}, and {adult} get on together, hand in hand, seen from the side and turned towards the door. A yellow suitcase stands on the platform beside the child, and a blue one beside the adult. Nothing is written on the train or on the platform.",
-    "shown": "Un long train blanc est le long du quai d’une gare, vu de trois quarts, la porte ouverte, sous un toit à poteaux de métal. L’enfant, en {top}, {bottom} et {shoes}, et {adult} montent ensemble, main dans la main, vus de côté et tournés vers la porte. Une valise jaune est sur le quai à côté de l’enfant, et une bleue à côté de l’adulte. Rien n’est écrit sur le train ni sur le quai.",
-    "place": "a station, with a long white train along a paved platform, under a roof on metal posts",
-    "placeShown": "une gare, avec un long train blanc le long d’un quai pavé, sous un toit à poteaux de métal",
+    "scene": "The platform of a lively railway station, seen from a three-quarter angle. Behind, large and in plain sight, stands the station building in pale stone, with tall arched windows and a big round clock with hands and no numbers, and a long white train waits along the platform, its door open. In front, large and close to us, the child, in {their} {top}, {bottom} and {shoes}, and {adult} walk hand in hand along the platform towards the train, each pulling a suitcase, a small yellow one and a blue one. Behind them, smaller, travellers with other hair and other clothes wait on a bench or walk with their suitcases. Nothing is written on the train or on the building.",
+    "shown": "Le quai d’une gare animée, vu de trois quarts. Derrière, grand et bien visible, le bâtiment de la gare en pierre claire, avec de hautes fenêtres en arc et une grosse horloge ronde à aiguilles, sans chiffres, et un long train blanc qui attend le long du quai, la porte ouverte. Devant, grands et près de nous, l’enfant, en {top}, {bottom} et {shoes}, et {adult} marchent main dans la main sur le quai vers le train, chacun avec sa valise à roulettes, une petite jaune et une bleue. Derrière, plus petits, des voyageurs aux cheveux et aux vêtements différents attendent sur un banc ou marchent avec leurs valises. Rien n’est écrit sur le train ni sur le bâtiment.",
+    "place": "a railway station, with a building in pale stone with a big round clock, and a long white train along a paved platform",
+    "placeShown": "une gare, avec un bâtiment en pierre claire et sa grosse horloge ronde, et un long train blanc le long d’un quai pavé",
+    "former": [
+      {
+        "scene": "A long white train stands along the platform of a station, seen from a three-quarter angle, with its door open, under a roof on metal posts. The child, in {their} {top}, {bottom} and {shoes}, and {adult} get on together, hand in hand, seen from the side and turned towards the door. A yellow suitcase stands on the platform beside the child, and a blue one beside the adult. Nothing is written on the train or on the platform.",
+        "shown": "Un long train blanc est le long du quai d’une gare, vu de trois quarts, la porte ouverte, sous un toit à poteaux de métal. L’enfant, en {top}, {bottom} et {shoes}, et {adult} montent ensemble, main dans la main, vus de côté et tournés vers la porte. Une valise jaune est sur le quai à côté de l’enfant, et une bleue à côté de l’adulte. Rien n’est écrit sur le train ni sur le quai.",
+        "place": "a station, with a long white train along a paved platform, under a roof on metal posts",
+        "placeShown": "une gare, avec un long train blanc le long d’un quai pavé, sous un toit à poteaux de métal"
+      }
+    ],
     "picture": "station.jpg",
     "adult": 2
   },

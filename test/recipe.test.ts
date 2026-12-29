@@ -172,10 +172,14 @@ test("the starter says all it has in French too, which a person may change and s
 		assert.equal(keptFrom(db, "fr", shown), text);
 		assert.equal(shownIn(db, "en", text), text);
 	}
-	for (const { label, scene, shown, child, place } of starterConcepts("fr")) {
+	for (const { label, scene, shown, child, place, former = [] } of starterConcepts("fr")) {
 		assert.doesNotMatch(sceneRead(db, "fr", scene), /[{}]|\b(?:the|child)\b/i, label);
 		assert.equal(sceneOf(label, `${shown} Voilà.`, child).withCharacter, child, label);
 		assert.ok(place === undefined || wordingOf(db, "fr", place) !== undefined, label);
+		for (const before of former) {
+			assert.doesNotMatch(sceneRead(db, "fr", before.scene), /[{}]|\b(?:the|child)\b/i, label);
+			assert.equal(shownIn(db, "fr", before.place ?? ""), before.placeShown ?? "", label);
+		}
 	}
 });
 
@@ -274,6 +278,59 @@ test("a change that takes the child's clothes off is known, however it is said",
 	]) {
 		assert.ok(!undresses(typed), typed);
 	}
+});
+
+test("a place has its own people when its scene names them, and nobody otherwise", () => {
+	const nobody = /There is nobody in the picture/;
+	const own = /The people of the place are part of its background.* nobody stands out/;
+	const place = (text: string) => picturePrompt(recipe, sceneOf("la gare", text, false), "place");
+	for (const scene of [
+		"A station. Travellers wait on the platform.",
+		"A waiter carries two plates between the tables.",
+		"Un marché. Une marchande tend une pomme à un client.",
+	]) {
+		assert.match(place(scene), own, scene);
+		assert.doesNotMatch(place(scene), nobody, scene);
+	}
+	for (const scene of [
+		"A farm, with a red barn. The place is empty of people.",
+		"A station without any travellers.",
+		"The doctor's room, with a green couch.",
+		"Une gare, sans voyageurs.",
+		"La salle d’attente du dentiste, avec des chaises.",
+	]) {
+		assert.match(place(scene), nobody, scene);
+		assert.doesNotMatch(place(scene), own, scene);
+	}
+	const bath = "A white room with a tub. Travellers wait in it.";
+	assert.throws(() => sceneOf("prendre un bain", bath, false), undressed, "nor do they come where nobody may");
+});
+
+test("a word for someone that only says which thing it is, or whom it is for, shows no one", () => {
+	for (const thing of [
+		"A clear baby bottle with a yellow teat, whole and large in the middle.",
+		"A large white passenger plane, its passenger door open.",
+		"A doctor bag beside a chef hat and a student desk.",
+		"A station with a long passenger train, without any other travellers.",
+		"Un long train de voyageurs le long du quai.",
+	]) {
+		assert.ok(!showsSomeone(thing), thing);
+	}
+	for (const people of [
+		"A baby with a bottle.",
+		"A passenger boards the plane.",
+		"The driver waits at the door.",
+		"Un groupe de voyageurs attend.",
+	]) {
+		assert.ok(showsSomeone(people), people);
+	}
+	for (const pool of [
+		"An indoor pool, with a blue slide and seats for visitors.",
+		"Une piscine, avec un grand bassin bleu et des gradins pour les spectateurs.",
+	]) {
+		assert.equal(sceneOf("la piscine", pool, false).guard, "nobody", pool);
+	}
+	assert.throws(() => sceneOf("la piscine", "A pool. Visitors watch from the seats.", false), undressed);
 });
 
 test("someone of the family has one article, whatever the writer puts before them", () => {
@@ -411,9 +468,10 @@ test("a body has the proportions of its age, and is whole unless the scene or th
 });
 
 test("every framing gives a scene that may be drawn, with words for any character", () => {
-	for (const { name, child, example } of FRAMINGS) {
-		assert.equal(sceneOf("x", example, child).withCharacter, child, name);
-		assert.equal(showsSomeone(example), child, name);
+	for (const { name, shows, example } of FRAMINGS) {
+		assert.equal(sceneOf("x", example, shows === "the child").withCharacter, shows === "the child", name);
+		assert.equal(showsSomeone(example), shows !== "nobody", name);
+		assert.equal(/\{their\}|the child/i.test(example), shows === "the child", name);
 		assert.doesNotMatch(fillScene(example, character), /[{}]/, name);
 	}
 });
@@ -422,7 +480,7 @@ test("a feeling has a framing of its own, with the child in the clothes of the d
 	const framing = FRAMINGS.find(({ name }) => name === "feeling_and_its_cause") ?? assert.fail();
 	assert.equal(framing.for, "action");
 	for (const label of ["tu es triste", "avoir peur"]) {
-		const scene = sceneOf(label, framing.example, framing.child);
+		const scene = sceneOf(label, framing.example, true);
 		assert.equal(scene.guard, undefined, label);
 		assert.ok(picturePrompt(recipe, scene, "action").includes(`in her ${character.top}, ${character.bottom}`), label);
 	}
@@ -447,7 +505,7 @@ test("the sun suit may be drawn laid flat with nobody, in the family's colour", 
 
 test("outside, in a shop or in a vehicle, no framing and no scene of the starter shows the child alone", () => {
 	const scenes = [
-		...FRAMINGS.map(({ name, example, child }) => ({ name, scene: example, child })),
+		...FRAMINGS.map(({ name, example, shows }) => ({ name, scene: example, child: shows === "the child" })),
 		...starterConcepts("fr").map(({ label, scene, child }) => ({ name: label, scene, child })),
 	];
 	const away = /\b(pavement|shop|bakery|bus|street|doctor's room|canteen|playground|classroom)\b/;

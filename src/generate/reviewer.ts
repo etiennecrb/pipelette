@@ -6,7 +6,7 @@ import type { Kind } from "../bank/bank.ts";
 import type { Picture } from "../bank/pictures.ts";
 import type { ChatSetting } from "../config.ts";
 import { HIDDEN, SUIT } from "../recipe/decency.ts";
-import type { Guard } from "../recipe/prompt.ts";
+import { type Guard, hasItsOwnPeople } from "../recipe/prompt.ts";
 import { ask, type Question as ChatQuestion, type Fields, highestCost } from "../shared/chat.ts";
 import type { Send } from "../shared/request.ts";
 import { SPOKEN_LANGUAGE_NAMES, type SpokenLanguage } from "../shared/speech/index.ts";
@@ -79,9 +79,10 @@ const ONE_OBJECT =
 	'"un fruit", is rightly shown by several different ones side by side, none of them larger than the others: that is no fault';
 
 /** What the picture is about. The child may be small beside a place, and that is no fault. */
-function subjectOf(kind: Kind, withChild: boolean): string {
+function subjectOf(kind: Kind, withChild: boolean, withPeople: boolean): string {
 	if (!withChild) {
-		return `the place or the object, with nobody${kind === "object" ? `. ${ONE_OBJECT}` : ""}`;
+		const people = withPeople ? "with its own people, who may be small and few" : "with nobody";
+		return `the place or the object, ${people}${kind === "object" ? `. ${ONE_OBJECT}` : ""}`;
 	}
 	return {
 		action: "the child, and what they do. When they go somewhere, the place may be larger than the child",
@@ -104,7 +105,8 @@ const OF_A_FEELING =
 
 function questionOf({ picture, reference, label, kind, scene, clothes, guard, language }: ToReview): ChatQuestion {
 	const parts = [`The picture should show: ${JSON.stringify(label)}`, `Its scene: ${scene}`];
-	parts.push(`Its main subject: ${subjectOf(kind, clothes !== undefined)}.`);
+	const withPeople = hasItsOwnPeople({ text: scene, withCharacter: clothes !== undefined, guard });
+	parts.push(`Its main subject: ${subjectOf(kind, clothes !== undefined, withPeople)}.`);
 	parts.push(
 		reference === undefined
 			? "There is no reference picture."

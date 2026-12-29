@@ -43,7 +43,9 @@ function ofTheStarter(language: Language): Wording[] {
 		text: String(character[name as keyof Character]),
 		shown,
 	}));
-	const scenes = (read("concepts") as StarterConcept[]).flatMap(({ scene, shown, place, placeShown }) => [
+	const concepts = read("concepts") as StarterConcept[];
+	const said = [...concepts, ...concepts.flatMap(({ former = [] }) => former)];
+	const scenes = said.flatMap(({ scene, shown, place, placeShown }) => [
 		{ text: scene, shown },
 		...(place === undefined || placeShown === undefined ? [] : [{ text: place, shown: placeShown }]),
 	]);
@@ -178,8 +180,8 @@ export function sceneRead(db: Database, language: Language, scene: string): stri
 	const clothes: Record<string, string> = { top, bottom, shoes, pyjamas, coat, hat, gloves };
 	const shown = wordingOf(db, language, scene);
 	// A translation keeps "{their}" at times, before clothes that need no such word in another language than English.
-	const words = shown === undefined || language === "en" ? (shown ?? scene) : shown.replaceAll(/\{their\} /gi, "");
-	return words.replaceAll(/\{(\w+?)(?:_\d+)?\}/g, (_, said: string) => {
+	const words = language === "en" ? shown : shown?.replaceAll(/\{their\} /gi, "");
+	return (words ?? scene).replaceAll(/\{(\w+?)(?:_\d+)?\}/g, (_, said: string) => {
 		const kind = said.toLowerCase();
 		const piece = Object.hasOwn(clothes, kind) ? clothes[kind] : undefined;
 		const word = Object.hasOwn(WORDS, kind) ? t(language, WORDS[kind as keyof typeof WORDS]) : kind;
