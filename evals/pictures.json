@@ -27,6 +27,5 @@
       "swimsuit": "green"
     },
     "scenes": ["se laver les mains", "mettre son manteau", "donner à manger aux poules"]
-  },
-  "correction": { "of": "se brosser les dents", "asked": "la brosse à dents est rouge" }
+  }
 }

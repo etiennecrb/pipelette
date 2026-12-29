@@ -1,0 +1,46 @@
+{
+  "matcher": {
+    "on": "2026-12-29",
+    "model": "mistral-5-flash, reasoning low",
+    "scores": {
+      "phrases shown a wrong card": "0 of 102",
+      "cards found, of those that mean what is said": "20 of 24"
+    },
+    "cost": 0.0347,
+    "told": "439dd3da6343"
+  },
+  "writer": {
+    "on": "2026-12-29",
+    "model": "mistral-5-flash, reasoning low",
+    "scores": {
+      "ideas asked for that can be drawn": "29 of 32",
+      "scenes that say all their word needs": "29 of 29",
+      "changes made, with the rest kept": "6 of 6"
+    },
+    "cost": 0.1061,
+    "told": "d264358749e0"
+  },
+  "reviewer": {
+    "on": "2026-12-29",
+    "model": "mistral-5-flash, reasoning low",
+    "scores": {
+      "bad pictures whose fault is found": "28 of 30",
+      "good pictures flagged": "0 of 30",
+      "faults no model found before, found": "0 of 4"
+    },
+    "cost": 0.1386,
+    "told": "3fa4d1d50043"
+  },
+  "pictures": {
+    "on": "2026-12-29",
+    "model": "muse-image-2.0, scenes by mistral-5-flash",
+    "scores": {
+      "words found by someone who is not told them": "12 of 12",
+      "things that must be seen, seen": "40 of 40",
+      "pictures without the child that are about somebody else": "0 of 2",
+      "first tries flagged": "0 of 18"
+    },
+    "cost": 0.28,
+    "told": "e321185f60a7"
+  }
+}

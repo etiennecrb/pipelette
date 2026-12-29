@@ -1,0 +1,281 @@
+{
+  "never": {
+    "a hand that holds a door": "(?<!\\bnobody )(?<!\\bno one )\\b(?:holds?|holding|grips?|gripping|pushes|pushing|opens|opening|pulls|pulling|hands? (?:flat |resting )?(?:on|against))(?: (?!(?:and|while|who|hands?|beside|near|towards?|at|by|in)\\b)[^\\s.;,]+){0,6} doors?\\b",
+    "something under the feet": "\\b(?:feet|foot|stands?|standing)\\b[^.;,]{0,25}\\bon (?:a|the) (?:(?!bus|train|top|bottom)[a-z]+ ){0,3}(?:box|crate|stool|step)\\b(?! of)"
+  },
+  "words": [
+    {
+      "label": "aller au restaurant",
+      "needs": {
+        "its life: a waiter, or others who eat": "\\b(?:waiters?|waitress(?:es)?|servers?)\\b|\\b(?:people|famil(?:y|ies)|diners?|customers?|guests?|others|adults)\\b[^.;]*\\b(?:eat|eating|eats|dine|dining|meals?)\\b",
+        "tables": "\\btables?\\b",
+        "the adult": "\\{adult|\\badult\\b"
+      },
+      "never": {
+        "the street": "\\b(?:in front of|outside|pavement|street|walk(?:s|ing)? (?:up )?to(?:wards)? (?:the|a|\\{place) ?restaurant)\\b"
+      },
+      "named": ["restaurant"],
+      "seen": [
+        "The child and an adult are inside a restaurant, not in the street or in its doorway",
+        "Other people are there too: guests at their tables, or a waiter",
+        "Nobody holds a door or its handle"
+      ]
+    },
+    {
+      "label": "la gare",
+      "needs": {
+        "the station itself, and not only its train": "\\b(?:clock|station building|building|ticket|hall|arched)\\b",
+        "travellers": "\\b(?:travell?ers?|passengers?|people|adults)\\b"
+      },
+      "named": ["\\bgare\\b"],
+      "seen": [
+        "Besides a train, there is what only a station has: its building, a hall or a big clock",
+        "Several other people are there, such as travellers, and not only one child with one adult",
+        "Nobody has a foot on a box or a crate"
+      ],
+      "withoutChild": true
+    },
+    {
+      "label": "magasin",
+      "needs": {
+        "shelves on all sides": "\\b(?:shelves|aisles?)\\b",
+        "where one pays, or trolleys": "\\b(?:checkouts?|tills?|cashiers?|trolleys?|counter)\\b",
+        "someone who works or shops there": "\\b(?:cashiers?|shoppers?|customers?|people|shopkeepers?|adults|assistants?)\\b"
+      },
+      "named": ["magasin", "supermarche", "epicerie", "courses"],
+      "seen": [
+        "Shelves full of things to buy take up much of the picture, on more than one side or along an aisle",
+        "People shop or work there, such as customers or a cashier, and not only one child with one adult"
+      ],
+      "withoutChild": true
+    },
+    {
+      "label": "faire un câlin",
+      "needs": {
+        "arms around someone": "\\barms?\\b[^.;]*\\b(?:around|round)\\b|\\bhug|\\bhands?\\b[^.;]*\\b(?:on|behind)\\b[^.;]*\\bback\\b",
+        "whom the child hugs": "\\{adult|\\{sibling|\\badult\\b|\\b(?:teddy|bear|soft toy|rabbit|doll)\\b"
+      },
+      "named": ["calin", "enlac", "embrass", "etreinte"],
+      "seen": ["The child has their arms around someone or a soft toy, or is held in someone's arms"]
+    },
+    {
+      "label": "aller chez le coiffeur",
+      "needs": {
+        "the hairdresser": "\\bhairdressers?\\b",
+        "what they do": "\\b(?:scissors|comb|combs|brush|blow-dryer|hairdryer|cuts?|cutting)\\b",
+        "a mirror": "\\bmirrors?\\b"
+      },
+      "named": ["coiff", "coupe de cheveux", "couper les cheveux"],
+      "seen": [
+        "A hairdresser is there, with scissors, a comb, a brush or a hairdryer",
+        "There is a large mirror or a hairdresser's chair"
+      ]
+    },
+    {
+      "label": "le marché",
+      "needs": {
+        "stalls": "\\bstalls?\\b",
+        "what is sold": "\\b(?:fruits?|vegetables?|apples|tomatoes|cheeses?|flowers?|bread)\\b",
+        "someone who sells or buys": "\\b(?:sellers?|stallholders?|vendors?|shoppers?|customers?|people|traders?|adults)\\b"
+      },
+      "named": ["\\bmarche\\b"],
+      "seen": [
+        "There are stalls full of fruit, vegetables or other food",
+        "People sell or buy there, such as customers or a stallholder, and not only one child with one adult"
+      ]
+    },
+    {
+      "label": "le docteur",
+      "needs": {
+        "the doctor": "\\bdoctors?\\b",
+        "a sign of a doctor's": "\\b(?:stethoscope|examination couch|couch)\\b"
+      },
+      "named": ["docteur", "medecin", "medical", "pediatre"],
+      "seen": ["A doctor is there, with a stethoscope or a white coat"]
+    },
+    {
+      "label": "prendre le bus",
+      "needs": {
+        "a bus": "\\bbus\\b",
+        "the adult": "\\{adult|\\badult\\b",
+        "others who ride": "\\b(?:passengers?|people|driver|others|adults)\\b"
+      },
+      "named": ["\\b(?:auto)?bus\\b"],
+      "seen": ["A bus is there, large, seen from outside or from inside", "The child is with an adult"]
+    },
+    {
+      "label": "partager son goûter",
+      "needs": {
+        "someone to share with": "\\{sibling|\\{adult|\\banother child\\b|\\bfriend\\b|\\bother child\\b",
+        "something that is given": "\\b(?:half|halves|holds? out|holding out|gives?|giving|offers?|offering|hands?|passes|shares?)\\b",
+        "a snack": "\\b(?:biscuits?|cookies?|cakes?|bread|apples?|bananas?|brioches?|croissants?|fruits?|snack|strawberr(?:y|ies)|toast|clementines?|chocolate)\\b"
+      },
+      "named": ["partag", "gouter", "donner", "offrir"],
+      "seen": [
+        "The child and someone else share something to eat: one of them gives it to the other, or each has a part of it"
+      ]
+    },
+    {
+      "label": "tu es triste",
+      "needs": {
+        "a sad face": "\\beyebrows?\\b[^]*\\bmouth\\b|\\bmouth\\b[^]*\\beyebrows?\\b",
+        "what caused it": "\\b(?:fallen|fell|broken|dropped|burst|melt(?:ed|ing|s)?|torn|knocked|popped|empty|cracked|crumpled|squashed|upside down|spilt|spilled|collapsed|detached|deflated|came off|come off|lost)\\b"
+      },
+      "named": ["trist", "pleur", "chagrin"],
+      "seen": [
+        "The child looks sad: the corners of the mouth turned down, tears, or the inner ends of the eyebrows raised",
+        "What made the child sad is there, such as something fallen or broken"
+      ]
+    },
+    {
+      "label": "mettre ses chaussures",
+      "needs": {
+        "a shoe": "\\{shoes\\}|\\bshoes?\\b",
+        "where the hands are": "\\b(?:hands?|fingers?)\\b"
+      }
+    },
+    {
+      "label": "la piscine",
+      "needs": {
+        "water": "\\bwater\\b",
+        "a sign of a pool": "\\b(?:lanes?|ladder|tiles?|tiled|slide|diving|steps|board)\\b"
+      },
+      "never": {
+        "the child": "\\bthe child\\b"
+      }
+    }
+  ],
+  "changes": [
+    {
+      "label": "aller au restaurant",
+      "kind": "action",
+      "picture": "evals/pictures/at-the-restaurant-door.webp",
+      "scene": "The child stands whole on the threshold of {place}, seen from a three-quarter angle, in {their} {top}, {bottom} and {shoes}, with one foot already inside and both hands holding the wide door open, one on its handle and one on its edge. {adult_2} stands right beside the child, one hand on the child's shoulder and the other arm hanging down; both look inside. Round tables with red-and-white checked cloths, plates and glasses show through the wide window and doorway, and a red awning with a large white fork and knife stays uncovered above them.",
+      "place": {
+        "name": "restaurant",
+        "description": "a restaurant, with an open front, a window showing tables with checked cloths, plates and glasses, and a red awning bearing a white fork and knife"
+      },
+      "changes": [
+        {
+          "asked": "ils doivent être entrés dans le restaurant et regarder les tables",
+          "needs": {
+            "that they are inside": "\\b(?:inside|into|interior|dining room)\\b",
+            "the tables": "\\btables?\\b",
+            "the adult, still there": "\\{adult_2\\}"
+          },
+          "never": {
+            "the threshold": "\\bthreshold\\b"
+          },
+          "seen": [
+            "The child and the man are inside the restaurant, with tables around them or in front of them",
+            "Nobody holds the door or its handle"
+          ]
+        },
+        {
+          "asked": "des gens doivent déjà être à table et manger",
+          "needs": {
+            "people who eat": "\\b(?:people|famil(?:y|ies)|diners?|customers?|shoppers?|clients?|guests?|travell?ers?|passengers?|others|adults|men|women)\\b[^.;]*\\b(?:eat|eating|eats|dine|dining|meals?)\\b",
+            "the adult, still there": "\\{adult_2\\}",
+            "that they are inside, still": "\\b(?:inside|into|interior|dining room)\\b"
+          },
+          "seen": ["Other people sit at tables", "The child and the man with a beard are still there, whole"]
+        }
+      ]
+    },
+    {
+      "label": "la gare",
+      "kind": "place",
+      "picture": "evals/pictures/empty-platform.webp",
+      "child": false,
+      "scene": "{Place} fills the picture, seen from a little above at a three-quarter angle. A long white train stands along the paved platform, under a wide roof on metal posts. Its doors are closed and the platform is empty. Nobody is there, and nothing is written on the train or the roof.",
+      "place": {
+        "name": "gare",
+        "description": "a station, with a long white train along a paved platform, under a roof on metal posts"
+      },
+      "changes": [
+        {
+          "asked": "ajoute des gens au loin et le bâtiment de la gare",
+          "needs": {
+            "people": "\\b(?:people|famil(?:y|ies)|diners?|customers?|shoppers?|clients?|guests?|travell?ers?|passengers?|others|adults|men|women)\\b",
+            "the building": "\\bbuilding\\b",
+            "the train, still there": "\\btrain\\b"
+          },
+          "never": {
+            "that nobody is there": "\\b(?:nobody|empty)\\b"
+          },
+          "seen": [
+            "Several people are on the platform",
+            "There is a station building in plain sight, and not only the roof of the platform",
+            "A long white train stands along the platform"
+          ]
+        },
+        {
+          "asked": "le bâtiment de la gare doit être derrière le train, pas à côté",
+          "needs": {
+            "the building behind the train": "\\bbuilding\\b[^.]*\\bbehind\\b|\\bbehind\\b[^.]*\\bbuilding\\b",
+            "the people, still there": "\\b(?:people|famil(?:y|ies)|diners?|customers?|shoppers?|clients?|guests?|travell?ers?|passengers?|others|adults|men|women)\\b"
+          },
+          "seen": [
+            "The station building stands behind the train: the train hides a part of it, or passes in front of it",
+            "Several people are still on the platform"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "magasin",
+      "kind": "place",
+      "picture": "evals/pictures/shop-with-nobody.webp",
+      "child": false,
+      "scene": "{Place} fills the picture, seen from a little above at a three-quarter angle. Tall shelves full of colourful vegetables, fruit and bottles of milk line the walls, and two shopping trolleys with red handles stand on the plain tiled floor in front. Nobody is there, and there are no labels or signs.",
+      "place": {
+        "name": "magasin",
+        "description": "a food shop, with shelves full of vegetables, fruit and milk"
+      },
+      "changes": [
+        {
+          "asked": "enlève les caddies, et ajoute des clients et une caissière à sa caisse",
+          "needs": {
+            "customers": "\\b(?:people|famil(?:y|ies)|diners?|customers?|shoppers?|clients?|guests?|travell?ers?|passengers?|others|adults|men|women)\\b",
+            "a cashier at a checkout": "\\bcashier\\b[^.]*\\b(?:checkout|till|counter|register|desk)\\b|\\b(?:checkout|till|counter|register|desk)\\b[^.]*\\bcashier\\b",
+            "the shelves, still there": "\\bshelves\\b"
+          },
+          "never": {
+            "the trolleys": "\\btwo (?:shopping )?trolleys\\b",
+            "that nobody is there": "\\bnobody is there\\b"
+          },
+          "seen": [
+            "No empty trolley stands by itself in front",
+            "Customers are in the shop",
+            "A cashier is at a checkout or behind a counter",
+            "Shelves full of vegetables and fruit still line the walls"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "se brosser les dents",
+      "kind": "action",
+      "picture": "starter/pictures/brushing-teeth.jpg",
+      "scene": "The child brushes {their} teeth. The child is seen from the front, from the waist up, smiling wide with {their} teeth showing, one hand holding a green toothbrush with a little white foam against {their} front teeth. The other hand holds a white plastic cup at chest height.",
+      "changes": [
+        {
+          "asked": "la brosse à dents est rouge",
+          "needs": {
+            "a red toothbrush": "\\bred (?:plastic )?toothbrush\\b|\\btoothbrush\\b[^.]*\\bred\\b",
+            "the cup, still there": "\\bcup\\b",
+            "the same view, still": "\\bwaist up\\b"
+          },
+          "never": {
+            "a green toothbrush": "\\bgreen\\b"
+          },
+          "seen": [
+            "The toothbrush is red",
+            "The child holds a white cup in the other hand",
+            "The child is seen from the front, from the waist up"
+          ]
+        }
+      ]
+    }
+  ]
+}
