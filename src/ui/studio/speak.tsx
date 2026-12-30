@@ -4,8 +4,8 @@
 import type { Child } from "hono/jsx";
 import { type Text, t } from "../../i18n.ts";
 import type { Language } from "../../shared/language.ts";
-import { Icon, type IconName } from "../icons.tsx";
 import { listening } from "../page.tsx";
+import { TalkKey } from "../talk.tsx";
 
 export const SPEAK_SCRIPT = "/app/dictate.js";
 
@@ -17,27 +17,15 @@ export const speakable = (language: Language): Record<string, string> => ({
 	"data-speaks": "true",
 });
 
-/** Opens the microphone, and closes it: what it says is what a press does at that moment. `big`: under the thumb. */
-export function SpeakButton({ big = false, language }: { big?: boolean; language: Language }) {
-	const icon = (name: IconName) => <Icon name={name} class={big ? "size-24" : "size-5"} />;
+/** Opens the microphone, and closes it: its word is what a press does at that moment. */
+export function SpeakButton({ language }: { language: Language }) {
 	return (
-		<button class={big ? "speak-big" : "speak"} type="button" data-speak>
-			<span data-while="rest">
-				{icon("talk")}
-				{t(language, "speak")}
-			</span>
-			<span data-while="opening">
-				{icon("close")}
-				{t(language, "cancel")}
-			</span>
-			<span data-while="listening">
-				{icon("stop")}
-				{t(language, "selectDone")}
-			</span>
-			<span data-while="writing">
-				<i class="spinner" />
-				{t(language, "speakWriting")}
-			</span>
+		<button class="speak" type="button" data-speak>
+			<TalkKey />
+			<span data-while="rest">{t(language, "speak")}</span>
+			<span data-while="opening">{t(language, "cancel")}</span>
+			<span data-while="listening">{t(language, "selectDone")}</span>
+			<span data-while="writing">{t(language, "speakWriting")}</span>
 		</button>
 	);
 }

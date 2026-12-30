@@ -1,6 +1,6 @@
-// Speaking in the place of typing, in a dialog of the studio: one press opens the microphone, and another one closes it, or
-// a silence does. What was said is written down by the server and goes in the field, for the person to read: nothing is
-// done with it before.
+// Speaking in the place of typing, in a dialog of the studio, with the key of the live display: one holds it, speaks and
+// lets go. What one says here is longer, so one may also press it once, and then again, or fall silent. What was said is
+// written down by the server and goes in the field, for the person to read: nothing is done with it before.
 
 import { BEFORE, ear, heightOf, open, PER_SECOND, send, VOICED_MIN, whyNot } from "./microphone.js";
 
@@ -31,8 +31,9 @@ function hear(place, levels) {
 
 const warn = (text) => document.dispatchEvent(new CustomEvent("warn", { detail: text }));
 
-async function start(place) {
-	const mine = { place, chunks: [], first: undefined, last: 0, voiced: 0 };
+/** `held`: the key is down, and a silence ends nothing until one lets it go. */
+async function start(place, held) {
+	const mine = { place, held, chunks: [], first: undefined, last: 0, voiced: 0, released: 0 };
 	const hears = ear();
 	const levels = [];
 	speaking = mine;
@@ -49,9 +50,11 @@ async function start(place) {
 			mine.first ??= mine.chunks.length - 1;
 			mine.last = mine.chunks.length;
 		}
-		const quiet = mine.chunks.length - mine.last;
-		if (mine.voiced < VOICED_MIN ? quiet >= SILENT_MAX : quiet >= QUIET_MAX || mine.chunks.length >= SPOKEN_MAX) {
-			finish({ sure: mine.voiced >= VOICED_MIN });
+		const sure = mine.voiced >= VOICED_MIN;
+		const quiet = mine.chunks.length - Math.max(mine.last, mine.released);
+		const fellSilent = !mine.held && quiet >= (sure ? QUIET_MAX : SILENT_MAX);
+		if (fellSilent || mine.chunks.length >= SPOKEN_MAX) {
+			finish({ sure });
 		}
 	};
 	try {
@@ -128,13 +131,44 @@ function put(field, heard) {
 	field.dispatchEvent(new CustomEvent("heard", { bubbles: true, detail: heard }));
 }
 
-document.addEventListener("click", ({ target }) => {
-	const place = target.closest("[data-speak]")?.closest("[data-speaks]");
-	if (place === undefined || place === null) {
+/** The place whose key `target` is on, if it is on one. */
+const placeOf = (target) => target.closest("[data-speak]")?.closest("[data-speaks]") ?? undefined;
+
+/** The last press opened the microphone: the click it ends with is not another one. */
+let opened = false;
+document.addEventListener("pointerdown", ({ target, button }) => {
+	const place = placeOf(target);
+	opened = place !== undefined && speaking === undefined && button === 0;
+	if (opened) {
+		start(place, true);
+	}
+});
+/** Who has spoken while they held the key has finished. Who has not only pressed it, and goes on with their hands free. */
+function letGo() {
+	if (speaking?.held) {
+		speaking.held = false;
+		speaking.released = speaking.chunks.length;
+		if (speaking.voiced >= VOICED_MIN) {
+			finish();
+		}
+	}
+}
+document.addEventListener("pointerup", letGo);
+document.addEventListener("pointercancel", letGo);
+document.addEventListener("contextmenu", (event) => {
+	// A finger that stays on the key asks for nothing else.
+	if (placeOf(event.target) !== undefined) {
+		event.preventDefault();
+	}
+});
+document.addEventListener("click", ({ target, detail }) => {
+	const place = placeOf(target);
+	// A click without a press is one of the keyboard.
+	if (place === undefined || (opened && detail > 0)) {
 		return;
 	}
 	if (speaking === undefined) {
-		start(place);
+		start(place, false);
 	} else if (place.dataset.ear === "listening") {
 		finish();
 	} else if (place.dataset.ear === "opening") {
