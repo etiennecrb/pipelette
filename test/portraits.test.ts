@@ -204,6 +204,17 @@ test("a place has the picture of its own card when nobody is on it, until its fa
 	assert.equal(picture(), undefined, "and the card is of another farm by now");
 });
 
+test("a card of a place drawn from the app's own scene gives its picture too", async () => {
+	const { db, drawn, sent } = family("The child waves in {place}.");
+	const { pictureId: house } = await drawn({ label: "maison" }, true);
+	const description = starterConcepts("fr").find(({ label }) => label === "maison")?.place ?? "";
+	const id = changePlace(db, undefined, { name: "maison", description });
+	const waving = await drawn({ label: "saluer", company: { place: "maison" } });
+	assert.deepEqual([sent(), waving.sent], [[PORTRAIT, house, PAGE], { place: house }]);
+	changePlace(db, id, { name: "maison", description: "a white house, with a blue door" });
+	assert.equal(placePicture(db, "fr", places(db)[0] ?? assert.fail()), undefined, "it is another house by now");
+});
+
 test("a card of a place gives it no picture when someone is on it, or when it shows another place", async () => {
 	const { db, drawn } = family("The child waves in {place}.", { kind: "place" });
 	const { conceptId } = await drawn({ label: "salon" }, true);

@@ -7,6 +7,7 @@
 
 import {
 	activeCard,
+	type Card,
 	type Concept,
 	changeAliases,
 	chosenKind,
@@ -29,6 +30,8 @@ import { englishOf, keepEnglish, notInEnglish } from "../recipe/english.ts";
 import {
 	describePlace,
 	hasPlace,
+	type KeptPlace,
+	knownPlace,
 	knownPlaces,
 	type Place,
 	placed,
@@ -72,7 +75,7 @@ import {
 	styleOf,
 } from "../recipe/recipes.ts";
 import { stylePicture } from "../recipe/style.ts";
-import { askedOf, keepWording, withoutNames } from "../recipe/wording.ts";
+import { askedOf, keepWording, withoutNames, withSentence } from "../recipe/wording.ts";
 import { Unreadable } from "../shared/chat.ts";
 import { type Language, onOneLine } from "../shared/language.ts";
 import { ProviderFailed } from "../shared/request.ts";
@@ -96,6 +99,7 @@ import {
 	isRedrawn,
 	isSuggestion,
 	keepScene,
+	openBatches,
 	runningBatches,
 	type SceneRow,
 	SUGGESTION,
@@ -109,7 +113,6 @@ import {
 	accompanied,
 	companied,
 	companyNamed,
-	drawableIn,
 	inPlace,
 	isPeopled,
 	joined,
@@ -117,13 +120,23 @@ import {
 	OWN_PLACE,
 	peopleFor,
 	placeOf,
+	refusedIn,
 	staged,
 	suits,
 	whoIn,
 } from "./company.ts";
 import type { ImageProvider } from "./images/provider.ts";
-import { adultInsteadOf, canRefresh, originOf, ownPlaceOf, starterFor, startersOf } from "./likeness.ts";
-import { pageWith, portraitsIn } from "./portraits.ts";
+import {
+	adultInsteadOf,
+	canRefresh,
+	originOf,
+	ownPlaceOf,
+	placeShown,
+	starterFor,
+	starterPlace,
+	startersOf,
+} from "./likeness.ts";
+import { pageWith, placePicture, portraitsIn } from "./portraits.ts";
 import type { Reviewer, ToReview } from "./reviewer.ts";
 import { asksForSomeone, type Idea, type Told, type Writer, type Written } from "./writer.ts";
 
@@ -508,13 +521,17 @@ export class Harness {
 		const company = companyNamed(db, asked, given.company);
 		// Who wrote the scene said who is in it.
 		const people = given.scene === undefined ? peopleFor(db, word, company) : NOBODY;
-		const place = photo === undefined ? placeOf(db, language, company) : undefined;
-		if (place !== undefined) {
-			drawableIn(place, word, people);
+		const asksFor = photo === undefined ? placeOf(db, language, company) : undefined;
+		const why = asksFor && refusedIn(asksFor, word, people);
+		if (why !== undefined) {
+			throw new Refused(why);
 		}
+		// A photo, or a scene a person wrote, says where it happens. One of the app's may do so in the family's own place.
+		const ready = scene === undefined && photo === undefined ? (chosen?.text ?? "") : "";
+		const place = asksFor ?? this.#ownPlace(word, ready, people);
 		if (chosen !== undefined && scene === undefined) {
 			if (this.writer !== undefined) {
-				chosen = suits(db, chosen, people, place) ? chosen : undefined;
+				chosen = suits(db, language, chosen, { people, place }) ? chosen : undefined;
 			} else if (!chosen.withCharacter && isPeopled(word, company)) {
 				// Only another scene has a place for them, and nobody writes one.
 				throw new Refused("sceneNeeded");
@@ -523,6 +540,19 @@ export class Harness {
 		const cleanPhoto = photo === undefined ? undefined : withoutMetadata(photo);
 		const what = { word, asked, scene, wanted, recipe, starter, known, chosen, suggested, cleanPhoto };
 		return { ...what, company, people, place };
+	}
+
+	/**
+	 * The family's own place where one of the app's scenes happens, once it has more to say of it than the scene: other
+	 * words, or a picture.
+	 */
+	#ownPlace(label: string, scene: string, people = NOBODY): KeptPlace | undefined {
+		const [db, language] = [this.#db, this.#language()];
+		const { place, isOther } = ownPlaceOf(db, scene, language) ?? {};
+		if (place === undefined || refusedIn(place, label, people) !== undefined) {
+			return undefined;
+		}
+		return isOther || placePicture(db, language, place, label) !== undefined ? place : undefined;
 	}
 
 	/** Why an order would be refused, or `undefined`: a person is told before they send it, with others. */
@@ -607,13 +637,17 @@ export class Harness {
 		return text;
 	}
 
-	/** Draws one picture of a concept that is there, from what a person has in mind: in words, or only who and where. */
-	imagine(conceptId: number, by: string, words: string, company: Company = {}): number {
+	/**
+	 * Draws one picture of a concept that is there, from what a person has in mind: in words, or only who and where. What
+	 * they were not `asked` is as it is.
+	 */
+	imagine(conceptId: number, by: string, words: string, asked: Company = {}): number {
 		const concept = conceptOf(this.#db, conceptId);
 		if (concept === undefined) {
 			throw new Refused("gone");
 		}
-		const wish = words.trim() === "" && companyKept(company) !== null ? undefined : words;
+		const wish = words.trim() === "" && companyKept(asked) !== null ? undefined : words;
+		const company = { ...this.companyOf(conceptId), ...asked };
 		return this.order({ label: concept.label, conceptId, by, wish, company, wanted: 1, isSure: true });
 	}
 
@@ -623,19 +657,20 @@ export class Harness {
 	}
 
 	/**
-	 * Draws a concept again, from ideas it has not had, or from the same scene when there are none to have. `company`: whom a
-	 * person wants in them and where, or else as they last chose.
+	 * Draws a concept again, from ideas it has not had, or from the same scene when there are none to have. `asked`: whom a
+	 * person wants in them and where, and what they were not asked is as it is.
 	 */
-	retry(conceptId: number, by: string, company: Company = this.#companyOf(conceptId)): number {
+	retry(conceptId: number, by: string, asked: Company = {}): number {
 		const concept = conceptOf(this.#db, conceptId);
 		if (concept === undefined) {
 			throw new Refused("gone");
 		}
+		const company = { ...this.companyOf(conceptId), ...asked };
 		const scene = currentScene(this.#db, conceptId);
 		// Nothing was drawn for it here: its card came with the app, or from the family.
 		const isFirst = scene === undefined || batchesOf(this.#db, conceptId).length === 0;
 		// Nobody writes another scene: the one it has is given whom and where they ask for.
-		const isStaged = this.writer === undefined && companyKept(company) !== null;
+		const isStaged = this.writer === undefined && companyKept(asked) !== null;
 		if (isFirst || isStaged) {
 			return this.order({ label: concept.label, conceptId, by, company });
 		}
@@ -652,15 +687,14 @@ export class Harness {
 	 */
 	restage(conceptId: number, by: string): number {
 		const model = this.#model(conceptId);
-		const { scene, starter } = model;
-		// The starter's scenes describe their place in full: the family's own one is said after.
-		const [db, language] = [this.#db, this.#language()];
-		const place = starter === undefined ? undefined : ownPlaceOf(db, starter, language);
+		const { concept, scene } = model;
+		// The app's scenes describe their place in full: the family's own one is said after.
+		const place = this.#ownPlace(concept.label, scene.text);
 		if (!canRefresh(scene) && place === undefined) {
 			throw new Refused("nobodyToChange");
 		}
 		return this.#fromModel(model, by, {
-			text: place === undefined ? scene.text : inPlace(db, language, scene.text, place),
+			text: place === undefined ? scene.text : inPlace(this.#db, this.#language(), scene.text, place),
 		});
 	}
 
@@ -885,9 +919,40 @@ export class Harness {
 		return recipe;
 	}
 
-	/** Whom and where a person last chose for a concept: other ideas keep them. */
-	#companyOf(conceptId: number): Company {
-		return batchesOf(this.#db, conceptId).find(({ company }) => companyKept(company) !== null)?.company ?? {};
+	/**
+	 * Whom other pictures of a concept show with the child, and where: as a person last chose for those that wait, or else
+	 * as on its card, in the place that one shows, whoever thought of it.
+	 */
+	companyOf(conceptId: number): Company {
+		const db = this.#db;
+		const isChosen = ({ company }: Batch) => companyKept(company) !== null;
+		const waiting = openBatches(db, conceptId).find(isChosen);
+		if (waiting !== undefined) {
+			return waiting.company;
+		}
+		const card = activeCard(db, conceptId);
+		if (card === undefined) {
+			return batchesOf(db, conceptId).find(isChosen)?.company ?? {};
+		}
+		// A change to a picture, or another drawing of it, has the people of the one it started from.
+		const drawn = card.candidateId === null ? undefined : candidateOf(db, card.candidateId);
+		let batch = drawn && batchOf(db, drawn.batchId);
+		while (batch !== undefined && !isChosen(batch)) {
+			batch = this.#startOf(batch);
+		}
+		const { adult = [], sibling = [] } = batch?.company ?? {};
+		const place = this.#placeOfCard(card);
+		// One nobody chose for these is left out where they could not be drawn, rather than refused.
+		const isDrawn = place && refusedIn(place, card.label, peopleFor(db, card.label, { adult, sibling })) === undefined;
+		return { adult, sibling, ...(isDrawn && { place: place.name }) };
+	}
+
+	/** The place of a card: itself when it is one, or the one it shows, or where the app's own scene of its word happens. */
+	#placeOfCard(card: Card): Place | undefined {
+		const [db, language] = [this.#db, this.#language()];
+		const itself = card.kind === "place" ? knownPlace(db, language, card.label) : undefined;
+		const starter = starterFor([card.label, ...card.aliases], language);
+		return itself ?? placeShown(db, card, language) ?? (starter && starterPlace(starter.scene, language));
 	}
 
 	#photoOf(conceptId: number): number | null {
@@ -1538,8 +1603,11 @@ export class Harness {
 			const value = await this.#ofWriter(writer, () =>
 				writer.tighten(concept.label, scene.text, problems, this.#language()),
 			);
-			const text = withPlaceOf(scene.text, accompanied(db, value.scene, concept.label, castOf(scene.text)));
-			keepWording(db, this.#language(), text, value.shown && withPlaceOf(scene.text, value.shown, "le lieu"));
+			const said = withPlaceOf(scene.text, accompanied(db, value.scene, concept.label, castOf(scene.text)));
+			keepWording(db, this.#language(), said, value.shown && withPlaceOf(scene.text, value.shown, "le lieu"));
+			// One that leaves its place out could be drawn anywhere: it is said after.
+			const isLost = hasPlace(scene.text) && !hasPlace(value.scene);
+			const text = isLost ? withPlaceOf(scene.text, withSentence(db, this.#language(), said, OWN_PLACE)) : said;
 			const whole = joined(db, this.#language(), { ...scene, text }, peopleFor(db, concept.label, company));
 			return keepScene(db, concept.id, sceneOf(concept.label, whole, scene.withCharacter), "tightened");
 		} catch (error) {

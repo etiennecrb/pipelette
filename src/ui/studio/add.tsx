@@ -29,9 +29,9 @@ export const ADD_SCRIPTS = [SPEAK_SCRIPT, "/app/add.js"];
 type Fate = "drawn" | "redrawn" | "added" | "restored" | "there" | "busy" | "waiting" | "refused";
 const DONE: readonly Fate[] = ["drawn", "redrawn", "added", "restored"];
 
-/** A card of the list as someone asks for it: whom they want in its pictures, and where. */
+/** A card of the list as someone asks for it: whom they want in its pictures, and where, once they were asked. */
 export type Asked = Line & {
-	company?: Company;
+	company?: Company | undefined;
 	/** There is something for these words already, and they want it drawn all the same. */
 	anew?: boolean;
 };
@@ -124,7 +124,7 @@ function Instead({ row: { instead, label }, at, language }: { row: Wanted; at: n
 }
 
 function Row({ row, at, language }: { row: Wanted; at: number; language: Language }) {
-	const { fate, said, label, name, scene = "", company, anew, choices, card, conceptId, shown } = row;
+	const { fate, said, label, name, scene = "", anew, choices, card, conceptId, shown } = row;
 	const picture = pictureOf(row);
 	return (
 		<li data-fate={fate}>
@@ -178,7 +178,7 @@ function Row({ row, at, language }: { row: Wanted; at: number; language: Languag
 			</button>
 			{choices !== undefined && (
 				<div class="want-company">
-					<CompanyFields at={`-${at}`} choices={choices} chosen={company} language={language} />
+					<CompanyFields at={`-${at}`} choices={choices} language={language} />
 				</div>
 			)}
 		</li>

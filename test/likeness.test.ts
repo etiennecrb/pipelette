@@ -225,6 +225,55 @@ test("a place with nobody in it is drawn again only when it changed", async () =
 	assert.match(draw.asked[0]?.prompt ?? "", /The place is a small farm, with a blue barn, wherever/);
 });
 
+test("a card that comes with the app happens in the family's own bakery, once it describes one", async () => {
+	const draw = images();
+	const on = bench({ images: draw.provider, writer: writer().provider });
+	const { db, harness } = on;
+	change(db, { adults: starterFamily("fr") });
+	const { conceptId: ready } = addStarter(db, "acheter du pain");
+	const drawn = await drawOne(on, { label: "choisir un gâteau" }, true);
+	assert.doesNotMatch(drawn.prompt ?? "", /The place is/, "its scene says all of the app's bakery");
+	assert.deepEqual(labels(db), []);
+
+	const bakery = { name: "La boulangerie", description: "a small bakery, with a blue counter" };
+	const id = changePlace(db, undefined, bakery);
+	assert.deepEqual(labels(db).toSorted(), ["acheter du pain", "choisir un gâteau"], "both show the app's");
+	const own = /The place is a small bakery, with a blue counter, wherever the words before differ/;
+	for (const conceptId of [ready, drawn.conceptId]) {
+		const again = harness.restage(conceptId, BY);
+		await harness.settled(again);
+		assert.match(draw.asked.at(-1)?.prompt ?? "", own);
+		approve(db, candidatesOf(db, again)[0]?.id ?? 0, { by: BY, replace: true }, "fr");
+	}
+	assert.deepEqual(labels(db), []);
+	const { prompt } = await drawOne(on, { label: "dire merci à la boulangère" });
+	assert.match(prompt ?? "", /leans over the wooden counter and smiles back.*The place is a small bakery/s);
+
+	const picture = await portrayed(on, "place", id);
+	const thanks = await drawOne(on, { label: "dire merci à la boulangère" });
+	assert.deepEqual(thanks.sent, { ...thanks.sent, place: picture });
+	const elsewhere = await drawOne(on, { label: "dire merci à la boulangère", company: { place: "parc" } });
+	assert.match(elsewhere.prompt ?? "", /a playground in a park/);
+	assert.equal(elsewhere.sent.place, undefined, "a person said where");
+});
+
+test("other pictures of a card that comes with the app happen where its own does", async () => {
+	const { db, harness } = bench({ images: images().provider, writer: writer().provider });
+	const { conceptId } = addStarter(db, "caresser le lapin");
+	assert.equal(harness.companyOf(conceptId).place, "la ferme");
+	const id = harness.retry(conceptId, BY);
+	await harness.settled(id);
+	const prompts = candidatesOf(db, id).map(({ prompt }) => prompt ?? "");
+	assert.equal(prompts.length, 3);
+	assert.equal(prompts.filter((prompt) => /strokes the back of a small light grey rabbit/.test(prompt)).length, 1);
+	assert.ok(prompts.every((prompt) => /The place is a farm, with a large red wooden barn/.test(prompt)));
+	assert.deepEqual(
+		places(db).map(({ name }) => name),
+		["la ferme"],
+		"it is one of the family's from then on",
+	);
+});
+
 test("a ready picture fits the family it shows, and is drawn again for any other", async () => {
 	const draw = images();
 	const { db, harness } = bench({ images: draw.provider });

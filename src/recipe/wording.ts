@@ -23,7 +23,7 @@ import {
 } from "./recipes.ts";
 
 /** `scene` with nobody and no place chosen: a sentence says the same whoever is in it. Several people are told apart. */
-const generic = (scene: string, cast = castOf(scene)) => withAnyPlace(withAnyone(onOneLine(scene), cast));
+export const generic = (scene: string, cast = castOf(scene)) => withAnyPlace(withAnyone(onOneLine(scene), cast));
 
 /** A text for the models, and what it is in the language of whoever reads it. */
 export type Wording = { text: string; shown: string };

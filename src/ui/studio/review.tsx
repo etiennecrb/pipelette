@@ -156,7 +156,7 @@ export function WishDialog({
 	language,
 }: {
 	conceptId: number;
-	/** Whom and where it may show. */
+	/** Whom and where it may show: as the others do, until a person says otherwise. */
 	choices: Choices;
 	/** Something can write down what one says. */
 	speaks: boolean;

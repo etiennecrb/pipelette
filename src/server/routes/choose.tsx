@@ -15,7 +15,6 @@ import {
 	toReview,
 } from "../../generate/batches.ts";
 import { isDefect } from "../../generate/checks.ts";
-import { choicesFrom } from "../../generate/company.ts";
 import { t } from "../../i18n.ts";
 import { bankAddress, type Show } from "../../ui/studio/bank.tsx";
 import {
@@ -37,7 +36,7 @@ import { formOf, listOf, pagesOf } from "./pages.ts";
 
 export function chooseRoutes(app: Hono<Env>, services: Services, importing: Importing): void {
 	const { db, harness, spending, providers } = services;
-	const { spoken, frameOf, batchView, companyIn } = pagesOf(services);
+	const { spoken, frameOf, batchView, choicesOf, companyIn } = pagesOf(services);
 
 	function conceptAt(c: Context): Concept {
 		const concept = conceptOf(db, pathId(c));
@@ -86,7 +85,7 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 				frame={frameOf(c)}
 				view={view}
 				closest={closestCards(db, concept, spoken(c))}
-				choices={choicesFrom(db, spoken(c))(concept)}
+				choices={choicesOf(c, concept)}
 				importing={importing(c, { many: false })}
 			/>,
 		);

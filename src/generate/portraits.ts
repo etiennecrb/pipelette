@@ -15,7 +15,7 @@ import {
 } from "../recipe/recipes.ts";
 import { isCalled, type SpokenLanguage } from "../shared/speech/index.ts";
 import { type About, wasProposed } from "./batches.ts";
-import { cardFits, originOf, ownPlaceOf, starterAdultIn } from "./likeness.ts";
+import { cardFits, originOf, ownPlaceOf, starterAdultIn, starterPlace } from "./likeness.ts";
 
 /**
  * The picture of `place` that goes with what is drawn there: the one its family chose, or else that of its own card when
@@ -36,9 +36,10 @@ export function placePicture(
 		if (origin === undefined || origin.scene.withCharacter) {
 			return false;
 		}
-		const { scene, starter } = origin;
-		// One that came with the app may have been given the name of another place.
-		const isOfIt = starter === undefined ? placeIn(db, scene.text)?.id === place.id : isIt(starter.label);
+		const { text } = origin.scene;
+		const named = placeIn(db, text);
+		// A scene that comes with the app names no place, and its card may have been given the name of another one.
+		const isOfIt = named === undefined ? isIt(starterPlace(text, language)?.name ?? "") : named.id === place.id;
 		return isOfIt && cardFits(db, card, language);
 	})?.pictureId;
 }
@@ -90,7 +91,7 @@ function pageOfPlace(db: Database, language: SpokenLanguage, id: number): number
 	const isIt = isCalled(place.name, language);
 	return pageThat(db, language, {
 		ready: (concept) =>
-			concept.place !== undefined && isIt(concept.label) && ownPlaceOf(db, concept, language) === undefined,
+			concept.place !== undefined && isIt(concept.label) && !ownPlaceOf(db, concept.scene, language)?.isOther,
 		drawn: ({ text }) => placeIn(db, text)?.id === id,
 	});
 }

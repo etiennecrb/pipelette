@@ -4,13 +4,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { keepConcept } from "../src/bank/bank.ts";
 import { FakeAssistant } from "../src/generate/assistant.ts";
-import { batchOf, type Company, candidatesOf, keepScene, sceneById } from "../src/generate/batches.ts";
+import {
+	approve,
+	batchOf,
+	type Company,
+	candidatesOf,
+	keepScene,
+	leaveAside,
+	sceneById,
+} from "../src/generate/batches.ts";
 import { choicesFrom } from "../src/generate/company.ts";
 import type { Order } from "../src/generate/harness.ts";
-import { changePlace, places } from "../src/recipe/places.ts";
+import { changePlace, places, removePlace } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe } from "../src/recipe/recipes.ts";
 import { sceneRead } from "../src/recipe/wording.ts";
-import { BY, bench, drawOne, images, jpeg, refusal, writer } from "./fixtures.ts";
+import { addStarter, BY, bench, drawOne, images, jpeg, refusal, writer } from "./fixtures.ts";
 
 const DAD = "un homme chauve à lunettes, pull marron, pantalon gris";
 const BROTHER = "un garçon de 8 ans aux cheveux roux, pull vert uni, jean bleu";
@@ -230,6 +238,73 @@ test("without a writer, other pictures are the same scene, with whom and where o
 	assert.match(prompt, /The place is a playground in a park/);
 	const { conceptId: farm } = await drawOne({ db, harness }, { label: "la ferme" }, true);
 	assert.throws(() => harness.retry(farm, BY, { adult: [2] }), refusal("sceneNeeded"), "nobody is in that one");
+});
+
+test("other pictures of a card keep its place, whoever thought of it, and whom one chose for it", async () => {
+	const salon = { name: "salon", description: "a living room, with a yellow sofa" };
+	const write = writer({ scene: "The child reads in {place}.", place: salon });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const drawn = async (id: number) => {
+		await harness.settled(id);
+		return { id, company: batchOf(db, id)?.company, made: candidatesOf(db, id) };
+	};
+	const first = await drawOne({ db, harness }, { label: "lire" }, true);
+	const { conceptId } = first;
+	const others = await drawn(harness.retry(conceptId, BY));
+	assert.deepEqual(others.company, { place: "salon" }, "the writer thought of it");
+	assert.equal(others.made.length, 3);
+	assert.ok(others.made.every(({ prompt }) => /yellow sofa/.test(prompt ?? "")));
+	const described = await drawn(harness.imagine(conceptId, BY, "avec un chat sur les genoux"));
+	assert.deepEqual([described.company, write.asked.at(-1)?.place?.name], [{ place: "salon" }, "salon"]);
+	await drawn(harness.imagine(conceptId, BY, "au marché", { place: "" }));
+	assert.equal(write.asked.at(-1)?.place, undefined, "a person who says so frees them");
+
+	const chosen = await drawn(harness.retry(conceptId, BY, { adult: [2], place: "parc" }));
+	assert.deepEqual(harness.companyOf(conceptId), { adult: [2], place: "parc" }, "those that wait are the ones there");
+	leaveAside(db, conceptId);
+	assert.deepEqual(harness.companyOf(conceptId), { adult: [], sibling: [], place: "salon" }, "nobody wanted them");
+	approve(db, chosen.made[0]?.id ?? 0, { by: BY, replace: true }, "fr");
+	const change = await drawn(harness.changeCard(conceptId, BY, "le livre est rouge"));
+	approve(db, change.made[0]?.id ?? 0, { by: BY, replace: true }, "fr");
+	assert.deepEqual(harness.companyOf(conceptId).adult, [2], "a change to a picture has the people of the first");
+});
+
+test("the place other pictures keep is the one there is today, and never one where they cannot be drawn", async () => {
+	const garden = { name: "jardin", description: "a garden, with a red swing" };
+	const write = writer({ scene: "The child plays in {place} beside {adult}.", place: garden });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const { conceptId } = await drawOne({ db, harness }, { label: "jouer", company: { adult: [1] } }, true);
+	const place = () => harness.companyOf(conceptId).place;
+	const { id } = places(db)[0] ?? assert.fail();
+	changePlace(db, id, { ...garden, name: "terrasse" });
+	assert.equal(place(), "terrasse", "it has another name");
+	changePlace(db, id, { name: "terrasse", description: "a swimming pool in a garden" });
+	assert.equal(place(), undefined, "an adult is never at the water");
+	assert.doesNotThrow(() => harness.retry(conceptId, BY), "and nobody is told of a place they did not choose");
+	await harness.idle();
+	leaveAside(db, conceptId);
+	changePlace(db, id, garden);
+	assert.equal(place(), "jardin");
+	removePlace(db, id);
+	assert.equal(place(), undefined, "it was taken away");
+});
+
+test("the pictures of a place are of that place, which nobody has to choose", async () => {
+	const forest = { name: "forêt", description: "a forest, with tall green trees" };
+	const write = writer({ kind: "place", withCharacter: false, scene: "{Place} fills the picture.", place: forest });
+	const { db, harness } = bench({ images: images().provider, writer: write.provider });
+	const { conceptId } = await drawOne({ db, harness }, { label: "la forêt" }, true);
+	const { places: offered, chosen } = choicesFrom(
+		db,
+		"fr",
+	)({ label: "la forêt", company: harness.companyOf(conceptId) });
+	assert.deepEqual([offered, chosen.place], [[], "forêt"]);
+	for (const asked of [{}, { adult: [], sibling: [] }]) {
+		await harness.settled(harness.imagine(conceptId, BY, "sous la neige", asked));
+		assert.equal(write.asked.at(-1)?.place?.name, "forêt");
+	}
+	const { conceptId: farm } = addStarter(db, "la ferme");
+	assert.equal(harness.companyOf(farm).place, "la ferme", "and so is the one that comes with the app");
 });
 
 test("nobody is drawn where a child never is, and the child is alone at the water", async () => {

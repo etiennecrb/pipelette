@@ -168,6 +168,20 @@ test("a card that is there can have new pictures from the list too, and stays un
 	assert.equal(activeCards(db)[0]?.candidateId, candidates[0]?.id);
 });
 
+test("new pictures of a card start with whom and where it shows, which one may change", async () => {
+	const { type, read, send, make, post, harness, db } = adding();
+	const { conceptId, candidates } = await make("faire du toboggan", { company: { adult: [2], place: "parc" } });
+	await post(`/studio/candidates/${candidates[0]?.id}/approve`);
+	const again = await read({ ...(await type("faire du toboggan")).fields, draw: "0" });
+	assert.deepEqual([again.fields["adult-0"], again.fields["place-0"]], [["2"], ["parc"]]);
+	const described = await type("elle fait du toboggan sous la pluie");
+	assert.deepEqual([described.rows[0]?.fate, described.fields["place-0"]], ["drawn", ["parc"]]);
+	const free = { ...again, fields: { ...again.fields, "adult-0": [], "place-0": "" } };
+	await send(await type("faire du toboggan", free));
+	await harness.idle();
+	assert.deepEqual(openBatches(db, conceptId)[0]?.company, {}, "as they left it, with nobody and nowhere");
+});
+
 test("another word of a bath is a bath: it has no card of its own, where a child would be drawn", async () => {
 	const { post, type, read, db } = adding();
 	await post("/studio/upload/card", { label: "bain", picture: new Blob([jpeg()]) });

@@ -7,7 +7,7 @@ import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import { englishOf, saysTheSame } from "../recipe/english.ts";
 import { meantBy } from "../recipe/kin.ts";
-import { familyPlace, hasPlace, placeIn } from "../recipe/places.ts";
+import { familyPlace, hasPlace, type KeptPlace, knownPlace, type Place, placeIn } from "../recipe/places.ts";
 import { type CheckedScene, clothesIn, peopleIn, relativesIn, sceneOf } from "../recipe/prompt.ts";
 import {
 	type Character,
@@ -25,6 +25,7 @@ import {
 	starterPicture,
 	starterRecipe,
 } from "../recipe/recipes.ts";
+import { generic } from "../recipe/wording.ts";
 import { onOneLine } from "../shared/language.ts";
 import { compared, comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
 import { batchOf, type Candidate, candidateOf, candidatesOf, isEdit, openBatches, sceneById } from "./batches.ts";
@@ -63,16 +64,53 @@ const sameChild = (db: Database, scene: CheckedScene, one: Character, other: Cha
 	one.pronoun === other.pronoun &&
 	line(clothesIn(scene, one)) === line(clothesIn(scene, other));
 
-/** The family's own version of the place a starter's concept is, when it describes it otherwise. */
-export function ownPlaceOf(db: Database, { label, place }: StarterConcept, language: SpokenLanguage) {
-	const own = place === undefined ? undefined : familyPlace(db, language, label);
-	return own !== undefined && !saysTheSame(db, own.description, place ?? "") ? own : undefined;
+/** The place of each of the starter's scenes, by what it says whoever is in it. It describes that place in full. */
+const SCENE_PLACES = new Map<SpokenLanguage, ReadonlyMap<string, Place>>();
+
+function scenePlaces(language: SpokenLanguage): ReadonlyMap<string, Place> {
+	const known = SCENE_PLACES.get(language);
+	if (known !== undefined) {
+		return known;
+	}
+	const starters = starterConcepts(language);
+	const found = starters.flatMap((starter) => {
+		const { label, at = label, former = [] } = starter;
+		const look = starters.find((one) => one.label === at)?.place;
+		return [...former, starter].flatMap(({ scene, place: description = look }): [string, Place][] =>
+			description === undefined ? [] : [[generic(scene), { name: at, description }]],
+		);
+	});
+	const all = new Map(found);
+	SCENE_PLACES.set(language, all);
+	return all;
+}
+
+/** The place where `scene` happens when it is one of the starter's, which names none. */
+export const starterPlace = (scene: string, language: SpokenLanguage): Place | undefined =>
+	scenePlaces(language).get(generic(scene));
+
+/** The place where `scene` happens: the one it names, or describes when it is one of the starter's. */
+export const placeOfScene = (db: Database, scene: string, language: SpokenLanguage): Place | undefined =>
+	placeIn(db, scene) ?? starterPlace(scene, language);
+
+/**
+ * The family's own place where a starter's scene happens, when it has one of that name. `isOther`: they describe it
+ * otherwise than the scene does.
+ */
+export function ownPlaceOf(
+	db: Database,
+	scene: string,
+	language: SpokenLanguage,
+): { place: KeptPlace; isOther: boolean } | undefined {
+	const said = starterPlace(scene, language);
+	const place = said && familyPlace(db, language, said.name);
+	return place && { place, isOther: !saysTheSame(db, place.description, said.description) };
 }
 
 /** Whether the ready picture of a starter's concept shows this family: its own child and place, and an adult it still has. */
 export function starterFits(db: Database, concept: StarterConcept, language: SpokenLanguage): boolean {
 	const character = currentRecipe(db)?.character;
-	if (concept.picture === undefined || character === undefined || ownPlaceOf(db, concept, language) !== undefined) {
+	if (concept.picture === undefined || character === undefined || ownPlaceOf(db, concept.scene, language)?.isOther) {
 		return false;
 	}
 	if (!concept.child) {
@@ -133,6 +171,12 @@ export function originOf(db: Database, card: Card, language: SpokenLanguage): Or
 	return scene && { scene, candidate };
 }
 
+/** The place `card` shows, as it is known today. */
+export function placeShown(db: Database, card: Card, language: SpokenLanguage): Place | undefined {
+	const place = placeOfScene(db, originOf(db, card, language)?.scene.text ?? "", language);
+	return place && knownPlace(db, language, place.name);
+}
+
 /**
  * What a card's picture, which is `first`'s, was first drawn from. A change to one thing keeps everyone as they were,
  * whatever the family is by then: it is the picture it started from that says who is in it. `people` has the requests of
@@ -184,6 +228,10 @@ export function cardFits(
 	const { prompt, people: described, sent, version } = drawnFrom(db, card, origin.candidate);
 	const place = placeIn(db, scene.text);
 	if (prompt !== null && place !== undefined && !said(db, prompt, place.description)) {
+		return false;
+	}
+	// Drawn here from a scene that comes with the app: it shows the place the app describes.
+	if (ownPlaceOf(db, scene.text, language)?.isOther) {
 		return false;
 	}
 	// Another picture was chosen since the one it was drawn from, be it the one a place's own card lent. A first one, of
