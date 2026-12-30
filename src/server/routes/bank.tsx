@@ -108,18 +108,19 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 	function bankOf(c: Context, waiting: readonly Waiting[], version: string, task: Task | undefined): BankView {
 		const language = spoken(c);
 		const query = (c.req.query("q") ?? "").trim();
-		const ticks = task !== undefined;
 		const all = activeCards(db);
 		// Before there is any card, one comes to choose the first.
-		const asked = c.req.query("show") ?? (all.length === 0 && waiting.length > 0 && !ticks ? "waiting" : "all");
+		const asked = c.req.query("show") ?? (all.length === 0 && waiting.length > 0 ? "waiting" : "all");
 		const show: Show = query === "" && isShow(asked) ? asked : "all";
 		const words = compared(query, language);
 		type Named = { label: string; aliases?: readonly string[] };
 		const found = ({ label, aliases = [] }: Named) =>
 			words === "" ? query === "" : [label, ...aliases].some((text) => compared(text, language).includes(words));
 		const out = cardsTakenOut(db);
-		const outdated = new Set(outdatedCards(db, language).map(({ id }) => id));
-		const offered = starterView(c);
+		// The other two parts of the page have no card of the bank, and no filter to count them. Cards to tick have both.
+		const hasCards = task !== undefined || (show !== "waiting" && show !== "ready");
+		const outdated = new Set(hasCards ? outdatedCards(db, language, all).map(({ id }) => id) : []);
+		const offered = starterView(c, all);
 		// What nothing here can draw is not worth offering.
 		const starter = offered.canDraw ? offered : { ...offered, redraw: [], draw: [] };
 		const fresh = freshCards(all);
@@ -133,13 +134,13 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 					: card.kind === show || (show === "outdated" && outdated.has(card.id))),
 		);
 		// What was just added comes first, the latest before the others.
-		const latest = ticks ? [] : shown.filter(({ id }) => fresh.has(id)).sort((a, b) => b.id - a.id);
+		const latest = task === undefined ? shown.filter(({ id }) => fresh.has(id)).sort((a, b) => b.id - a.id) : [];
 		/** What of `some`, none of which is in the bank as it is, a search finds, or its own part of the page shows. */
 		const aside = <One extends Named>(one: "ready" | "out", some: readonly One[]) =>
-			!ticks && (query !== "" || show === one) ? some.filter(found) : [];
+			query !== "" || show === one ? some.filter(found) : [];
 		return {
 			task,
-			ticked: new Set(ticks ? cardsNamed(c).map(({ id }) => id) : []),
+			ticked: new Set(cardsNamed(c, all).map(({ id }) => id)),
 			show,
 			query,
 			counts: {
@@ -154,8 +155,9 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 				out: out.length,
 			},
 			// The words of a card find the tile that shows it with its new pictures.
-			waiting: !ticks && (query !== "" || show === "waiting") ? waiting.filter((one) => found(one.card ?? one)) : [],
-			cards: [...latest, ...shown.filter((card) => !latest.includes(card))],
+			waiting: query !== "" || show === "waiting" ? waiting.filter((one) => found(one.card ?? one)) : [],
+			// What asks by itself takes the new pictures and the counts, and leaves the cards.
+			cards: c.req.query("seen") === undefined ? [...latest, ...shown.filter((card) => !latest.includes(card))] : [],
 			starter: {
 				...starter,
 				ready: aside("ready", starter.ready),
@@ -179,7 +181,8 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		c: Context,
 		{ card, words, task }: { card?: Card; words?: string; task?: Task } = {},
 	): Response | Promise<Response> {
-		const waiting = waitingFor(c);
+		// One ticks cards, and none of what waits.
+		const waiting = task === undefined ? waitingFor(c) : [];
 		const seen = waiting.map(({ id, drawing, slots }) => [
 			id,
 			drawing,

@@ -143,10 +143,10 @@ const card = (row: CardRow): Card => ({
 	crop: row.crop === null ? undefined : (JSON.parse(row.crop) as Crop),
 });
 
-/** Every active card, by its label. */
-export function activeCards(db: Database): Card[] {
+/** Every active card, or those of one `kind`, by its label. */
+export function activeCards(db: Database, kind?: Kind): Card[] {
 	return db
-		.all<CardRow>(`${CARD} WHERE archived_at IS NULL`)
+		.all<CardRow>(`${CARD} WHERE archived_at IS NULL ${kind === undefined ? "" : "AND kind = :kind"}`, kind && { kind })
 		.map(card)
 		.sort((a, b) => a.label.localeCompare(b.label, "fr"));
 }

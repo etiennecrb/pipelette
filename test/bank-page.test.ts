@@ -122,20 +122,21 @@ test("the page asks again only while something is drawn, and is answered only wh
 	const { get, make, db } = await bankOf("boire");
 	assert.doesNotMatch((await get("/studio")).text, /every 2s/);
 	await make("jouer");
-	for (const [path, tiles] of [
-		["/studio?show=waiting", ["jouer"]],
-		// Its other parts say how much there is to choose.
-		["/studio", ["boire"]],
+	for (const [path, there, brought] of [
+		["/studio?show=waiting", ["jouer"], ["jouer"]],
+		// Its other parts say how much there is to choose, and keep the cards they have.
+		["/studio", ["boire"], []],
 	] as const) {
 		db.run("UPDATE batches SET state = 'running'");
 		const { text } = await get(path);
+		assert.deepEqual(tilesOf(text), there);
 		const asks = read(/hx-get="([^"]*seen=[^"]*)" hx-trigger="every 2s"/.exec(text)?.[1]);
 		assert.notEqual(asks, "", path);
 		const same = await get(asks);
 		assert.ok(same.status === 204 && same.text === "", "the page stays as it is");
 		db.run("UPDATE batches SET state = 'done'");
 		const drawn = await get(asks);
-		assert.deepEqual([drawn.status, tilesOf(drawn.text)], [200, tiles]);
+		assert.deepEqual([drawn.status, tilesOf(drawn.text)], [200, brought]);
 		assert.match(drawn.text, /To review <span class="count">1</);
 		assert.doesNotMatch(drawn.text, /every 2s/, "nothing is drawn any more");
 	}

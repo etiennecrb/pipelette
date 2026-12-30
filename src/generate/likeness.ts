@@ -129,7 +129,7 @@ export function originOf(db: Database, card: Card, language: SpokenLanguage): Or
 /**
  * What a card's picture, which is `first`'s, was first drawn from. A change to one thing keeps everyone as they were,
  * whatever the family is by then: it is the picture it started from that says who is in it. `people` has the requests of
- * its changes too, for whom one of them brought in.
+ * its changes too, for whom one of them brought in. Both are on one `line`, for `said`.
  */
 function drawnFrom(
 	db: Database,
@@ -145,16 +145,15 @@ function drawnFrom(
 		batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
 	}
 	// A change to a picture that came with the app says nothing of who is in it.
-	const { prompt = null, sent = {} } = batch === undefined || isEdit(batch) ? {} : (candidate ?? {});
-	const people = [prompt, ...changes].join("\n");
+	const { prompt: asked = null, sent = {} } = batch === undefined || isEdit(batch) ? {} : (candidate ?? {});
+	const prompt = asked === null ? null : line(asked);
+	const people = [prompt, ...changes.map(line)].join(" ");
 	return { prompt, people, sent, version: batch?.recipeVersion ?? card.recipeVersion };
 }
 
 /** Whether `prompt` described someone or a place in today's words, as they were typed or in English. */
-function said(db: Database, prompt: string, description: string): boolean {
-	const asked = line(prompt);
-	return asked.includes(line(description)) || asked.includes(line(englishOf(db, description)));
-}
+const said = (db: Database, prompt: string, description: string): boolean =>
+	prompt.includes(line(description)) || prompt.includes(line(englishOf(db, description)));
 
 /**
  * Whether `card` shows the family and its place as they are. An uploaded picture does: the family chose what is in it.
@@ -244,11 +243,11 @@ function isUpdated(
 }
 
 /** The cards that show the family, or a place, as it was before, and whose new picture is not there yet. */
-export function outdatedCards(db: Database, language: SpokenLanguage): Card[] {
+export function outdatedCards(db: Database, language: SpokenLanguage, cards = activeCards(db)): Card[] {
 	const now = currentRecipe(db);
 	const versions = new Map(recipes(db).map((one) => [one.version, one]));
 	const versionAt = (version: number) => versions.get(version);
-	return activeCards(db).filter(
+	return cards.filter(
 		(card) => !cardFits(db, card, language, now, versionAt) && !isUpdated(db, card, language, now, versionAt),
 	);
 }
