@@ -38,6 +38,16 @@ test("a label is a name, never a question: only what cannot be undone is asked",
 	assert.deepEqual(asks, ["personRemoveTitle"]);
 });
 
+test("an example in a field is what one would write there, with nothing before it to say so", () => {
+	const examples = names.filter((name) => /Example(She|He|They)?$/.test(name) && name !== "speakExample");
+	assert.ok(examples.length > 8);
+	for (const name of examples) {
+		for (const language of LANGUAGES) {
+			assert.match(t(language, name), /^(?!e\.g\.|ex\b)\p{Ll}.*…$/u, name);
+		}
+	}
+});
+
 test("no page leaves a value out of what it says", async () => {
 	const { app, post, make, db } = start({ adults: starterFamily("en") });
 	await post("/studio/starter", { label: ["dormir", "boire"] });
