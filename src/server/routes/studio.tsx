@@ -9,7 +9,7 @@ import { changeSettings, QUICK_BUTTONS_MAX, readSettings } from "../../bank/sett
 import type { ImagesSetting, Provider } from "../../config.ts";
 import { sceneById } from "../../generate/batches.ts";
 import { type Defect, isDefect } from "../../generate/checks.ts";
-import { isOutcome, type Outcome, pastPicture, pastPictures } from "../../generate/history.ts";
+import { isOutcome, type Outcome, pastPicture, pastPictures, referencesOf } from "../../generate/history.ts";
 import { t } from "../../i18n.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { addRecipe, currentRecipe, styleOf } from "../../recipe/recipes.ts";
@@ -120,6 +120,10 @@ export function studioRoutes(
 				frame={frameOf(c)}
 				past={{ ...past, shown: shownPicture(past.pictureId) }}
 				scene={scene && sceneRead(db, c.get("language"), scene.text)}
+				references={referencesOf(db, past).flatMap(({ pictureId, name }) => {
+					const sent = shownPicture(pictureId);
+					return sent === undefined ? [] : { shown: sent, name };
+				})}
 				card={past.concept && cardToReplace(db, past.concept, spoken(c))}
 			/>,
 		);

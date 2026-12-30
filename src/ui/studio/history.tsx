@@ -48,11 +48,14 @@ export function PastPage({
 	frame,
 	past,
 	scene,
+	references,
 	card,
 }: {
 	frame: Frame;
 	past: PastView;
 	scene: string | undefined;
+	/** The pictures of whom and of where that went with the request. */
+	references: readonly { shown: Shown; name: string | undefined }[];
 	/** The card of what it shows, if there is one now. */
 	card: Card | undefined;
 }) {
@@ -83,6 +86,19 @@ export function PastPage({
 						<section class="grid gap-1.5">
 							<h2 class="font-semibold">{t(language, "description")}</h2>
 							<p>{scene}</p>
+						</section>
+					)}
+					{references.length > 0 && (
+						<section class="grid gap-2">
+							<h2 class="font-semibold">{t(language, "pastReferences")}</h2>
+							<ul class="flex flex-wrap gap-3">
+								{references.map(({ shown: sent, name = t(language, "child") }) => (
+									<li class="grid w-24 content-start gap-1 text-center text-sm">
+										<ListedPicture shown={sent} label="" class="aspect-square w-full rounded-lg border bg-card" />
+										{name}
+									</li>
+								))}
+							</ul>
 						</section>
 					)}
 					{model !== null && drawnAt !== null && (

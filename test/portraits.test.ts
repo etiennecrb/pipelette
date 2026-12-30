@@ -3,7 +3,7 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { activeCard } from "../src/bank/bank.ts";
+import { activeCard, activeCards } from "../src/bank/bank.ts";
 import { keepPicture } from "../src/bank/pictures.ts";
 import { type About, candidatesOf, chooseProposal, draftBatches, draftOf } from "../src/generate/batches.ts";
 import type { Order } from "../src/generate/harness.ts";
@@ -364,6 +364,33 @@ test("a place has a picture as a person has, chosen from its own page", async ()
 	assert.deepEqual(counts(text, ["Create 3 pictures"]), [0]);
 	assert.match((await get(page)).text, /<h1[^>]*>Choose a picture<\/h1>.*salon.*Keep the current picture/s);
 	assert.match((await get(path)).text, /View the other pictures.*Create 3 new pictures/s);
+});
+
+test("a card leads to its place, and its details show the pictures that went with its request", async () => {
+	const { get, post, chosen, make, db } = studio();
+	await post("/studio/places/new", { ...SALON, checked: "1" });
+	const path = `/studio/places/${places(db)[0]?.id}`;
+	const { pictureId } = await chosen(path);
+	await chosen(GRANDMA);
+	const { candidates, conceptId } = await make("lire", { company: { adult: [1], place: SALON.name } });
+	await post(`/studio/candidates/${candidates[0]?.id}/approve`);
+	const page = async () => (await get(`/studio/cards/${activeCard(db, conceptId)?.id}`)).text;
+	const link = `<a href="${path}">Place: salon</a>`;
+	assert.deepEqual(counts(await page(), [link]), [1]);
+
+	const details = (await get(`/studio/history/${candidates[0]?.id}`)).text;
+	const [, sent = ""] = /<h2[^>]*>Reference pictures<\/h2>(.*?)<\/ul>/s.exec(details) ?? [];
+	assert.match(sent, new RegExp(`Main character<.*Mamie<.*/studio/pictures/${pictureId}".*salon<`, "s"));
+	assert.equal(sent.match(/<img/g)?.length, 3);
+	const [draft] = draftBatches(db, 1);
+	const portrait = (await get(`/studio/history/${candidatesOf(db, draft?.id ?? 0)[0]?.id}`)).text;
+	assert.doesNotMatch(portrait, /Reference pictures/, "one of these came from words");
+
+	await post("/studio/upload/card", { label: "manger", picture: new Blob([await png()]) });
+	const own = activeCards(db).find(({ label }) => label === "manger");
+	assert.doesNotMatch((await get(`/studio/cards/${own?.id}`)).text, /Place: /, "nobody said where it is");
+	await post(`${path}/remove`);
+	assert.deepEqual(counts(await page(), [link, "Place: salon"]), [0, 0], "it is no place of theirs any more");
 });
 
 test("other words for whom has a picture ask what becomes of it, and saving alone never pays for one", async () => {

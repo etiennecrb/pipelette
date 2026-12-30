@@ -37,6 +37,8 @@ export type CardWays = {
 	speaks: boolean;
 	/** Whom and where another picture may show. */
 	choices: Choices;
+	/** The place of the family that it shows, and where that is looked after. */
+	place: { name: string; href: string } | undefined;
 };
 
 /** The way back to the bank, and the card before and after this one there (`bank.js` knows them). */
@@ -169,7 +171,7 @@ export function CardPanel({
 	const day = new Intl.DateTimeFormat(locale(language), { dateStyle: "long" }).format(new Date(card.approvedAt));
 	const base = `/studio/cards/${card.id}`;
 	const concept = `/studio/concepts/${card.conceptId}`;
-	const { known, outdated, waiting, more, canDraw, speaks, choices } = ways;
+	const { known, outdated, waiting, more, canDraw, speaks, choices, place } = ways;
 	return (
 		<>
 			<Head language={language} />
@@ -272,19 +274,20 @@ export function CardPanel({
 						{canDraw && <WishDialog conceptId={card.conceptId} choices={choices} speaks={speaks} language={language} />}
 					</>
 				)}
-				<p class="text-sm text-muted-foreground">
+				<p class="text-sm text-muted-foreground *:underline *:underline-offset-4 *:hover:text-foreground">
 					{t(language, SOURCE_TEXT[card.source])}
 					{" · "}
 					{t(language, "approvedBy", { name: card.approvedBy, day })}
+					{place !== undefined && (
+						<>
+							{" · "}
+							<a href={place.href}>{t(language, "shownAt", { place: place.name })}</a>
+						</>
+					)}
 					{card.candidateId !== null && (
 						<>
 							{" · "}
-							<a
-								class="underline underline-offset-4 hover:text-foreground"
-								href={`/studio/history/${card.candidateId}`}
-							>
-								{t(language, "howMade")}
-							</a>
+							<a href={`/studio/history/${card.candidateId}`}>{t(language, "howMade")}</a>
 						</>
 					)}
 				</p>
