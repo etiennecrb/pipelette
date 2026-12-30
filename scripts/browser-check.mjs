@@ -740,6 +740,24 @@ async function portray(name, { create, choose }, shot) {
 	assert.equal(await entry.getByRole("button", { name: create }).count(), 0);
 }
 
+/** The three pictures of a place start from one of the family's own. While the form has it, all it can do is draw. */
+async function drawnFromTheirs(name) {
+	await page.locator(".entry", { hasText: name }).getByRole("link", { name: "Modifier" }).click();
+	const [save, given] = [button("Enregistrer"), page.locator("[name=drawing]")];
+	await given.setInputFiles(file("IMG_1.jpg"));
+	await save.waitFor({ state: "hidden" });
+	await shoot("17-place-from-picture");
+	await button("Retirer l’image").click();
+	await save.waitFor();
+	await given.setInputFiles(file("IMG_1.jpg"));
+	await button("Créer 3 nouvelles images").click();
+	await page.waitForURL("**/studio/drafts/*");
+	await page.getByText("D’après ton image").waitFor();
+	await page.locator("#proposals:not([aria-busy])").waitFor();
+	await button("Choisir cette image").first().click();
+	await page.waitForURL("**/studio/places");
+}
+
 /** Someone changes: the cards that show them are drawn again, and stay until a person has chosen. */
 async function family() {
 	await page.goto("/studio/family");
@@ -759,6 +777,7 @@ async function family() {
 	await page.waitForURL("**/studio/places");
 	await portray("Jardin", { create: "Créer 3 images", choose: "Choisir cette image" }, "16-place-pictures");
 	await shoot("17-places");
+	await drawnFromTheirs("Jardin");
 
 	await page.goto("/studio/family/child");
 	await page.getByLabel("Haut", { exact: true }).fill("pull rouge uni");

@@ -418,17 +418,17 @@ export function PersonPage({
 	who: role,
 	person,
 	removable,
-	canDraw,
 	assistant,
+	imagesHost,
 }: {
 	frame: Frame;
 	who: Role;
 	person: Pictured | undefined;
 	/** The last adult stays: a child is seldom alone. */
 	removable: boolean;
-	/** Whether their portrait may be drawn. */
-	canDraw: boolean;
 	assistant: boolean;
+	/** Where their portrait is drawn, when it may be. */
+	imagesHost: string | undefined;
 }) {
 	const { language } = frame;
 	const path = `/studio/family/${ROLE_PATH[role]}/${person?.id ?? "new"}`;
@@ -440,10 +440,10 @@ export function PersonPage({
 			back={backTo("person", language)}
 			path={path}
 			save={t(language, "save")}
-			picture={{ of: "person", one: person, canDraw }}
+			picture={{ of: "person", one: person, canDraw: imagesHost !== undefined }}
 			remove={person !== undefined && removable ? { name: person.name, path: `${path}/remove` } : undefined}
 		>
-			<PersonFields who={role} person={person} assistant={assistant} language={language} />
+			<PersonFields who={role} person={person} assistant={assistant} imagesHost={imagesHost} language={language} />
 		</EditPage>
 	);
 }
@@ -500,14 +500,14 @@ export function PlacesPage({
 export function PlacePage({
 	frame,
 	place,
-	canDraw,
 	assistant,
+	imagesHost,
 }: {
 	frame: Frame;
 	place: Pictured | undefined;
-	/** Whether its picture may be drawn. */
-	canDraw: boolean;
 	assistant: boolean;
+	/** Where its picture is drawn, when it may be. */
+	imagesHost: string | undefined;
 }) {
 	const { language } = frame;
 	const path = `/studio/places/${place?.id ?? "new"}`;
@@ -519,10 +519,10 @@ export function PlacePage({
 			back={backTo("place", language)}
 			path={path}
 			save={t(language, "save")}
-			picture={{ of: "place", one: place, canDraw }}
+			picture={{ of: "place", one: place, canDraw: imagesHost !== undefined }}
 			remove={place && { name: place.name, path: `${path}/remove` }}
 		>
-			<PlaceFields place={place} assistant={assistant} language={language} />
+			<PlaceFields place={place} assistant={assistant} imagesHost={imagesHost} language={language} />
 		</EditPage>
 	);
 }
@@ -656,18 +656,22 @@ export function Portraits({
 export function PortraitPage({
 	frame,
 	about,
+	isFromTheirs,
 	children,
 }: {
 	frame: Frame;
 	about: Proposed | undefined;
+	/** Whether they are drawn from a picture the family gave, as the next ones would be. */
+	isFromTheirs: boolean;
 	children: Node;
 }) {
 	const { language } = frame;
 	const { of = "person", name } = about ?? {};
 	const title = t(language, PICTURE_TEXT[of].pick);
+	const text = [name, isFromTheirs ? t(language, "givenFrom") : undefined].filter((one) => one !== undefined);
 	return (
 		<Studio frame={frame} title={title} at="/studio/family">
-			<Heading title={title} text={name} back={backTo(of, language)} />
+			<Heading title={title} text={text.join(" · ") || undefined} back={backTo(of, language)} />
 			{children}
 		</Studio>
 	);

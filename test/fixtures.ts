@@ -192,15 +192,15 @@ export async function drawOne({ db, harness }: Bench, order: Omit<Order, "by">, 
 }
 
 /** The pictures proposed for someone, or for a place. */
-export async function proposed({ db, harness }: Bench, subject: About["subject"], id: number) {
-	const draftId = harness.portray(subject, id, BY);
+export async function proposed({ db, harness }: Bench, subject: About["subject"], id: number, given?: Bytes) {
+	const draftId = harness.portray(subject, id, BY, given);
 	await harness.idle();
 	return { draftId, proposals: candidatesOf(db, draftBatches(db, draftId)[0]?.id ?? 0) };
 }
 
 /** Has pictures proposed, chooses the first, and gives it. */
-export async function portrayed(on: Bench, subject: About["subject"], id: number): Promise<number> {
-	const { draftId, proposals } = await proposed(on, subject, id);
+export async function portrayed(on: Bench, subject: About["subject"], id: number, given?: Bytes): Promise<number> {
+	const { draftId, proposals } = await proposed(on, subject, id, given);
 	chooseProposal(on.db, draftId, proposals[0]?.id ?? 0, BY);
 	return proposals[0]?.pictureId ?? assert.fail();
 }

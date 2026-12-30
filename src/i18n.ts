@@ -433,6 +433,10 @@ const en = {
 	childDrawing: "Drawing of the character (optional)",
 	childDrawingPick: "Upload a drawing",
 	childDrawingGoes: "A drawing only, never a photo of a child. It is sent to {host}, then deleted from the app.",
+	given: "Reference picture (optional)",
+	givenPick: "Upload a photo or a drawing",
+	givenAdultGoes: "Nobody else may be in it. The picture is sent to {host}, then deleted from the app.",
+	givenFrom: "From your picture",
 	note: "Quick description",
 	noteExample: "boy aged 5, curly black hair, loves red…",
 	assist: "Improve the description",
@@ -920,6 +924,11 @@ const fr: Record<Text, string> = {
 	childDrawingPick: "Importer un dessin",
 	childDrawingGoes:
 		"Dessin uniquement, jamais une photo d’enfant. Il est envoyé à {host}, puis supprimé de l’application.",
+	given: "Image de référence (facultative)",
+	givenPick: "Importer une photo ou un dessin",
+	givenAdultGoes:
+		"Personne d’autre ne doit y apparaître. L’image est envoyée à {host}, puis supprimée de l’application.",
+	givenFrom: "D’après ton image",
 	note: "Description rapide",
 	noteExample: "garçon de 5 ans, cheveux noirs bouclés, adore le rouge…",
 	assist: "Améliorer la description",

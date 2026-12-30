@@ -103,12 +103,22 @@ const pictures = () => import("./shrink.js");
 
 /** Shows the picture `input` will send, with what takes it away again, or neither. */
 async function showPicked(input, file) {
+	const isPicked = input.files.length > 0;
+	offerToDraw(input.form, isPicked);
 	const picture = input.parentElement.querySelector("img");
 	if (file !== undefined) {
 		picture.src = await (await pictures()).written(file);
 	}
 	picture.hidden = file === undefined;
-	input.closest(".file-pick").querySelector("[data-unpick]").hidden = input.files.length === 0;
+	input.closest(".file-pick").querySelector("[data-unpick]").hidden = !isPicked;
+}
+/** A form with a picture to draw from has only that to do: the button that draws takes the place of the one that saves. */
+function offerToDraw(form, isAlone) {
+	const draw = form.querySelector("[data-other]");
+	if (draw !== null) {
+		form.querySelector("[data-main]").hidden = isAlone;
+		draw.dataset.variant = isAlone ? "primary" : "outline";
+	}
 }
 
 /** What is being made smaller: a form waits for it. */

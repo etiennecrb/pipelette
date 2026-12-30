@@ -345,7 +345,8 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	 * What the form of someone or of a place asks for, which is `now` as it was, or nothing yet. Other words are looked at
 	 * first, then it is asked what becomes of the picture they had, which goes as soon as others are drawn. `save` is given
 	 * the picture that stays, and gives the number of whom or what it saved, which are drawn when the form was sent by the
-	 * button that says so. Nothing is saved when they cannot be.
+	 * button that says so: it is the only one there once the form has a picture to draw them from. Nothing is saved when
+	 * they cannot be.
 	 */
 	async function savedOrDrawn(
 		c: Context,
@@ -361,24 +362,25 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		},
 	) {
 		const [description, portrait] = [field(form, "description"), field(form, "portrait")];
+		const given = await fileOf(form, "drawing");
+		const isNew = portrait === "new" || given !== undefined;
 		const same = now !== undefined && shown(c, now.description) === description;
 		if (!same && description !== "") {
 			const answer = await checkedOnce(c, form, subject, { description }, now?.id);
 			if (answer !== undefined) {
 				return answer;
 			}
-			if (portrait === "" && now?.pictureId != null) {
+			if (!isNew && portrait === "" && now?.pictureId != null) {
 				const of = subject === "place" ? "place" : "person";
 				return c.html(<PortraitChoice of={of} canDraw={harness.takesPortraits} language={c.get("language")} />);
 			}
 		}
-		const isNew = portrait === "new";
 		const pictureId = isNew && !same ? null : (now?.pictureId ?? null);
 		if (isNew) {
 			const by = c.get("person");
 			return drafted(
 				c,
-				db.transaction(() => harness.portray(subject, save(pictureId), by)),
+				db.transaction(() => harness.portray(subject, save(pictureId), by, given)),
 			);
 		}
 		save(pictureId);
@@ -507,8 +509,8 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 				who={role}
 				person={person && pictured(c, role, person, person.pictureId)}
 				removable={role === "sibling" || people.length > 1}
-				canDraw={harness.takesPortraits}
 				assistant={assistant}
+				imagesHost={harness.takesPortraits ? imagesHost : undefined}
 			/>,
 		);
 	});
@@ -598,8 +600,8 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 					<PlacePage
 						frame={frameOf(c)}
 						place={place && placePictured(c, place)}
-						canDraw={harness.takesPortraits}
 						assistant={assistant}
+						imagesHost={harness.takesPortraits ? imagesHost : undefined}
 					/>,
 				);
 	});
@@ -653,6 +655,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		return {
 			version,
 			about,
+			isFromTheirs: draft.drawingId !== null,
 			html: (
 				<Portraits
 					draftId={draftId}
@@ -675,7 +678,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		return page(
 			c,
 			isStarted() ? (
-				<PortraitPage frame={frameOf(c)} about={drawn.about}>
+				<PortraitPage frame={frameOf(c)} about={drawn.about} isFromTheirs={drawn.isFromTheirs}>
 					{drawn.html}
 				</PortraitPage>
 			) : (
@@ -711,11 +714,11 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			throw new Refused("gone");
 		}
 		const by = c.get("person");
+		const drawing = draft.drawingId === null ? undefined : pictureOf(db, draft.drawingId)?.data;
 		if (draft.about !== undefined) {
 			// As they are described now, which may be otherwise.
-			return drafted(c, harness.portray(draft.about.subject, draft.about.id, by));
+			return drafted(c, harness.portray(draft.about.subject, draft.about.id, by, drawing));
 		}
-		const drawing = draft.drawingId === null ? undefined : pictureOf(db, draft.drawingId)?.data;
 		const { style } = currentRecipe(db) ?? starterRecipe();
 		return drafted(c, harness.propose({ character: draft.character, style, by, drawing }));
 	});

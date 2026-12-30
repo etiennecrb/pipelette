@@ -562,6 +562,10 @@ const standing = (noun: string, body: string, alone: string, style: string): str
 	`${body} The ${noun} fills most of the height of the picture, with only a narrow white margin all around.`,
 ];
 
+/** The drawing of a child that their family gave: never a photo, so it says nothing of a real face. */
+const fromDrawing = (called: ReturnType<typeof placesOf>, who: string) =>
+	`The ${called("drawing")} picture is a drawing of this ${who}: keep their hair, their colours and their clothes, in the style below.`;
+
 /**
  * The request for a new character's portrait. `drawing` says that a drawing of them goes with it, and `style` that a page
  * of the app's own book goes last.
@@ -573,9 +577,7 @@ export function characterPrompt(character: Character, style: string, sent: Sent<
 		`Character: ${character.description}, in ${byDay(character)}. An invented child, who looks like no real person.`,
 	];
 	if (sent.drawing) {
-		parts.push(
-			`The ${called("drawing")} picture is a drawing of this character: keep their hair, their colours and their clothes, in the style below.`,
-		);
+		parts.push(fromDrawing(called, "character"));
 	}
 	parts.push(...standing("child", BODY, "nothing else", style));
 	if (sent.style) {
@@ -594,16 +596,28 @@ const RELATIVE = {
 } as const satisfies Record<Role, object>;
 
 /**
+ * What `drawing`, the picture a family gave of someone, is for. An adult may be a real one, whom the child is to know
+ * again: their face and their build come from it, and their clothes from the words, which every other request has too.
+ */
+const fromTheirs = (role: Role, called: ReturnType<typeof placesOf>): string =>
+	role === "sibling"
+		? fromDrawing(called, "child")
+		: `The ${called("drawing")} picture is a photo or a drawing of this adult: draw that same person, with the same face, the ` +
+			"same hair and the same build, in the clothes described above and in the style below. Take nothing else of it.";
+
+/**
  * The request for the picture of someone of the family, which goes with every one they are in. `model` is a page that
- * already shows them.
+ * already shows them, and `drawing` a picture their family gave of them.
  */
 export function relativePrompt(role: Role, description: string, style: string, sent: Sent<unknown> = {}): string {
 	const called = placesOf(sent);
 	const { who, body } = RELATIVE[role];
 	const { noun } = CALLED[role];
+	const invented = sent.drawing && role === "adult" ? "" : ` An invented ${noun}, who looks like no real person.`;
 	return [
 		`Draw ${who}, who is with its main character in many pictures. This picture will be their reference in all the others.`,
-		`${noun.charAt(0).toUpperCase()}${noun.slice(1)}: ${description}. An invented ${noun}, who looks like no real person.`,
+		`${noun.charAt(0).toUpperCase()}${noun.slice(1)}: ${description}.${invented}`,
+		...(sent.drawing ? [fromTheirs(role, called)] : []),
 		...(sent.model
 			? [
 					`The ${called("model")} picture is a page of the same book where this ${noun} is with the main character: draw ` +
@@ -615,11 +629,20 @@ export function relativePrompt(role: Role, description: string, style: string, s
 	].join("\n\n");
 }
 
-/** The request for the picture of a place, which goes with every one that happens there. */
+/**
+ * The request for the picture of a place, which goes with every one that happens there. `model` is a page that already
+ * shows it, and `photo` a picture its family gave of it.
+ */
 export function placePrompt(description: string, style: string, sent: Sent<unknown> = {}): string {
 	const called = placesOf(sent);
 	return [
 		"Draw one place of a young child's picture bank, where many of its pictures happen. This picture will be its reference in all the others.",
+		...(sent.photo
+			? [
+					`The ${called("photo")} picture is a photo or a drawing of this very place: draw that same place, with the same ` +
+						"things, shapes and colours, in the style below. Leave out anyone who is in it.",
+				]
+			: []),
 		...(sent.model
 			? [
 					`The ${called("model")} picture is a page of the same book that happens in this place: draw that same place, with ` +
@@ -629,6 +652,6 @@ export function placePrompt(description: string, style: string, sent: Sent<unkno
 		`Scene: ${description}. The place is empty, seen whole from a slight angle, with everything named here in plain sight.`,
 		`Style: ${style}`,
 		`Rules:\n${[NOBODY, ...PLACE_RULES].join("\n")}\n${ALWAYS}`,
-		...(sent.style ? [matchStyle(called, {})] : []),
+		...(sent.style ? [matchStyle(called, { photo: sent.photo })] : []),
 	].join("\n\n");
 }

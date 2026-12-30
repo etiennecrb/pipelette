@@ -28,7 +28,16 @@ import {
 import { generic } from "../recipe/wording.ts";
 import { onOneLine } from "../shared/language.ts";
 import { compared, comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
-import { batchOf, type Candidate, candidateOf, candidatesOf, isEdit, openBatches, sceneById } from "./batches.ts";
+import {
+	batchOf,
+	type Candidate,
+	candidateOf,
+	candidatesOf,
+	isEdit,
+	isFromGiven,
+	openBatches,
+	sceneById,
+} from "./batches.ts";
 
 const line = (text: string) => onOneLine(text).toLowerCase();
 
@@ -48,21 +57,25 @@ export const startersOf = (words: readonly string[], language: SpokenLanguage): 
 ];
 
 /** The adult of `character` who looks like the one a starter's picture shows. */
-export function starterAdultIn(db: Database, character: Character, { adult }: StarterConcept): number | undefined {
+export function starterAdultIn(db: Database, character: Character, { adult }: StarterConcept): Relative | undefined {
 	const shown = starterFamily("en").find(({ id }) => id === adult);
-	return shown && character.adults.find(({ description }) => saysTheSame(db, description, shown.description))?.id;
+	return shown && character.adults.find(({ description }) => saysTheSame(db, description, shown.description));
 }
 
 /** The adult of `character` who takes their place when the picture is drawn again: a mother for a mother, if there is one. */
 export function adultInsteadOf(db: Database, character: Character, concept: StarterConcept): number | undefined {
 	const shown = starterFamily("en").find(({ id }) => id === concept.adult);
-	return starterAdultIn(db, character, concept) ?? (shown && meantBy(shown.name, "adult", character.adults)[0]?.id);
+	return (starterAdultIn(db, character, concept) ?? (shown && meantBy(shown.name, "adult", character.adults)[0]))?.id;
 }
 
 const sameChild = (db: Database, scene: CheckedScene, one: Character, other: Character) =>
 	saysTheSame(db, one.description, other.description) &&
 	one.pronoun === other.pronoun &&
 	line(clothesIn(scene, one)) === line(clothesIn(scene, other));
+
+/** Whether `one` has a picture drawn from what the family gave: whatever showed them by the same words shows another. */
+const hasOwnLook = (db: Database, one: { pictureId?: number | null | undefined }): boolean =>
+	one.pictureId != null && isFromGiven(db, one.pictureId);
 
 /** The place of each of the starter's scenes, by what it says whoever is in it. It describes that place in full. */
 const SCENE_PLACES = new Map<SpokenLanguage, ReadonlyMap<string, Place>>();
@@ -94,8 +107,8 @@ export const placeOfScene = (db: Database, scene: string, language: SpokenLangua
 	placeIn(db, scene) ?? starterPlace(scene, language);
 
 /**
- * The family's own place where a starter's scene happens, when it has one of that name. `isOther`: they describe it
- * otherwise than the scene does.
+ * The family's own place where a starter's scene happens, when it has one of that name. `isOther`: it looks otherwise
+ * than the scene says.
  */
 export function ownPlaceOf(
 	db: Database,
@@ -104,7 +117,7 @@ export function ownPlaceOf(
 ): { place: KeptPlace; isOther: boolean } | undefined {
 	const said = starterPlace(scene, language);
 	const place = said && familyPlace(db, language, said.name);
-	return place && { place, isOther: !saysTheSame(db, place.description, said.description) };
+	return place && { place, isOther: !saysTheSame(db, place.description, said.description) || hasOwnLook(db, place) };
 }
 
 /** Whether the ready picture of a starter's concept shows this family: its own child and place, and an adult it still has. */
@@ -117,10 +130,11 @@ export function starterFits(db: Database, concept: StarterConcept, language: Spo
 		return true;
 	}
 	const scene = sceneOf(concept.label, concept.scene, true);
+	const adult = starterAdultIn(db, character, concept);
 	return (
 		hasStarterPortrait(db) &&
 		sameChild(db, scene, starterRecipe().character, character) &&
-		(concept.adult === undefined || starterAdultIn(db, character, concept) !== undefined)
+		(concept.adult === undefined || (adult !== undefined && !hasOwnLook(db, adult)))
 	);
 }
 
@@ -179,14 +193,14 @@ export function placeShown(db: Database, card: Card, language: SpokenLanguage): 
 
 /**
  * What a card's picture, which is `first`'s, was first drawn from. A change to one thing keeps everyone as they were,
- * whatever the family is by then: it is the picture it started from that says who is in it. `people` has the requests of
- * its changes too, for whom one of them brought in. Both are on one `line`, for `said`.
+ * whatever the family is by then: it is the picture it started from, `pictureId`, that says who is in it. `people` has the
+ * requests of its changes too, for whom one of them brought in. Both are on one `line`, for `said`.
  */
 function drawnFrom(
 	db: Database,
 	card: Card,
 	first: Candidate | undefined,
-): { prompt: string | null; people: string; sent: Candidate["sent"]; version: number | null } {
+): Pick<Candidate, "prompt" | "sent" | "pictureId"> & { people: string; version: number | null } {
 	const changes: string[] = [];
 	let candidate = first;
 	let batch = candidate === undefined ? undefined : batchOf(db, candidate.batchId);
@@ -199,7 +213,8 @@ function drawnFrom(
 	const { prompt: asked = null, sent = {} } = batch === undefined || isEdit(batch) ? {} : (candidate ?? {});
 	const prompt = asked === null ? null : line(asked);
 	const people = [prompt, ...changes.map(line)].join(" ");
-	return { prompt, people, sent, version: batch?.recipeVersion ?? card.recipeVersion };
+	const pictureId = candidate?.pictureId ?? null;
+	return { prompt, people, sent, pictureId, version: batch?.recipeVersion ?? card.recipeVersion };
 }
 
 /** Whether `prompt` described someone or a place in today's words, as they were typed or in English. */
@@ -225,7 +240,7 @@ export function cardFits(
 	if (starter !== undefined) {
 		return starterFits(db, starter, language);
 	}
-	const { prompt, people: described, sent, version } = drawnFrom(db, card, origin.candidate);
+	const { prompt, people: described, sent, pictureId, version } = drawnFrom(db, card, origin.candidate);
 	const place = placeIn(db, scene.text);
 	if (prompt !== null && place !== undefined && !said(db, prompt, place.description)) {
 		return false;
@@ -235,9 +250,10 @@ export function cardFits(
 		return false;
 	}
 	// Another picture was chosen since the one it was drawn from, be it the one a place's own card lent. A first one, of
-	// the same words, is no change.
+	// the same words, is no change, unless the family gave what it was drawn from: these words did not say all of it.
 	const chosen = [["place", place] as const, ...(scene.withCharacter ? peopleIn(scene.text, now.character) : [])];
-	const isOther = (word: string, id: number) => sent[word] !== undefined && sent[word] !== id;
+	const isOther = (word: string, id: number) =>
+		sent[word] === undefined ? pictureId !== null && pictureId < id && isFromGiven(db, id) : sent[word] !== id;
 	if (chosen.some(([word, one]) => one?.pictureId != null && isOther(word, one.pictureId))) {
 		return false;
 	}

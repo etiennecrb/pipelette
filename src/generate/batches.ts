@@ -378,8 +378,8 @@ export function takeUpAgain(db: Database, conceptId: number): void {
  */
 export type About = { subject: Role | "place"; id: number; name: string; description: string };
 /**
- * Pictures being tried, of which one is chosen: those of a new character, with the drawing it comes from, if any, or
- * those of what it is `about`, with the page that shows them already, if any.
+ * Pictures being tried, of which one is chosen: those of a new character, or of what it is `about`, with the picture the
+ * family gave to draw them from, if any, or else the page that shows them already, if any.
  */
 export type Draft = {
 	character: Character;
@@ -428,6 +428,16 @@ export const wasProposed = (db: Database, { subject, id, description }: Omit<Abo
 		{ subject, id, description },
 	) !== undefined;
 
+/**
+ * What a picture that the family gave, to draw someone or a place from, is called among those sent. Its number stays there
+ * once it is deleted.
+ */
+export const GIVEN = "given";
+
+/** Whether the picture of someone or of a place was drawn from one the family gave: it shows more than their words say. */
+export const isFromGiven = (db: Database, pictureId: number): boolean =>
+	candidateOfPicture(db, pictureId)?.sent[GIVEN] !== undefined;
+
 /** Gives what a draft is `about` the picture `pictureId`, with the words it was drawn from. */
 function giveTheirs(db: Database, { subject, id, description }: About, pictureId: number, by: string): void {
 	if (subject === "place") {
@@ -448,8 +458,9 @@ function giveTheirs(db: Database, { subject, id, description }: About, pictureId
 }
 
 /**
- * The owner chooses a proposal. A new character's becomes the reference of a new version of the recipe, and the drawing it
- * came from goes. That of someone of the family, or of a place, goes from then on with each request that shows them.
+ * The owner chooses a proposal. A new character's becomes the reference of a new version of the recipe. That of someone of
+ * the family, or of a place, goes from then on with each request that shows them. What the family gave to draw it from is
+ * deleted.
  */
 export function chooseProposal(db: Database, draftId: number, candidateId: number, by: string): void {
 	db.transaction(() => {
@@ -475,9 +486,9 @@ export function chooseProposal(db: Database, draftId: number, candidateId: numbe
 			by,
 			now: now(),
 		});
-		if (draft.drawingId !== null) {
-			dropDrawing(db, draftId);
-		}
+		// Those drawn again had a copy of it, and there may have been others.
+		const { subject = null, id = null } = draft.about ?? {};
+		dropDrawings(db, "subject IS :subject AND subject_id IS :id", { subject, id });
 	});
 }
 
@@ -522,13 +533,18 @@ export function dropPhotos(db: Database, conceptId: number): void {
 	dropPhotosWhere(db, "id IN (SELECT photo_id FROM batches WHERE concept_id = :conceptId)", { conceptId });
 }
 
-/** Deletes the drawing a new character comes from. */
-function dropDrawing(db: Database, draftId: number): void {
-	giveUp(db, "draft_id = :draftId", { draftId });
-	const drawingId = draftOf(db, draftId)?.drawingId ?? null;
-	db.run("UPDATE candidates SET reference_id = NULL WHERE reference_id = :drawingId", { drawingId });
-	db.run("UPDATE drafts SET drawing_id = NULL WHERE id = :draftId", { draftId });
-	db.run("DELETE FROM pictures WHERE id = :drawingId", { drawingId });
+/** Deletes the pictures the family gave to draw the proposals from of the drafts that `which` picks. */
+function dropDrawings(db: Database, which: string, values: Record<string, string | number | null>): void {
+	const drafts = db.all<{ id: number; drawingId: number }>(
+		`SELECT id, drawing_id AS drawingId FROM drafts WHERE drawing_id IS NOT NULL AND ${which}`,
+		values,
+	);
+	for (const { id, drawingId } of drafts) {
+		giveUp(db, "draft_id = :id", { id });
+		db.run("UPDATE candidates SET reference_id = NULL WHERE reference_id = :drawingId", { drawingId });
+		db.run("UPDATE drafts SET drawing_id = NULL WHERE id = :id", { id });
+		db.run("DELETE FROM pictures WHERE id = :drawingId", { drawingId });
+	}
 }
 
 /** Deletes the photos and the drawings nobody decided about in a day. */
@@ -536,12 +552,6 @@ export function dropOldLoans(db: Database, at: number = Date.now()): void {
 	const before = new Date(at - LENT_MS).toISOString();
 	db.transaction(() => {
 		dropPhotosWhere(db, "created_at < :before", { before });
-		const drafts = db.all<{ id: number }>(
-			"SELECT id FROM drafts WHERE drawing_id IS NOT NULL AND created_at < :before",
-			{ before },
-		);
-		for (const { id } of drafts) {
-			dropDrawing(db, id);
-		}
+		dropDrawings(db, "created_at < :before", { before });
 	});
 }

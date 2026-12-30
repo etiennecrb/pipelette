@@ -108,7 +108,7 @@ function pageOfPerson(
 		return undefined;
 	}
 	return pageThat(db, language, {
-		ready: (concept) => role === "adult" && starterAdultIn(db, character, concept) === id,
+		ready: (concept) => role === "adult" && starterAdultIn(db, character, concept)?.id === id,
 		// Nobody else of the family is there with the child, who could be taken for them.
 		drawn: ({ text, withCharacter }) => {
 			const { adult, sibling } = castOf(text);

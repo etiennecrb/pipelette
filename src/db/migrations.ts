@@ -263,4 +263,8 @@ export const MIGRATIONS: readonly string[] = [
 	-- use would count as much as all it had, each of which counts half as much after a week (bank/uses.ts). NULL: never.
 	ALTER TABLE concepts ADD COLUMN used_at INTEGER;
 	`,
+	`
+	-- How the picture of each person and place was drawn, which the bank asks for every card that shows them.
+	CREATE INDEX candidates_by_picture ON candidates (picture_id);
+	`,
 ];
