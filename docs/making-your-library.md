@@ -116,7 +116,7 @@ Pipelette is for what can be seen: actions above all, then places and objects. "
 When you ask for an abstract word, the studio stops before it draws anything and suggests a sign. From there:
 
 - Sign it, and press **Discard the card**. Until then the word waits in the library, under **To review**.
-- **Upload a picture** of your own, which is then a "Core word": it is left out when a concrete word is said with it.
+- **Upload a picture** of your own. Its card is of the type **Abstract**: it is left out when a concrete word is said with it.
 - **Create anyway**: the child makes a gesture, which is not the sign.
 - **Describe a picture**: what you have in mind is drawn without asking, and so is a photo.
 
