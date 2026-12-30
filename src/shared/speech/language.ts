@@ -49,7 +49,7 @@ export type SpeechRules = {
 	fillers: ReadonlySet<string>;
 	/** The forms of the articles, which say nothing at the start of a name: "la forêt" is "forêt". */
 	articles: ReadonlySet<string>;
-	/** The forms two names may share and still have nothing in common: "jouer dans la neige", "sauter dans les flaques". */
+	/** The forms two names may share and still have nothing in common: "prendre le train" and "prendre le bain". */
 	common: ReadonlySet<string>;
 	/** The aliases, in their compared form, whose card always wins and shows alone. */
 	urgent: ReadonlySet<string>;

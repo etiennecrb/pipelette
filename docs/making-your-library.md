@@ -66,7 +66,7 @@ Look closely: details vanish once the picture is on a card. The remarks under a 
 
 - Count the hands, and follow each one to its arm.
 - Would your child see the action at a glance, without the word?
-- Could it be taken for another card? Those that share words with it are below, under **Similar cards**.
+- Could it be taken for another card? **Similar cards**, below, are those whose name or keywords share a word with it that says what one sees: "attendre le train" for "prendre le train", and not "prendre le bain".
 - What would your child name first? A rabbit on the screen of a cinema makes it a picture of a rabbit. Screens, pages and covers are drawn plain, unless you ask for something on them.
 
 When a card already has the word, the picture your child knows is beside the new ones. It changes only if you press **Replace with this picture**, and it is kept, so you can restore it from the card.
