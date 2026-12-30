@@ -58,6 +58,34 @@ page.on("console", (message) => {
 });
 page.on("dialog", (dialog) => dialog.accept());
 
+/**
+ * What an iPhone finds stuck at the top of the page, looked for as WebKit does: its colour goes on under the clock. Where
+ * there is nothing, or something one sees through, it blurs the top of the page, which no other browser shows.
+ */
+const stuckAtTheTop = () =>
+	page.evaluate(() => {
+		const strip = document.querySelector(".top-edge");
+		// WebKit finds what no finger can touch, and no family has the notice of the made-up providers.
+		const notice = document.querySelector(".demo");
+		strip.style.pointerEvents = "auto";
+		notice?.setAttribute("hidden", "");
+		const lineage = [];
+		for (let one = document.elementFromPoint(innerWidth / 2, 4); one !== null; one = one.parentElement) {
+			lineage.push(one);
+		}
+		const stuck = lineage.find((one) => {
+			const { width, height } = one.getBoundingClientRect();
+			return /fixed|sticky/.test(getComputedStyle(one).position) && width >= innerWidth * 0.9 && height > 10;
+		});
+		// Round a dialog there is its backdrop, which WebKit counts too.
+		const colour = lineage[0].matches("dialog")
+			? getComputedStyle(lineage[0], "::backdrop").backgroundColor
+			: stuck && getComputedStyle(stuck).backgroundColor;
+		strip.style.pointerEvents = "";
+		notice?.removeAttribute("hidden");
+		return colour;
+	});
+
 /** A picture of the page as it is at each width, and whether it fits. */
 async function shoot(name, widths = WIDTHS) {
 	for (const [width, viewport] of Object.entries(widths)) {
@@ -70,6 +98,10 @@ async function shoot(name, widths = WIDTHS) {
 		const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		if (over > 0) {
 			problems.push(`${name} is ${over} px too wide at ${width}`);
+		}
+		const top = await stuckAtTheTop();
+		if (top === undefined || top === "rgba(0, 0, 0, 0)") {
+			problems.push(`${name} has nothing stuck at the top at ${width}: an iPhone blurs it`);
 		}
 		// A button is cut off when its words are wider than it, or when it is wider than what it stands in.
 		const cut = await page.evaluate(() =>

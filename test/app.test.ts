@@ -108,3 +108,10 @@ test("an icon opens on the half of the app it was added from, and no page of the
 	const elsewhere = await app.request("/manifest.webmanifest?start=https://example.org/");
 	assert.equal(((await elsewhere.json()) as Manifest).start_url, "/studio");
 });
+
+test("every page starts with what keeps an iPhone from blurring its top, there before any script", async () => {
+	for (const path of ["/studio/settings", "/studio/start", "/live", "/nothing-here"]) {
+		const page = await (await app.request(path, { headers: HTML })).text();
+		assert.match(page, /<body class="\w+"><div class="top-edge" aria-hidden="true"><\/div>/, path);
+	}
+});
