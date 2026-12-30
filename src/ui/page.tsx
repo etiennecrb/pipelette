@@ -82,7 +82,10 @@ export function Page({
 					),
 				)}
 			</head>
-			<body class={className}>{children}</body>
+			<body class={className}>
+				<div class="top-edge" aria-hidden="true" />
+				{children}
+			</body>
 		</html>
 	);
 }
