@@ -14,7 +14,7 @@ Everything an installation owns is in one database, on your machine. This page l
 | The concept of a picture you upload, never the picture | The address of `WRITER` | You add it as a card, to find the words that lead to it |
 | Each generated picture, with its concept, its scene and the reference | The address of `REVIEWER` | A picture arrives |
 | The sound, and the words of your cards if `vocabularyField` is set | The address of `TRANSCRIPTION` | Someone holds the microphone button, or speaks while continuous listening is on |
-| The sound alone | The address of `TRANSCRIPTION` | You press **Dictate** in the studio, until you press again or stop talking |
+| The sound alone | The address of `TRANSCRIPTION` | You hold **Dictate** in the studio, or press it, until you press again or stop talking |
 | What was said, as text, and your cards' names | The address of `MATCHER` | No card has the words. What is denied or over is left out |
 
 The name you give someone of the family stays here, unless the concept you type has it, such as "un câlin à papi". In a picture you describe, or a change you ask for, it is replaced by what that person looks like, and in what you say aloud by a number. A name that is also a word, such as Rose, is found by its capital letter. The name of a place is sent, so write "maison" rather than an address.

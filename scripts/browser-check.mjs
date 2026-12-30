@@ -310,11 +310,12 @@ async function pictures() {
 	await button("Décrire une image").click();
 	await open.locator("label.chip", { hasText: "Maman" }).click();
 	await shoot("09-describe");
-	// It can be said too, and is then read over, and changed.
-	await open.getByRole("button", { name: "Dicter" }).click();
+	// It can be said too, and is then read over, and changed. Held as on the live display, the key ends it as one lets go.
+	await open.getByRole("button", { name: "Dicter" }).hover();
+	await page.mouse.down();
 	await open.locator('[data-ear="listening"]').waitFor();
-	await page.waitForTimeout(800);
-	await open.getByRole("button", { name: "Terminer" }).click();
+	await page.waitForTimeout(1500);
+	await page.mouse.up();
 	await page.waitForFunction(() => document.querySelector("dialog[open] textarea").value !== "");
 	// What is refused says why in the dialog, over which nothing shows, until one changes it.
 	const problem = open.locator(".dialog-problem");

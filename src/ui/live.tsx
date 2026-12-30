@@ -9,6 +9,7 @@ import { speech } from "../shared/speech/index.ts";
 import { Icon, type IconName } from "./icons.tsx";
 import { listening, Page } from "./page.tsx";
 import { PictureView } from "./picture.tsx";
+import { TalkKey } from "./talk.tsx";
 
 /** A card as the child sees it: its picture as large as it fits, over its word when the family wants one. */
 export function LiveCard({
@@ -167,7 +168,7 @@ export function LivePage({
 								aria-label={t(language, "holdToTalk")}
 								aria-keyshortcuts="Space Enter"
 							>
-								<Icon name="talk" class="size-[46%]" />
+								<TalkKey />
 							</button>
 							<div class="live-tools">
 								{settings.listening === "continuous" && (

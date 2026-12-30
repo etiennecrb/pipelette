@@ -35,7 +35,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 ## 2. Add cards
 
-**Add cards** opens over the library, or on the whole screen of a phone. Type what you want to show, or press **Dictate** and say it. Ask for one card or for all those you need, in one go: "la boulangerie, le bus, et une carte où elle fait du toboggan au parc" makes three.
+**Add cards** opens over the library, or on the whole screen of a phone. Type what you want to show, or say it: hold **Dictate** while you speak, as on the live display, or press it once and again when you have finished. Ask for one card or for all those you need, in one go: "la boulangerie, le bus, et une carte où elle fait du toboggan au parc" makes three.
 
 - **A word**, such as "se brosser les dents", gives three pictures to choose from, each a different idea of the same thing.
 - **A scene**, such as "elle fait du toboggan au parc", gives one picture, drawn from what you said. The names of your family are understood.

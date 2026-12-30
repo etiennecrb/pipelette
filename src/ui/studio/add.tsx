@@ -330,7 +330,7 @@ export function AddDialog({
 								</div>
 								<p>{t(language, "speakExample", { said: example })}</p>
 							</div>
-							<SpeakButton big language={language} />
+							<SpeakButton language={language} />
 						</div>
 					)}
 				</form>

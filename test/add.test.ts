@@ -379,6 +379,17 @@ test("a recording is written down for the one who speaks, paid for, and kept now
 	}
 });
 
+test("one speaks with the same key in the studio as on the live display", async () => {
+	const { get } = adding();
+	const key = /<button[^>]* id="talk".*?>(<span.*?<\/span>)<\/button>/s.exec((await get("/live")).text)?.[1];
+	const buttons = (await get("/studio")).text.match(/<button[^>]* data-speak.*?<\/button>/gs) ?? [];
+	assert.equal(buttons.length, 2, "in the field, and under the thumb of a phone");
+	for (const button of buttons) {
+		assert.ok(key !== undefined && button.includes(key));
+		assert.match(button, />Dictate<.*>Cancel<.*>Done</s, "its word is what a press does at that moment");
+	}
+});
+
 test("without a transcription one types, and nothing asks for a microphone", async () => {
 	const { get, post, providers } = adding();
 	assert.match((await get("/studio")).text, /data-speak/);

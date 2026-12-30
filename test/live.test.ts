@@ -202,7 +202,7 @@ test("the button says what it does under it, where the app says the rest, and na
 	const page = await (await app.request("/live", { headers: { "accept-language": "en" } })).text();
 	const [picture = "", controls = ""] = page.split('class="live-controls"');
 	const [, button = ""] = /<button id="talk"[^>]* aria-label="Hold to talk"[^>]*>(.*?)<\/button>/s.exec(controls) ?? [];
-	assert.match(button, /^<svg.*<\/svg>$/s, "the button is the microphone alone");
+	assert.match(button, /^<span class="talk"><svg.*<\/svg><\/span>$/s, "the button is the microphone alone");
 	assert.match(controls, />Hold to talk<.*<kbd class="kbd"[^>]*>Space<\/kbd>.*>Release to show</s);
 	assert.match(controls, /<p id="status"[^>]* role="status"/);
 	assert.doesNotMatch(picture, /role="status"/, "no word comes beside the picture's");
