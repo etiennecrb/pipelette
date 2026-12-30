@@ -10,6 +10,7 @@ import type { StarterConcept } from "../../recipe/recipes.ts";
 import { about, type Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { ListedPicture, StarterPicture } from "../picture.tsx";
+import { SearchField } from "../search.tsx";
 import { ADD_SCRIPTS } from "./add.tsx";
 import { IMPORT_SCRIPT } from "./import.tsx";
 import { type Frame, Studio, Tabs } from "./layout.tsx";
@@ -594,19 +595,7 @@ export function BankPage({
 							hx-trigger="input delay:200ms, submit"
 						>
 							{show !== "all" && <input type="hidden" name="show" value={show} />}
-							<Icon name="search" class="size-5.5" />
-							<input
-								type="search"
-								name="q"
-								value={query}
-								placeholder={t(language, "search")}
-								aria-label={t(language, "searchCard")}
-								enterkeyhint="search"
-								autocomplete="off"
-							/>
-							<button type="button" aria-label={t(language, "searchClear")} data-clear>
-								<Icon name="close" class="size-5" />
-							</button>
+							<SearchField placeholder={t(language, "search")} value={query} language={language} />
 						</form>
 						<div class="bank-acts">
 							{isIn(SELECTS, show) && counts.all > 0 && (

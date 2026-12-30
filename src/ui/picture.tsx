@@ -42,17 +42,19 @@ export function PictureView({
 export function ListedPicture({
 	shown,
 	label,
+	from = "/studio",
 	class: className = "aspect-square w-full",
 }: {
 	shown: Shown;
 	label: string;
+	from?: "/studio" | "/live";
 	class?: string;
 }) {
 	const { pictureId, width, height, crop } = shown;
 	return crop === undefined ? (
 		<img
 			class={`object-contain ${className}`}
-			src={`/studio/pictures/${pictureId}`}
+			src={`${from}/pictures/${pictureId}`}
 			width={width}
 			height={height}
 			alt={label}
@@ -60,7 +62,7 @@ export function ListedPicture({
 			decoding="async"
 		/>
 	) : (
-		<PictureView shown={shown} label={label} from="/studio" class={className} />
+		<PictureView shown={shown} label={label} from={from} class={className} />
 	);
 }
 

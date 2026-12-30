@@ -137,9 +137,10 @@ async function shoot(name, widths = WIDTHS) {
 		// The window as tall as the page: what stays at the bottom of the screen hides nothing of it.
 		const height = await page.evaluate(() => document.documentElement.scrollHeight);
 		await page.setViewportSize({ ...viewport, height: Math.max(height, viewport.height) });
-		// A picture is fetched only as one comes to it.
+		// A picture is fetched only as one comes to it: further down in a dialog, it is not there yet.
 		await page.waitForFunction(async () => {
-			const seen = [...document.images].filter((one) => one.checkVisibility());
+			const isInSight = (one) => one.checkVisibility() && one.getBoundingClientRect().top < innerHeight;
+			const seen = [...document.images].filter(isInSight);
 			await Promise.all(seen.map((one) => one.decode().catch(() => {})));
 			return seen.every((one) => one.naturalWidth > 0);
 		});
@@ -1049,11 +1050,13 @@ async function display() {
 		assert.ok(!(await talking()), key);
 		await page.locator("#stage").click();
 	}
-	// The other pictures wait in a menu: one chosen there is alone on the screen.
-	const alone = async (word) => {
-		await page.locator(".live-card figcaption", { hasText: word }).waitFor();
-		assert.equal(await page.locator("[data-show]:visible").count(), 0, "no other picture beside it");
-	};
+	// The other pictures wait in a menu, and on the page of the search: one chosen there is alone on the screen.
+	const alone = (word) =>
+		page.waitForFunction((word) => {
+			const shown = document.querySelector(".live-card figcaption");
+			const others = [...document.querySelectorAll("[data-show]")].filter((one) => one.checkVisibility());
+			return shown?.textContent.includes(word) && others.length === 0;
+		}, word);
 	assert.equal(await page.locator("[data-show]:visible").count(), 0);
 	await button("Favoris").click();
 	await shoot("32-live-favourites", live);
@@ -1063,18 +1066,39 @@ async function display() {
 	await button("Favoris").click();
 	await page.locator("#stage").click({ position: { x: 20, y: 200 } });
 	await alone("dormir");
+	// The search has the whole screen, and cards before one types: those that were just shown come first.
 	const field = page.getByRole("searchbox", { name: "Rechercher une carte" });
+	const cards = page.locator("#results button");
+	await button("Favoris").click();
 	await button("Rechercher").click();
-	await field.fill("flaq");
-	await page.locator("#results button").waitFor();
+	await page.getByRole("heading", { name: "Les plus utilisées" }).waitFor();
+	assert.ok(await page.locator("#favourites").isHidden(), "one of them at a time");
+	assert.ok((await page.locator("[data-first] button").allInnerTexts()).includes("dormir"));
+	await shoot("32-live-search-first", live);
+	await page.setViewportSize(TABLET);
+	assert.ok(await field.evaluate((one) => one === document.activeElement), "one types at once, with a keyboard");
+	await page.keyboard.type("flaq");
+	await cards.filter({ hasNotText: "flaques" }).first().waitFor({ state: "detached" });
 	await shoot("32-live-search", live);
 	await page.setViewportSize(TABLET);
-	await page.locator("#results button").click();
+	await page.keyboard.press("Enter");
+	assert.ok(await cards.first().evaluate((one) => one === document.activeElement), "it is chosen by a second press");
+	await page.keyboard.press("Enter");
 	await alone("sauter dans les flaques");
 	await button("Rechercher").click();
 	assert.equal(await field.inputValue(), "", "the next search starts from nothing");
-	await button("Favoris").click();
-	assert.ok(await field.isHidden(), "one menu at a time");
+	await cards.first().waitFor();
+	await page.goBack();
+	await alone("sauter dans les flaques");
+	assert.ok(page.url().endsWith("/live"), "Back closes the search, and nothing else");
+	// What goes wrong is said where the cards would be.
+	refusing = true;
+	await page.route("**/live/search*", (route) => route.fulfill({ status: 422, body: "Réessaie plus tard." }));
+	await button("Rechercher").click();
+	await page.getByRole("alert").getByText("Réessaie plus tard.").waitFor();
+	await page.unroute("**/live/search*");
+	refusing = false;
+	await page.keyboard.press("Escape");
 	await hold();
 	await alone("");
 	// With the keyboard, the menu opens on its first card, and closed gives the focus back.

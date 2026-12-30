@@ -2,6 +2,8 @@
 // what was said to this app, and shows the picture it answers. When in doubt, the screen stays as it is.
 
 import { stayAwake } from "./awake.js";
+import "./clear.js";
+import { hasKeyboard, openDialog } from "./dialog.js";
 import { BEFORE, ear, heightOf, open, PER_SECOND, send as sendPhrase, VOICED_MIN, whyNot } from "./microphone.js";
 
 /** The button held for fewer chunks was tapped: nobody says a phrase that fast. */
@@ -22,6 +24,9 @@ const heard = document.getElementById("heard");
 const talk = document.getElementById("talk");
 const listen = document.getElementById("listen");
 const transcript = document.getElementById("transcript");
+const search = document.getElementById("search");
+const field = search.querySelector("input");
+const results = document.getElementById("results");
 const texts = live.dataset;
 
 /** Who holds the button, if anyone, whether it keeps listening, and how many phrases wait for their answer. */
@@ -75,10 +80,11 @@ function clear() {
 	stage.replaceChildren();
 }
 
+/** Shows a card that was chosen. What it was chosen from stays until then: the child never sees the one before again. */
 async function showCard(id) {
 	const turn = ++asked;
 	try {
-		const response = await fetch(`/live/cards/${id}`);
+		const response = await fetch(`/live/cards/${id}`, { method: "POST", headers: { "hx-request": "true" } });
 		const answer = await response.text();
 		if (response.ok) {
 			show(answer, turn);
@@ -89,22 +95,21 @@ async function showCard(id) {
 	} catch {
 		say(texts.offline);
 	}
+	putAway();
 }
 
-// The favourites and the search open over the picture, which does not move, one at a time. A card chosen closes them: the
-// child sees that one, and no other beside it.
+// The favourites open over the picture, which does not move, and the search over all of the page. A card chosen closes
+// them: the child sees that one, and no other beside it.
 
 let menu;
 
 function openMenu(toggle, byKeyboard) {
-	closeMenu();
 	const panel = document.getElementById(toggle.dataset.menu);
 	menu = { toggle, panel, byKeyboard };
 	panel.hidden = false;
 	toggle.setAttribute("aria-expanded", "true");
-	const field = panel.querySelector("input");
-	if (field !== null || byKeyboard) {
-		(field ?? panel.querySelector("button")).focus();
+	if (byKeyboard) {
+		panel.querySelector("button").focus();
 	}
 }
 
@@ -118,17 +123,52 @@ function closeMenu() {
 	const focused = panel.contains(document.activeElement);
 	panel.hidden = true;
 	toggle.setAttribute("aria-expanded", "false");
-	const field = panel.querySelector("input");
-	if (field !== null && field.value !== "") {
-		// The next search starts from nothing. htmx is told, so that an answer still on its way does not stay.
-		field.value = "";
-		field.dispatchEvent(new Event("input"));
-		document.getElementById("results").replaceChildren();
-	}
 	if (byKeyboard && focused) {
 		toggle.focus();
 	}
 }
+
+/** Its cards come anew each time: which ones are used most changes, and so does the bank. */
+function openSearch() {
+	closeMenu();
+	openDialog(search);
+	if (hasKeyboard) {
+		field.focus();
+	}
+	window.htmx.trigger(field, "opened");
+}
+search.addEventListener("close", () => {
+	// The next search starts from nothing.
+	window.htmx.trigger(field, "htmx:abort");
+	field.value = "";
+	results.replaceChildren();
+});
+
+function putAway() {
+	closeMenu();
+	search.close();
+}
+
+// A phone's keyboard hides half of the cards: it goes once one has typed, or looks through them.
+results.addEventListener("touchmove", () => field.blur(), { passive: true });
+field.form.addEventListener("submit", (event) => {
+	event.preventDefault();
+	if (hasKeyboard) {
+		results.querySelector("button")?.focus();
+	} else {
+		field.blur();
+	}
+});
+
+/** Says why no card comes, where they would be. */
+function failed(text) {
+	const note = document.createElement("p");
+	note.role = "alert";
+	note.textContent = text;
+	results.replaceChildren(note);
+}
+search.addEventListener("htmx:responseError", ({ detail }) => failed(detail.xhr.responseText));
+search.addEventListener("htmx:sendError", () => failed(texts.offline));
 
 // The sound.
 
@@ -171,7 +211,7 @@ async function startHolding() {
 	if (holding !== undefined || continuous !== undefined) {
 		return;
 	}
-	closeMenu();
+	putAway();
 	const mine = { chunks: [] };
 	const hears = ear();
 	const heed = (chunk) => {
@@ -323,11 +363,14 @@ document.addEventListener("click", ({ target, detail }) => {
 	const opened = menu;
 	const toggle = target.closest("[data-menu]");
 	const card = target.closest("[data-show]");
-	if (toggle !== null && toggle !== opened?.toggle) {
+	if (toggle !== null && opened === undefined) {
 		openMenu(toggle, detail === 0);
 	} else if (card !== null) {
 		showCard(card.dataset.show);
-		closeMenu();
+	} else if (target.closest("[data-open]") !== null) {
+		openSearch();
+	} else if (target.closest("[data-close]") !== null) {
+		search.close();
 	} else if (opened !== undefined && !opened.panel.contains(target)) {
 		// Beside a menu, a tap closes it and does nothing else: the picture under it stays.
 		closeMenu();

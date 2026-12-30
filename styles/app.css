@@ -217,7 +217,7 @@ input[type="range"].input {
 	@apply h-11 rounded-[0.625rem] px-4 text-base font-semibold;
 }
 .dialog-back {
-	display: none;
+	@apply ms-1 hidden size-11 shrink-0 cursor-pointer items-center rounded-lg ps-1 text-tint-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring;
 }
 /* What went wrong, said in the dialog that asked, above the button that stays at the bottom. */
 .dialog-problem {
@@ -303,7 +303,7 @@ input[type="range"].input {
 		}
 	}
 	.dialog-back {
-		@apply ms-1 flex size-11 cursor-pointer items-center rounded-lg ps-1 text-tint-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring;
+		display: flex;
 	}
 }
 @media (height < 30rem) {
@@ -334,10 +334,12 @@ input[type="range"].input {
 			@apply shrink-0;
 		}
 	}
+	:is(a, button).tile {
+		@apply cursor-pointer text-start outline-none transition-shadow hover:shadow-md hover:ring-ring focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:ring-[3px] aria-[current]:ring-primary;
+	}
 	a.tile {
 		/* Under what stays at the top, and over what stays at the bottom. */
 		scroll-margin: 9rem 0 7rem;
-		@apply outline-none transition-shadow hover:shadow-md hover:ring-ring focus-visible:ring-[3px] focus-visible:ring-ring aria-[current]:ring-[3px] aria-[current]:ring-primary;
 	}
 	/* As many as fit: three side by side on a phone. */
 	.card-grid {
@@ -895,7 +897,7 @@ input[type="range"].input {
 		@apply grid grid-cols-[8.25rem_minmax(0,1fr)] items-center gap-4 lg:grid-cols-[10.75rem_minmax(0,1fr)];
 
 		& > button {
-			@apply cursor-zoom-in outline-none transition-shadow hover:shadow-md hover:ring-ring focus-visible:ring-[3px] focus-visible:ring-ring;
+			@apply cursor-zoom-in;
 		}
 	}
 	/* The pictures it had, each to be taken again. */
@@ -1613,6 +1615,52 @@ main:has([data-names]:not(:checked)) .paper-name {
 		border-block-start: 2px solid var(--border);
 	}
 }
+/* The search is a page of its own, whatever the screen: its field at the top, and cards down to the bottom. */
+.live-search {
+	@apply h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-white text-foreground outline-none;
+
+	&[open] {
+		display: flex;
+	}
+	& > header {
+		/* It scrolls with nothing, but an iPhone looks for what is stuck to colour the top of its screen. */
+		@apply sticky top-0 z-10 flex shrink-0 items-center gap-1 border-b bg-white pb-2;
+		padding-top: max(0.5rem, env(safe-area-inset-top));
+		padding-inline: env(safe-area-inset-left) max(1rem, env(safe-area-inset-right));
+
+		& > h2 {
+			@apply sr-only;
+		}
+	}
+	& .dialog-back {
+		display: flex;
+	}
+	/* It listens all the same, and says so. */
+	main[data-listening] &::after {
+		@apply pointer-events-none absolute inset-0 z-20 content-[""];
+		box-shadow: inset 0 0 0 var(--frame) var(--destructive);
+	}
+}
+.live-results {
+	@apply flex-1 overflow-y-auto overscroll-contain pt-4;
+	padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+	padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+
+	& > h3 {
+		@apply pb-3 text-[1.0625rem] font-bold;
+
+		& ~ & {
+			@apply pt-8;
+		}
+	}
+	& > p {
+		@apply py-8 text-center text-muted-foreground;
+	}
+	/* One sees on a phone that there are others under them. */
+	& > [data-first] > :nth-child(n + 10) {
+		@apply max-sm:hidden;
+	}
+}
 /*
  * One card alone on the whole screen, for the child: white to its edges, with a way back too quiet to call them. A touch
  * on the picture does nothing, since a child points at what they see.
@@ -1642,7 +1690,7 @@ html:has(.dialog.whole:modal) {
 		}
 	}
 	& .dialog-back {
-		@apply grid size-11 cursor-pointer place-content-center rounded-lg p-0 text-muted-foreground opacity-60 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring;
+		@apply m-0 grid place-content-center p-0 text-muted-foreground opacity-60 hover:opacity-100 focus-visible:opacity-100;
 	}
 	/* The word is right under the picture, not at the foot of the screen, which is above a microphone on the display. */
 	& .live-card {
@@ -1804,14 +1852,7 @@ html:has(.dialog.whole:modal) {
 	position: relative;
 }
 .live-menu {
-	@apply absolute inset-x-0 bottom-0 mx-auto grid w-fit max-w-full gap-2 rounded-2xl border bg-white p-2 shadow-lg;
-
-	&:has(input) {
-		@apply w-2xl;
-	}
-}
-.live-choices {
-	@apply flex max-h-[40dvh] flex-wrap justify-center gap-1 overflow-y-auto overscroll-contain;
+	@apply absolute inset-x-0 bottom-0 mx-auto flex max-h-[40dvh] w-fit max-w-full flex-wrap justify-center gap-1 overflow-y-auto overscroll-contain rounded-2xl border bg-white p-2 shadow-lg;
 }
 .live-choice {
 	@apply px-1;
