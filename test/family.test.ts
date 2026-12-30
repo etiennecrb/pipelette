@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { keepConcept } from "../src/bank/bank.ts";
 import { FakeAssistant } from "../src/generate/assistant.ts";
 import { batchOf, type Company, candidatesOf, keepScene, sceneById } from "../src/generate/batches.ts";
+import { choicesFrom } from "../src/generate/company.ts";
 import type { Order } from "../src/generate/harness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe } from "../src/recipe/recipes.ts";
@@ -144,19 +145,26 @@ test("whom the words only mean is there with those one chooses, unless one of th
 		{ id: 2, name: "Tom", description: "a boy, a baby with fair hair" },
 	];
 	addRecipe(db, { ...recipe, character: { ...character, adults, siblings }, by: BY });
+	const locked = (label: string) =>
+		choicesFrom(
+			db,
+			"fr",
+		)({ label })
+			.people.filter(({ named }) => named)
+			.map(({ name }) => name);
 
 	const hug = "faire un câlin à papa";
-	assert.deepEqual(harness.namedIn({ label: hug }).adult, [2], "he is there whatever one ticks");
+	assert.deepEqual(locked(hug), ["Marc"], "he is there whatever one ticks");
 	const { prompt, told, read } = await drawn({ label: hug, company: { adult: [1] } });
 	assert.deepEqual(looks(prompt), [1, 1, undefined, undefined]);
 	assert.deepEqual([told?.adults, told?.adultsNamed], [2, 1]);
 	assert.equal(read, "Marc and Julie push the child.", "the one the words mean is the first");
 
 	const play = "jouer avec ton grand frère";
-	assert.deepEqual(harness.namedIn({ label: play }).sibling, [], "either brother may be the one");
+	assert.deepEqual(locked(play), [], "either brother may be the one");
 	assert.deepEqual(looks((await drawn({ label: play, company: { sibling: [2] } })).prompt).slice(2), [undefined, 1]);
 	assert.deepEqual(looks((await drawn({ label: `${play} dehors` })).prompt).slice(2), [1, undefined]);
-	assert.deepEqual(harness.namedIn({ label: "jouer avec tes frères" }).sibling, [1, 2]);
+	assert.deepEqual(locked("jouer avec tes frères"), ["Léo", "Tom"]);
 	await harness.idle();
 });
 

@@ -33,3 +33,9 @@ export function comparedName(name: string, language: SpokenLanguage): string {
 	const [first, ...rest] = words(name).map(({ form }) => form);
 	return (rest.length > 0 && articles.has(first ?? "") ? rest : [first, ...rest]).join(" ");
 }
+
+/** Whether another name is one of the thing called `name`. */
+export function isCalled(name: string, language: SpokenLanguage): (other: string) => boolean {
+	const normal = comparedName(name, language);
+	return (other) => comparedName(other, language) === normal;
+}

@@ -7,6 +7,7 @@ import type { JSX } from "hono/jsx/jsx-runtime";
 import { activeCards, cardsTakenOut, conceptOf, keepConcept, LABEL_MAX, restoreCard } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
 import { batchOf, companyKept, toReview } from "../../generate/batches.ts";
+import { choicesFrom } from "../../generate/company.ts";
 import { ASKED_MAX } from "../../generate/harness.ts";
 import { hear } from "../../live/hearing.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
@@ -57,7 +58,7 @@ export function addRoutes(
 	{ unmatched, send }: { unmatched: Unmatched; send?: Send | undefined },
 ): Adding {
 	const { db, harness, spending, providers } = services;
-	const { spoken, recipeNow, openIdeas, starterView, companyIn, choicesFor } = pagesOf(services);
+	const { spoken, recipeNow, openIdeas, starterView, companyIn } = pagesOf(services);
 	const { addReady, said } = bringOf(services);
 
 	/** Each of `lines` with what there is of it already, and so with what would be done for it. */
@@ -78,6 +79,7 @@ export function addRoutes(
 		const cards = activeCards(db);
 		const out = cardsTakenOut(db);
 		const { ready, redraw } = starterView(c);
+		const choicesFor = choicesFrom(db, spoken(c));
 		return lines.map((line): Wanted => {
 			// One says "la télé" for a card that is "regarder la télé", and that answers to both.
 			const names = new Set((line.scene === undefined ? [line.label, line.said] : [line.label]).map(name));
@@ -90,7 +92,7 @@ export function addRoutes(
 			if (line.scene !== undefined) {
 				const asked = { label: line.label, wish: line.scene, company };
 				const why = harness.refusal({ ...asked, conceptId });
-				const choices = choicesFor(c, asked);
+				const choices = choicesFor(asked);
 				return why === undefined
 					? { ...line, choices, fate: "drawn", pictures: 1, card, conceptId }
 					: { ...line, choices, fate: "refused", why };
@@ -114,7 +116,7 @@ export function addRoutes(
 			}
 			const other = redraw.find(isIt);
 			const label = other?.label ?? line.label;
-			const mine = { ...line, label, choices: choicesFor(c, { label, company }) };
+			const mine = { ...line, label, choices: choicesFor({ label, company }) };
 			const why = harness.refusal({ label, company });
 			if (why !== undefined) {
 				return { ...mine, fate: "refused", why };

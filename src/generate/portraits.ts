@@ -5,16 +5,17 @@ import { activeCards } from "../bank/bank.ts";
 import { keepPicture } from "../bank/pictures.ts";
 import type { Database } from "../db/database.ts";
 import { type KeptPlace, placeIn, places } from "../recipe/places.ts";
-import { castOf, type Scene } from "../recipe/prompt.ts";
-import { currentRecipe, type StarterConcept, starterConcepts, starterPicture } from "../recipe/recipes.ts";
-import { comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
+import { castOf, peopleIn, type Scene } from "../recipe/prompt.ts";
+import {
+	type Character,
+	currentRecipe,
+	type StarterConcept,
+	starterConcepts,
+	starterPicture,
+} from "../recipe/recipes.ts";
+import { isCalled, type SpokenLanguage } from "../shared/speech/index.ts";
 import { type About, wasProposed } from "./batches.ts";
 import { cardFits, originOf, ownPlaceOf, starterAdultIn } from "./likeness.ts";
-
-const isCalled = (name: string, language: SpokenLanguage) => {
-	const normal = comparedName(name, language);
-	return (label: string) => comparedName(label, language) === normal;
-};
 
 /**
  * The picture of `place` that goes with what is drawn there: the one its family chose, or else that of its own card when
@@ -40,6 +41,25 @@ export function placePicture(
 		const isOfIt = starter === undefined ? placeIn(db, scene.text)?.id === place.id : isIt(starter.label);
 		return isOfIt && cardFits(db, card, language);
 	})?.pictureId;
+}
+
+/**
+ * The pictures of the family and of the place that go with the request for `scene`, by the words it has for them, at
+ * most as many as there is `room` for. Whoever is left out is still described. `label` is that of the card one draws.
+ */
+export function portraitsIn(
+	db: Database,
+	language: SpokenLanguage,
+	{ text, withCharacter }: Scene,
+	{ character, label, room }: { character: Character; label: string; room: number },
+): Map<string, number> {
+	const place = placeIn(db, text);
+	const there = place && placePicture(db, language, place, label);
+	const people = withCharacter ? [...peopleIn(text, character)] : [];
+	const theirs = people.flatMap(([word, { pictureId }]): [string, number][] =>
+		pictureId === undefined ? [] : [[word, pictureId]],
+	);
+	return new Map(there === undefined ? theirs.slice(0, room) : [...theirs.slice(0, room - 1), ["place", there]]);
 }
 
 /**

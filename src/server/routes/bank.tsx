@@ -21,6 +21,7 @@ import {
 import { pictureOf } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
 import { takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
+import { choicesFrom } from "../../generate/company.ts";
 import { cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
 import { t } from "../../i18n.ts";
 import { compared } from "../../shared/speech/index.ts";
@@ -59,7 +60,7 @@ const FRESH_MS = 60 * 60 * 1000;
 
 export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): void {
 	const { db, harness } = services;
-	const { spoken, frameOf, openIdeas, starterView, choicesFor, cardsNamed } = pagesOf(services);
+	const { spoken, frameOf, openIdeas, starterView, cardsNamed } = pagesOf(services);
 
 	function cardAt(c: Context): Card {
 		const card = cardOf(db, pathId(c));
@@ -230,7 +231,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			more: harness.moreFor(card.conceptId),
 			canDraw: harness.images !== undefined,
 			speaks: services.providers.transcription !== undefined,
-			choices: choicesFor(c, card),
+			choices: choicesFrom(db, spoken(c))(card),
 		};
 	}
 

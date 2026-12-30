@@ -3,13 +3,13 @@
 
 import type { Child } from "hono/jsx";
 import { type Card, KINDS, LABEL_MAX } from "../../bank/bank.ts";
+import type { Choices } from "../../generate/company.ts";
 import { t } from "../../i18n.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { LiveCard } from "../live.tsx";
 import { ListedPicture, PictureView } from "../picture.tsx";
 import { Credits, kindName } from "./bank.tsx";
-import type { Choices } from "./company.tsx";
 import { PickPictures } from "./import.tsx";
 import { Around, BackTo, CropDialog, DialogHead, Field, Notice, Warning, WordChips } from "./layout.tsx";
 import { EditDialog, WishDialog } from "./review.tsx";

@@ -6,13 +6,13 @@ import type { Child } from "hono/jsx";
 import type { Card, Concept, closestCards } from "../../bank/bank.ts";
 import { isEdit, SUGGESTION, suggestionOf } from "../../generate/batches.ts";
 import { defectsOf } from "../../generate/checks.ts";
+import type { Choices } from "../../generate/company.ts";
 import { isBusy, slotsOf } from "../../generate/slots.ts";
 import { t } from "../../i18n.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
 import { bankAddress, CardTile, Credits } from "./bank.tsx";
-import type { Choices } from "./company.tsx";
 import { IMPORT_SCRIPT, PickPictures } from "./import.tsx";
 import { Around, BackTo, Dialog, type Frame, Studio } from "./layout.tsx";
 import {

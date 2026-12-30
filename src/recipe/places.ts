@@ -4,7 +4,7 @@
 import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import { onOneLine } from "../shared/language.ts";
-import { comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
+import { isCalled, type SpokenLanguage } from "../shared/speech/index.ts";
 import { starterConcepts } from "./recipes.ts";
 
 export type Place = { name: string; description: string };
@@ -24,28 +24,33 @@ export function places(db: Database): KeptPlace[] {
 	return db.all<KeptPlace>(`${PLACES} WHERE removed_at IS NULL ORDER BY id`);
 }
 
-const same = (language: SpokenLanguage, name: string) => {
-	const normal = comparedName(name, language);
-	return (place: Place) => comparedName(place.name, language) === normal;
-};
+/** The one of `all` that has that name, when there is one. */
+function named<One extends Place>(all: readonly One[], name: string, language: SpokenLanguage): One | undefined {
+	const isIt = isCalled(name, language);
+	return all.find((place) => isIt(place.name));
+}
 
 /** The family's own place of that name, when it has one. */
 export const familyPlace = (db: Database, language: SpokenLanguage, name: string): KeptPlace | undefined =>
-	places(db).find(same(language, name));
+	named(places(db), name, language);
 
 /** Every place whose look is known: the family's, then those of the starter's scenes. */
 export function knownPlaces(db: Database, language: SpokenLanguage): Place[] {
 	const kept: Place[] = places(db).map(({ name, description }) => ({ name, description }));
 	const ofTheStarter = starterConcepts(language).flatMap(({ label, place }) =>
-		place === undefined || kept.some(same(language, label)) ? [] : [{ name: label, description: place }],
+		place === undefined || named(kept, label, language) !== undefined ? [] : [{ name: label, description: place }],
 	);
 	return [...kept, ...ofTheStarter];
 }
 
+/** The place of that name whose look is known, when there is one. */
+export const knownPlace = (db: Database, language: SpokenLanguage, name: string): Place | undefined =>
+	onOneLine(name) === "" ? undefined : named(knownPlaces(db, language), name, language);
+
 /** The place a writer named, as it is known, or as it was just described. None when it says too little, or too much. */
 export function placeNamed(db: Database, language: SpokenLanguage, given: Place | undefined): Place | undefined {
 	const [name, description] = [onOneLine(given?.name ?? ""), onOneLine(given?.description ?? "")];
-	const known = name === "" ? undefined : knownPlaces(db, language).find(same(language, name));
+	const known = knownPlace(db, language, name);
 	if (known !== undefined) {
 		return known;
 	}
@@ -117,15 +122,17 @@ export const hasPlace = (scene: string): boolean => scene.search(PLACE) >= 0;
 /** `scene` with place `id` in it. */
 export const withPlace = (scene: string, id: number): string => scene.replaceAll(PLACE, `{$1lace_${id}}`);
 
-/** `scene` with no place chosen, as the writer writes it, and the place it had. */
+/** `scene` with no place chosen, as the writer writes it. */
+export const withAnyPlace = (scene: string): string => scene.replaceAll(PLACE, "{$1lace}");
+
+/** The same, and the place it had. */
 export function withoutPlace(db: Database, scene: string): { scene: string; place?: Place } {
-	const { name, description } = placeIn(db, scene) ?? {};
-	const place = name === undefined || description === undefined ? undefined : { name, description };
-	return { scene: scene.replaceAll(PLACE, "{$1lace}"), ...(place === undefined ? {} : { place }) };
+	const place = placeIn(db, scene);
+	return { scene: withAnyPlace(scene), ...(place === undefined ? {} : { place }) };
 }
 
 /** The number of the place a scene has, once it is known. */
-function placeNumber(scene: string): number | undefined {
+export function placeNumber(scene: string): number | undefined {
 	const id = [...scene.matchAll(PLACE)].find(([, , number]) => number !== undefined)?.[2];
 	return id === undefined ? undefined : Number(id);
 }
