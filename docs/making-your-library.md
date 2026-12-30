@@ -45,7 +45,7 @@ The cards are listed as you go, and nothing is drawn before you have looked them
 
 - A new card shows its name, which is what you say to the child. Correct it there: "elle fait du toboggan au parc" is first the card "faire du toboggan".
 - **People** and **Place** say who is with your child in its pictures, several at once if you like, and where they happen. Whoever your words name is chosen already. Leave the rest as it is and the app decides.
-- What you have already is not drawn again: the card is there, with a button that opens it. A picture that comes with the app is added for nothing, and a card you removed comes back as it was.
+- What you have already is not drawn again: the card is there, with a button that opens it. **Create 3 new pictures**, under its name, draws some all the same, and the card stays until you choose one. When your word is only a keyword of that card, **Create a card** gives it one of its own. A picture that comes with the app is added for nothing, and a card you removed comes back as it was.
 - The cross leaves a card out.
 
 One button does all of the list, with its estimated cost beside it. The scenes, the words that lead to each card and the checks are taken care of, and you can go on with something else.

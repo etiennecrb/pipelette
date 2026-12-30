@@ -622,20 +622,27 @@ export class Harness {
 		return this.#photoOf(conceptId) === null ? this.ideas : 1;
 	}
 
-	/** Draws a concept again, from ideas it has not had, or from the same scene when there are none to have. */
-	retry(conceptId: number, by: string): number {
-		const scene = currentScene(this.#db, conceptId);
-		if (scene === undefined) {
+	/**
+	 * Draws a concept again, from ideas it has not had, or from the same scene when there are none to have. `company`: whom a
+	 * person wants in them and where, or else as they last chose.
+	 */
+	retry(conceptId: number, by: string, company: Company = this.#companyOf(conceptId)): number {
+		const concept = conceptOf(this.#db, conceptId);
+		if (concept === undefined) {
 			throw new Refused("gone");
 		}
+		const scene = currentScene(this.#db, conceptId);
+		// Nothing was drawn for it here: its card came with the app, or from the family.
+		const isFirst = scene === undefined || batchesOf(this.#db, conceptId).length === 0;
+		// Nobody writes another scene: the one it has is given whom and where they ask for.
+		const isStaged = this.writer === undefined && companyKept(company) !== null;
+		if (isFirst || isStaged) {
+			return this.order({ label: concept.label, conceptId, by, company });
+		}
 		const wanted = this.moreFor(conceptId);
-		return this.#again(conceptId, by, wanted > 1 ? null : scene.id, wanted);
-	}
-
-	#again(conceptId: number, by: string, sceneId: number | null, wanted: number): number {
 		const recipe = this.#ready(wanted);
 		const photoId = this.#photoOf(conceptId);
-		const company = this.#companyOf(conceptId);
+		const sceneId = wanted > 1 ? null : scene.id;
 		return this.#launch({ conceptId, sceneId, recipeVersion: recipe.version, photoId, company, wanted, by });
 	}
 

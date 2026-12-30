@@ -7,7 +7,7 @@ import { LABEL_MAX } from "../../bank/bank.ts";
 import type { Refused } from "../../bank/refused.ts";
 import type { Company } from "../../generate/batches.ts";
 import type { Choices } from "../../generate/company.ts";
-import { type Text, t } from "../../i18n.ts";
+import { counted, type Text, t } from "../../i18n.ts";
 import type { Pronoun, StarterConcept } from "../../recipe/recipes.ts";
 import { about, dollars, type Language } from "../../shared/language.ts";
 import type { Line } from "../../shared/speech/language.ts";
@@ -30,10 +30,18 @@ type Fate = "drawn" | "redrawn" | "added" | "restored" | "there" | "busy" | "wai
 const DONE: readonly Fate[] = ["drawn", "redrawn", "added", "restored"];
 
 /** A card of the list as someone asks for it: whom they want in its pictures, and where. */
-export type Asked = Line & { company?: Company };
+export type Asked = Line & {
+	company?: Company;
+	/** There is something for these words already, and they want it drawn all the same. */
+	anew?: boolean;
+};
 
 export type Wanted = Asked & {
 	fate: Fate;
+	/** What the thing there is already is called: the words that lead to it may be others. */
+	name?: string | undefined;
+	/** What one may ask for all the same: a card of its own for these words, or so many new pictures of the one there is. */
+	instead?: "own" | number | undefined;
 	/** Whom and where its pictures may show, when they are still to draw. */
 	choices?: Choices;
 	/** How many pictures are drawn for it. */
@@ -62,17 +70,16 @@ export type WantedView = {
 	left: number;
 };
 
-/** The one text or the other, for one card or for several. */
-const counted = (language: Language, one: Text, many: Text, count: number) =>
-	t(language, count === 1 ? one : many, { count });
-
 /** What there is of a card already, or what it will be. */
 function noteOf({ fate, scene, pictures = 0, card, shown, abstract, why }: Wanted, language: Language): string {
 	switch (fate) {
 		case "drawn":
-			return scene === undefined
+			if (scene !== undefined) {
+				return t(language, card === undefined ? "noteScene" : "noteOther", { scene });
+			}
+			return card === undefined
 				? counted(language, "noteIdea", "noteIdeas", pictures)
-				: t(language, card === undefined ? "noteScene" : "noteOther", { scene });
+				: counted(language, "noteMoreOne", "noteMore", pictures);
 		case "redrawn":
 			return t(language, "noteRedrawn");
 		case "added":
@@ -94,25 +101,36 @@ function noteOf({ fate, scene, pictures = 0, card, shown, abstract, why }: Wante
 }
 
 /** The card's picture, or the one that would be it. */
-function pictureOf({ fate, card, shown, starter, label }: Wanted): Child {
-	const one = fate === "drawn" || fate === "refused" ? undefined : (shown ?? card);
+function pictureOf({ fate, card, shown, starter, name }: Wanted): Child {
+	const one = shown ?? card;
+	if (name === undefined) {
+		return null;
+	}
 	if (one !== undefined) {
-		return <ListedPicture shown={one} label={label} />;
+		return <ListedPicture shown={one} label={name} />;
 	}
 	return starter?.picture === undefined || fate !== "added" ? null : (
-		<StarterPicture name={starter.picture} label={label} />
+		<StarterPicture name={starter.picture} label={name} />
+	);
+}
+
+/** A press asks for what its words lead to no more: a card of its own, or other pictures of the one there is. */
+function Instead({ row: { instead, label }, at, language }: { row: Wanted; at: number; language: Language }) {
+	return instead === undefined ? null : (
+		<button class="want-instead" type="button" name="draw" value={at} hx-post="/studio/new/read">
+			{instead === "own" ? t(language, "wantOwn", { label }) : counted(language, "drawAgain", "drawMore", instead)}
+		</button>
 	);
 }
 
 function Row({ row, at, language }: { row: Wanted; at: number; language: Language }) {
-	const { fate, said, label, scene = "", company, choices, card, conceptId, shown } = row;
+	const { fate, said, label, name, scene = "", company, anew, choices, card, conceptId, shown } = row;
 	const picture = pictureOf(row);
-	const isNew = fate === "drawn" || fate === "refused";
 	return (
 		<li data-fate={fate}>
 			{picture !== null && <div class="want-picture">{picture}</div>}
 			<div class="want-words">
-				{isNew ? (
+				{name === undefined ? (
 					<input
 						id={`want-label-${at}`}
 						class="input"
@@ -127,13 +145,15 @@ function Row({ row, at, language }: { row: Wanted; at: number; language: Languag
 					/>
 				) : (
 					<>
-						<strong>{label}</strong>
+						<strong>{name}</strong>
 						<input type="hidden" name="label" value={label} />
 					</>
 				)}
 				<input type="hidden" name="said" value={said} />
 				<input type="hidden" name="scene" value={scene} />
+				<input type="hidden" name="anew" value={anew ? label : ""} />
 				<p id={`want-note-${at}`}>{noteOf(row, language)}</p>
+				<Instead row={row} at={at} language={language} />
 			</div>
 			{fate === "there" && card !== undefined && (
 				<a class="btn" data-variant="outline" href={`/studio/cards/${card.id}`}>
@@ -151,7 +171,7 @@ function Row({ row, at, language }: { row: Wanted; at: number; language: Languag
 				type="button"
 				name="drop"
 				value={at}
-				aria-label={t(language, "wordRemove", { word: label })}
+				aria-label={t(language, "wordRemove", { word: name ?? label })}
 				hx-post="/studio/new/read"
 			>
 				<Icon name="close" class="size-5" />
@@ -177,6 +197,8 @@ function Send({ view, language }: { view: WantedView; language: Language }) {
 	const free = todo.every(({ fate }) => fate === "added" || fate === "restored");
 	const alone = { added: "wantAddOne", restored: "restore" } as const;
 	const one = free ? alone[first.fate as keyof typeof alone] : "drawOne";
+	// New pictures of a card one has make no other card.
+	const more = todo.length === 1 && first.fate === "drawn" && first.card !== undefined ? first.pictures : undefined;
 	// The made-up providers cost nothing, and have no price to say.
 	const price = { cost: about(cost, language), left: dollars(left, language) };
 	const paid = t(language, cost > left ? "costOver" : "costAbout", price);
@@ -184,7 +206,9 @@ function Send({ view, language }: { view: WantedView; language: Language }) {
 		<div class="want-send">
 			{free ? <p>{t(language, "costNone")}</p> : cost > 0 && <p>{paid}</p>}
 			<button class="btn" type="submit" data-send>
-				{counted(language, one, drawn ? "drawMany" : "wantAddMany", todo.length)}
+				{more === undefined
+					? counted(language, one, drawn ? "drawMany" : "wantAddMany", todo.length)
+					: counted(language, "drawAgain", "drawMore", more)}
 			</button>
 		</div>
 	);

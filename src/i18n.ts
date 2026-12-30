@@ -121,6 +121,8 @@ const en = {
 	listMany: "{count} cards",
 	noteIdea: "1 picture",
 	noteIdeas: "{count} pictures to choose from",
+	noteMoreOne: "1 new picture",
+	noteMore: "{count} new pictures to choose from",
 	noteScene: "1 picture: {scene}",
 	noteOther: "New picture: {scene}",
 	noteRedrawn: "Picture adapted to your family",
@@ -131,6 +133,7 @@ const en = {
 	noteWaiting: "Pictures to review",
 	noteNoPicture: "Picture not created",
 	wantTake: "Add “{label}”",
+	wantOwn: "Create a card “{label}”",
 	drawOne: "Create the card",
 	drawMany: "Create {count} cards",
 	wantAddMany: "Add {count} cards",
@@ -599,6 +602,8 @@ const fr: Record<Text, string> = {
 	listMany: "{count} cartes",
 	noteIdea: "1 image",
 	noteIdeas: "{count} images au choix",
+	noteMoreOne: "1 nouvelle image",
+	noteMore: "{count} nouvelles images au choix",
 	noteScene: "1 image : {scene}",
 	noteOther: "Nouvelle image : {scene}",
 	noteRedrawn: "Image adaptée à ta famille",
@@ -609,6 +614,7 @@ const fr: Record<Text, string> = {
 	noteWaiting: "Images à valider",
 	noteNoPicture: "Image non créée",
 	wantTake: "Ajouter « {label} »",
+	wantOwn: "Créer une carte « {label} »",
 	drawOne: "Créer la carte",
 	drawMany: "Créer {count} cartes",
 	wantAddMany: "Ajouter {count} cartes",
@@ -980,3 +986,7 @@ const COPY: Record<Language, Record<Text, string>> = {
 export function t(language: Language, key: Text, values: Record<string, string | number> = {}): string {
 	return COPY[language][key].replaceAll(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole));
 }
+
+/** The one text or the other, for one thing or for several. */
+export const counted = (language: Language, one: Text, many: Text, count: number): string =>
+	t(language, count === 1 ? one : many, { count });

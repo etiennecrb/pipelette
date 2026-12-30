@@ -8,7 +8,7 @@ import { isEdit, SUGGESTION, suggestionOf } from "../../generate/batches.ts";
 import { defectsOf } from "../../generate/checks.ts";
 import type { Choices } from "../../generate/company.ts";
 import { isBusy, slotsOf } from "../../generate/slots.ts";
-import { t } from "../../i18n.ts";
+import { counted, t } from "../../i18n.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
@@ -321,7 +321,7 @@ export function Ways({ view, oob = false, language }: { view: ChooseView; oob?: 
 					{suggested === undefined ? (
 						canDraw && (
 							<Ask path={`/studio/concepts/${concept.id}/retry`}>
-								{t(language, more === 1 ? "drawAgain" : "drawMore", { count: more })}
+								{counted(language, "drawAgain", "drawMore", more)}
 							</Ask>
 						)
 					) : (

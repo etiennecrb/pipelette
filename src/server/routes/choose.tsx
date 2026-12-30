@@ -6,7 +6,6 @@ import { type Concept, cardToReplace, closestCards, conceptOf } from "../../bank
 import { Refused } from "../../bank/refused.ts";
 import {
 	approve,
-	batchesOf,
 	batchOf,
 	candidateOf,
 	dropPhotos,
@@ -161,13 +160,8 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 
 	app.post("/studio/concepts/:id/retry", async (c) => {
 		const concept = conceptAt(c);
-		const { id, label } = concept;
 		return ask(c, await formOf(c), concept, () => {
-			if (batchesOf(db, id).length > 0) {
-				harness.retry(id, c.get("person"));
-			} else {
-				harness.order({ label, conceptId: id, by: c.get("person") });
-			}
+			harness.retry(concept.id, c.get("person"));
 		});
 	});
 

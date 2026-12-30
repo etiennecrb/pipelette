@@ -8,6 +8,7 @@ import { candidatesOf, openBatches, toReview } from "../src/generate/batches.ts"
 import { silence } from "../src/live/recording.ts";
 import { starterConcepts, starterFamily } from "../src/recipe/recipes.ts";
 import type { Send } from "../src/shared/request.ts";
+import { jpeg } from "./fixtures.ts";
 import { start, told, WRITE } from "./studio.ts";
 
 const plain = (html: string) =>
@@ -39,7 +40,7 @@ const chosenIn = (html: string): Record<string, string[]> =>
 function listOf(html: string) {
 	const rows = [...html.matchAll(/<li data-fate="(\w+)">(.*?)<\/li>/gs)].map(([, fate = "", row = ""]) => ({
 		fate,
-		label: valuesOf(row, "label")[0] ?? "",
+		label: /<strong>(.*?)<\/strong>/.exec(row)?.[1] ?? valuesOf(row, "label")[0] ?? "",
 		scene: valuesOf(row, "scene")[0] ?? "",
 		row,
 	}));
@@ -49,6 +50,7 @@ function listOf(html: string) {
 		said: valuesOf(html, "said"),
 		label: valuesOf(html, "label"),
 		scene: valuesOf(html, "scene"),
+		anew: valuesOf(html, "anew"),
 		...chosenIn(html),
 	};
 	return { rows, fields, html, text: plain(html) };
@@ -99,6 +101,80 @@ test("what one types is a list of cards, each with what there is of it already",
 		"a card taken out comes back as it was",
 	);
 	assert.equal(toReview(db).length, 1, "nothing is drawn for having looked");
+});
+
+test("a word that only shows another card can have a card of its own, which takes that word", async () => {
+	const { post, type, read, send, undo, harness, db, label } = adding();
+	await post("/studio/upload/card", { label: "prendre le train", picture: new Blob([jpeg()]) });
+	const [train] = activeCards(db);
+	await post(`/studio/cards/${train?.id}/words`, { alias: ["la gare", "le train"] });
+	const list = await type("la gare");
+	assert.deepEqual(
+		list.rows.map(({ fate, label }) => [fate, label]),
+		[["there", "prendre le train"]],
+	);
+	assert.match(list.text, /Already in the library Create a card “gare” View$/, "and nothing is drawn by itself");
+	const own = await type("la gare, le zoo", await read({ ...list.fields, draw: "0" }));
+	assert.deepEqual(
+		own.rows.map(({ fate, label }) => [fate, label]),
+		[
+			["drawn", "gare"],
+			["drawn", "zoo"],
+		],
+		"it stays so as the list goes on",
+	);
+	const other = await type(own.fields.text as string, {
+		...own,
+		fields: { ...own.fields, label: ["le train", "zoo"] },
+	});
+	assert.equal(other.rows[0]?.fate, "there", "what was asked is for that word alone");
+	await send(own);
+	await harness.idle();
+	const station = toReview(db).find(({ id }) => label(id) === "gare")?.id ?? assert.fail();
+	const [picture] = candidatesOf(db, openBatches(db, station)[0]?.id ?? 0);
+	const added = await post(`/studio/candidates/${picture?.id}/approve`);
+	assert.deepEqual(
+		activeCards(db).map((card) => [card.label, card.aliases.includes("la gare")]),
+		[
+			["gare", false],
+			["prendre le train", false],
+		],
+		"“la gare” is the name of the first, whatever its article",
+	);
+	await undo(told(added));
+	assert.deepEqual(
+		activeCards(db).map((card) => [card.label, card.aliases.includes("la gare")]),
+		[["prendre le train", true]],
+		"and a click that takes it back leaves nothing of it",
+	);
+});
+
+test("a card that is there can have new pictures from the list too, and stays until one of them is chosen", async () => {
+	const { type, read, send, make, post, harness, db } = adding();
+	const { conceptId, candidates } = await make("jongler");
+	await post(`/studio/candidates/${candidates[0]?.id}/approve`);
+	const list = await type("jongler");
+	assert.match(list.text, /Already in the library Create 3 new pictures View$/);
+	const again = await read({ ...list.fields, draw: "0" });
+	assert.deepEqual([again.rows[0]?.fate, again.rows[0]?.label], ["drawn", "jongler"]);
+	assert.match(again.text, /3 new pictures to choose from.*Create 3 new pictures$/);
+	const chosen = { ...again, fields: { ...again.fields, "adult-0": ["1"], "place-0": "parc" } };
+	await send(await type("jongler", chosen));
+	await harness.idle();
+	const [batch] = openBatches(db, conceptId);
+	assert.deepEqual([batch?.wanted, batch?.company], [3, { adult: [1], place: "parc" }]);
+	const scenes = candidatesOf(db, batch?.id ?? 0).map(({ sceneId }) => sceneId);
+	assert.ok(!scenes.includes(candidates[0]?.sceneId ?? 0), "they are other ideas");
+	assert.equal(activeCards(db)[0]?.candidateId, candidates[0]?.id);
+});
+
+test("another word of a bath is a bath: it has no card of its own, where a child would be drawn", async () => {
+	const { post, type, read, db } = adding();
+	await post("/studio/upload/card", { label: "bain", picture: new Blob([jpeg()]) });
+	await post(`/studio/cards/${activeCards(db)[0]?.id}/words`, { alias: ["faire trempette"] });
+	const list = await type("faire trempette");
+	assert.doesNotMatch(list.text, /Create a card/);
+	assert.equal((await read({ ...list.fields, draw: "0" })).rows[0]?.label, "bain", "its new pictures are the bath's");
 });
 
 test("a word that waits without a picture says why: it is abstract, or its drawing stopped", async () => {
