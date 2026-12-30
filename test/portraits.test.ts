@@ -3,38 +3,34 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { activeCard, addCard, keepConcept } from "../src/bank/bank.ts";
+import { activeCard } from "../src/bank/bank.ts";
 import { keepPicture } from "../src/bank/pictures.ts";
-import { Refused } from "../src/bank/refused.ts";
-import type { Database } from "../src/db/database.ts";
-import {
-	type About,
-	approve,
-	batchOf,
-	candidatesOf,
-	chooseProposal,
-	draftBatches,
-	draftOf,
-} from "../src/generate/batches.ts";
+import { type About, candidatesOf, chooseProposal, draftBatches, draftOf } from "../src/generate/batches.ts";
 import type { Order } from "../src/generate/harness.ts";
 import { placePicture } from "../src/generate/portraits.ts";
 import type { Written } from "../src/generate/writer.ts";
-import type { Text } from "../src/i18n.ts";
 import { showsSomeoneElse } from "../src/recipe/decency.ts";
 import { changePlace, places, removePlace } from "../src/recipe/places.ts";
 import { SENT_MAX } from "../src/recipe/prompt.ts";
+import { currentRecipe, starterConcepts, starterFamily, starterPicture } from "../src/recipe/recipes.ts";
 import {
-	addRecipe,
-	type Character,
-	currentRecipe,
-	starterConcepts,
-	starterFamily,
-	starterPicture,
-} from "../src/recipe/recipes.ts";
-import { ADULTS, BY, bench, images, png, reviewer, SIBLINGS, writer } from "./fixtures.ts";
+	ADULTS,
+	addStarter,
+	BY,
+	bench,
+	change,
+	drawOne,
+	images,
+	png,
+	portrayed,
+	proposed,
+	refusal,
+	reviewer,
+	SIBLINGS,
+	writer,
+} from "./fixtures.ts";
 import { start, told } from "./studio.ts";
 
-const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
 const digest = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 const FILES = new Map(
 	starterConcepts("fr").flatMap(({ picture }) =>
@@ -44,20 +40,6 @@ const FILES = new Map(
 /** The child's own portrait, and the page that goes for the style. */
 const [PORTRAIT, PAGE] = ["putting-on-shoes.jpg", "farm.jpg"];
 const SALON = { name: "salon", description: "a living room, with a yellow sofa and a round red rug" };
-
-const change = (db: Database, character: Partial<Character>) => {
-	const { character: now } = currentRecipe(db) ?? assert.fail();
-	addRecipe(db, { character: { ...now, ...character }, by: BY });
-};
-
-/** Puts a picture that comes with the app in the bank. */
-function addReady(db: Database, label: string) {
-	const starter = starterConcepts("fr").find((one) => one.label === label) ?? assert.fail();
-	const { id: conceptId } = keepConcept(db, starter, "fr");
-	const pictureId = keepPicture(db, "starter", starterPicture(starter.picture ?? assert.fail()));
-	addCard(db, { conceptId, pictureId, source: "starter", by: BY, replace: false, recipeVersion: 1 }, "fr");
-	return { conceptId, pictureId };
-}
 
 /** A family whose writer gives `scene`, in the living room when it names a place. */
 function family(
@@ -78,29 +60,17 @@ function family(
 			({ data }) =>
 				FILES.get(digest(data)) ?? db.get<{ id: number }>("SELECT id FROM pictures WHERE data = :data", { data })?.id,
 		);
-	/** One picture of `order`, which becomes its card when `keep`. */
-	const drawn = async (order: Omit<Order, "by">, keep = false) => {
-		const id = harness.order({ ...order, by: BY, wanted: 1 });
-		await harness.settled(id);
-		const [made = assert.fail()] = candidatesOf(db, id);
-		if (keep) {
-			approve(db, made.id, { by: BY, replace: false }, "fr");
-		}
-		return { ...made, conceptId: batchOf(db, id)?.conceptId ?? 0 };
+	const on = { db, harness };
+	return {
+		...on,
+		draw,
+		look,
+		last,
+		sent,
+		drawn: (order: Omit<Order, "by">, keep = false) => drawOne(on, order, keep),
+		proposed: (subject: About["subject"], id: number) => proposed(on, subject, id),
+		portrayed: (subject: About["subject"], id: number) => portrayed(on, subject, id),
 	};
-	/** The pictures proposed for someone, or for a place. */
-	const proposed = async (subject: About["subject"], id: number) => {
-		const draftId = harness.portray(subject, id, BY);
-		await harness.idle();
-		return { draftId, proposals: candidatesOf(db, draftBatches(db, draftId)[0]?.id ?? 0) };
-	};
-	/** Has pictures proposed, chooses the first, and gives it. */
-	const portrayed = async (subject: About["subject"], id: number) => {
-		const { draftId, proposals } = await proposed(subject, id);
-		chooseProposal(db, draftId, proposals[0]?.id ?? 0, BY);
-		return proposals[0]?.pictureId ?? assert.fail();
-	};
-	return { db, harness, draw, look, last, sent, drawn, proposed, portrayed };
 }
 
 test("the picture of each person and of the place goes with the requests that show them, named in its order, and with no other", async () => {
@@ -215,7 +185,7 @@ test("a place has the picture of its own card when nobody is on it, until its fa
 	const id = changePlace(db, undefined, { name: "ferme", description });
 	const picture = () => placePicture(db, "fr", places(db).find((one) => one.id === id) ?? assert.fail());
 	assert.equal(picture(), undefined);
-	const { pictureId: card, conceptId } = addReady(db, "la ferme");
+	const { pictureId: card, conceptId } = addStarter(db, "la ferme");
 	assert.equal(picture(), card);
 	const there = { company: { place: "ferme" } };
 	const waving = await drawn({ label: "saluer", ...there });

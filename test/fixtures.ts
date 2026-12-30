@@ -1,18 +1,30 @@
 // What several tests start from: a bank on the starter character, providers that answer as told, and a picture.
 
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Bytes } from "../src/bank/pictures.ts";
+import { addCard, keepConcept } from "../src/bank/bank.ts";
+import { type Bytes, keepPicture } from "../src/bank/pictures.ts";
+import { Refused } from "../src/bank/refused.ts";
 import { Spending } from "../src/bank/spending.ts";
 import type { Providers } from "../src/config.ts";
 import { Database } from "../src/db/database.ts";
+import { type About, approve, batchOf, candidatesOf, chooseProposal, draftBatches } from "../src/generate/batches.ts";
 import { type Checks, QUESTIONS, type Question } from "../src/generate/checks.ts";
-import { Harness, type HarnessOptions } from "../src/generate/harness.ts";
+import { Harness, type HarnessOptions, type Order } from "../src/generate/harness.ts";
 import { FakeImages } from "../src/generate/images/fake.ts";
 import type { ImageProvider, ImageRequest } from "../src/generate/images/provider.ts";
 import type { Reviewer, ToReview } from "../src/generate/reviewer.ts";
 import type { Idea, Told, Writer, Written } from "../src/generate/writer.ts";
-import { useStarterRecipe } from "../src/recipe/recipes.ts";
+import type { Text } from "../src/i18n.ts";
+import {
+	addRecipe,
+	type Character,
+	currentRecipe,
+	starterConcepts,
+	starterPicture,
+	useStarterRecipe,
+} from "../src/recipe/recipes.ts";
 import { type Services, services } from "../src/server/services.ts";
 
 export const BY = "parent@example.org";
@@ -146,6 +158,51 @@ export function bench(options: Partial<HarnessOptions> & { limit?: number; recip
 		...given,
 	});
 	return { db, harness, spending, logged };
+}
+
+/** Tells a refusal for `text` from any other error. */
+export const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
+
+/** Changes some of the child, or who else is of the family. */
+export function change(db: Database, character: Partial<Character>): void {
+	const { character: now } = currentRecipe(db) ?? assert.fail();
+	addRecipe(db, { character: { ...now, ...character }, by: BY });
+}
+
+/** Puts a picture that comes with the app in the bank. */
+export function addStarter(db: Database, label: string): { conceptId: number; pictureId: number } {
+	const starter = starterConcepts("fr").find((one) => one.label === label) ?? assert.fail();
+	const { id: conceptId } = keepConcept(db, starter, "fr");
+	const pictureId = keepPicture(db, "starter", starterPicture(starter.picture ?? assert.fail()));
+	addCard(db, { conceptId, pictureId, source: "starter", by: BY, replace: false, recipeVersion: 1 }, "fr");
+	return { conceptId, pictureId };
+}
+
+type Bench = { db: Database; harness: Harness };
+
+/** One picture of `order`, which becomes its card when `keep`. */
+export async function drawOne({ db, harness }: Bench, order: Omit<Order, "by">, keep = false) {
+	const id = harness.order({ ...order, by: BY, wanted: 1 });
+	await harness.settled(id);
+	const [made = assert.fail()] = candidatesOf(db, id);
+	if (keep) {
+		approve(db, made.id, { by: BY, replace: false }, "fr");
+	}
+	return { ...made, conceptId: batchOf(db, id)?.conceptId ?? 0 };
+}
+
+/** The pictures proposed for someone, or for a place. */
+export async function proposed({ db, harness }: Bench, subject: About["subject"], id: number) {
+	const draftId = harness.portray(subject, id, BY);
+	await harness.idle();
+	return { draftId, proposals: candidatesOf(db, draftBatches(db, draftId)[0]?.id ?? 0) };
+}
+
+/** Has pictures proposed, chooses the first, and gives it. */
+export async function portrayed(on: Bench, subject: About["subject"], id: number): Promise<number> {
+	const { draftId, proposals } = await proposed(on, subject, id);
+	chooseProposal(on.db, draftId, proposals[0]?.id ?? 0, BY);
+	return proposals[0]?.pictureId ?? assert.fail();
 }
 
 /** What the app runs on with no setting at all: every provider's fake, on a database of its own. */

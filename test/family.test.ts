@@ -10,7 +10,7 @@ import type { Order } from "../src/generate/harness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe } from "../src/recipe/recipes.ts";
 import { sceneRead } from "../src/recipe/wording.ts";
-import { BY, bench, images, jpeg, writer } from "./fixtures.ts";
+import { BY, bench, drawOne, images, jpeg, writer } from "./fixtures.ts";
 
 const DAD = "un homme chauve à lunettes, pull marron, pantalon gris";
 const BROTHER = "un garçon de 8 ans aux cheveux roux, pull vert uni, jean bleu";
@@ -44,11 +44,7 @@ function family() {
 		},
 		by: BY,
 	});
-	const drawn = async (order: Omit<Order, "by">) => {
-		const id = harness.order({ ...order, by: BY, wanted: 1 });
-		await harness.settled(id);
-		return candidatesOf(db, id)[0]?.prompt ?? "";
-	};
+	const drawn = async (order: Omit<Order, "by">) => (await drawOne({ db, harness }, order)).prompt ?? "";
 	return { db, harness, drawn, write, translated };
 }
 
@@ -75,11 +71,9 @@ function many(scene: string, shown = scene) {
 	const [draw, write] = [images(), writer({ scene, shown })];
 	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
 	const drawn = async (order: Omit<Order, "by">) => {
-		const id = harness.order({ ...order, by: BY, wanted: 1 });
-		await harness.settled(id);
-		const [made] = candidatesOf(db, id);
-		const text = sceneById(db, made?.sceneId ?? 0)?.text ?? "";
-		return { id, prompt: made?.prompt ?? "", read: sceneRead(db, "fr", text), told: write.asked.at(-1) };
+		const { batchId: id, sceneId, prompt } = await drawOne({ db, harness }, order);
+		const text = sceneById(db, sceneId ?? 0)?.text ?? "";
+		return { id, prompt: prompt ?? "", read: sceneRead(db, "fr", text), told: write.asked.at(-1) };
 	};
 	return { db, harness, drawn, write };
 }

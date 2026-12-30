@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { activeCard, activeCards, addCard, changeKind, conceptOf, keepConcept } from "../src/bank/bank.ts";
 import { keepPicture, pictureOf } from "../src/bank/pictures.ts";
-import { Refused } from "../src/bank/refused.ts";
 import { Database } from "../src/db/database.ts";
 import { FakeAssistant } from "../src/generate/assistant.ts";
 import {
@@ -28,16 +27,14 @@ import {
 } from "../src/generate/batches.ts";
 import { pastPictures } from "../src/generate/history.ts";
 import type { Written } from "../src/generate/writer.ts";
-import type { Text } from "../src/i18n.ts";
 import { changePlace, placed, places, removePlace } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe, starterPicture, starterRecipe } from "../src/recipe/recipes.ts";
 import { renewStyle } from "../src/recipe/style.ts";
 import { sceneRead, wordingOf } from "../src/recipe/wording.ts";
 import { Unreadable } from "../src/shared/chat.ts";
 import { ProviderFailed } from "../src/shared/request.ts";
-import { ADULTS, BY, bench, checksBut, images, jpeg, reviewer, writer } from "./fixtures.ts";
+import { ADULTS, BY, bench, checksBut, drawOne, images, jpeg, refusal, reviewer, writer } from "./fixtures.ts";
 
-const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
 const states = (candidates: readonly Candidate[]) => candidates.map(({ state }) => state).join(" ");
 
 /** One of the pictures that come with the app, as a model is sent it. */
@@ -955,11 +952,8 @@ test("a character of one's own gets a few proposals from its words and its drawi
 test("the adults of the family take turns, one whom the words name is there, and a chosen one stays for other ideas", async () => {
 	const [draw, write] = [images(), writer({ scene: "The child walks and holds the hand of {adult}." })];
 	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
-	const drawn = async (asked: { label: string; company?: Company }) => {
-		const id = harness.order({ ...asked, by: BY, wanted: 1 });
-		await harness.settled(id);
-		return candidatesOf(db, id)[0]?.prompt ?? "";
-	};
+	const drawn = async (asked: { label: string; company?: Company }) =>
+		(await drawOne({ db, harness }, asked)).prompt ?? "";
 	const [first, second] = [await drawn({ label: "marcher" }), await drawn({ label: "se promener" })];
 	assert.deepEqual(
 		[/white hair/, /chauve/].map((looks) => looks.test(first) !== looks.test(second)),
@@ -982,11 +976,8 @@ test("the adults of the family take turns, one whom the words name is there, and
 test("another child of the family is there when the words name them or a person chooses them, and never at the pool", async () => {
 	const [draw, write] = [images(), writer({ scene: "The child plays on the floor beside {adult}." })];
 	const { db, harness } = bench({ images: draw.provider, writer: write.provider });
-	const drawn = async (label: string, company: Company = {}) => {
-		const id = harness.order({ label, company, by: BY, wanted: 1 });
-		await harness.settled(id);
-		return candidatesOf(db, id)[0]?.prompt ?? "";
-	};
+	const drawn = async (label: string, company: Company = {}) =>
+		(await drawOne({ db, harness }, { label, company })).prompt ?? "";
 	const named = await drawn("jouer avec ton grand frère");
 	assert.equal(write.asked[0]?.siblings, 1);
 	assert.match(named, /Another child \(un garçon de 8 ans/, "added when the writer forgets them");
@@ -1017,11 +1008,7 @@ test("a place is described once, and is the same in every scene that happens the
 			},
 		},
 	});
-	const drawn = async (label: string) => {
-		const id = harness.order({ label, by: BY, wanted: 1 });
-		await harness.settled(id);
-		return candidatesOf(db, id)[0]?.prompt ?? "";
-	};
+	const drawn = async (label: string) => (await drawOne({ db, harness }, { label })).prompt ?? "";
 	assert.match(await drawn("la forêt"), /Scene: A forest, with tall green trees and a wide brown path fills/);
 	assert.match(await drawn("se balader en forêt"), /walks in a forest, with tall green trees and a wide brown path/);
 	const names = write.asked.map(({ places = [] }) => places.map(({ name }) => name));
