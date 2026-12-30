@@ -25,7 +25,7 @@ import { takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
 import { choicesFrom } from "../../generate/company.ts";
 import { cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
 import { t } from "../../i18n.ts";
-import { compared } from "../../shared/speech/index.ts";
+import { compared, finder } from "../../shared/speech/index.ts";
 import {
 	BankPage,
 	type BankView,
@@ -113,10 +113,9 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		// Before there is any card, one comes to choose the first.
 		const asked = c.req.query("show") ?? (all.length === 0 && waiting.length > 0 ? "waiting" : "all");
 		const show: Show = query === "" && isShow(asked) ? asked : "all";
-		const words = compared(query, language);
+		const finds = finder(query, language);
 		type Named = { label: string; aliases?: readonly string[] };
-		const found = ({ label, aliases = [] }: Named) =>
-			words === "" ? query === "" : [label, ...aliases].some((text) => compared(text, language).includes(words));
+		const found = ({ label, aliases = [] }: Named) => finds([label, ...aliases]);
 		const out = cardsTakenOut(db);
 		// The other two parts of the page have no card of the bank, and no filter to count them. Cards to tick have both.
 		const hasCards = task !== undefined || (show !== "waiting" && show !== "ready");

@@ -1,5 +1,6 @@
 // The languages the live display understands, each a module of its own.
 
+import { plain } from "../language.ts";
 import { french } from "./french.ts";
 import type { SpeechRules } from "./language.ts";
 
@@ -32,6 +33,29 @@ export function comparedName(name: string, language: SpokenLanguage): string {
 	const { words, articles } = speech(language);
 	const [first, ...rest] = words(name).map(({ form }) => form);
 	return (rest.length > 0 && articles.has(first ?? "") ? rest : [first, ...rest]).join(" ");
+}
+
+/** The letters of a word as one types them: no accent, and no letter that is two. */
+const typedAs = (said: string) => plain(said).replaceAll("æ", "ae");
+
+/**
+ * What finds the texts one looks for as one types: one of them has all the words that were `typed`, in any order, and the
+ * start of each is enough. "Dent bross" finds "se brosser les dents", and "tele" finds "la télé". An article says nothing
+ * beside another word: "la gare" finds "une gare".
+ */
+export function finder(typed: string, language: SpokenLanguage): (texts: readonly string[]) => boolean {
+	const { words, articles } = speech(language);
+	const all = words(typed);
+	const telling = all.filter(({ form }) => !articles.has(form));
+	const starts = (telling.length > 0 ? telling : all).map(({ said }) => typedAs(said));
+	if (starts.length === 0) {
+		return () => typed.trim() === "";
+	}
+	return (texts) =>
+		texts.some((text) => {
+			const said = words(text).map((word) => typedAs(word.said));
+			return starts.every((start) => said.some((word) => word.startsWith(start)));
+		});
 }
 
 /** Whether another name is one of the thing called `name`. */

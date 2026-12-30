@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { Kind } from "../src/bank/bank.ts";
 import { Matcher } from "../src/live/match.ts";
 import { starterConcepts } from "../src/recipe/recipes.ts";
-import { compared, speech } from "../src/shared/speech/index.ts";
+import { compared, finder, speech } from "../src/shared/speech/index.ts";
 
 /** The abstract words a family adds itself, each with the ways it is said. */
 const ABSTRACT: Record<string, string[]> = {
@@ -227,4 +227,20 @@ test("a phrase as long as a page is read at once", () => {
 	const start = performance.now();
 	matcher.match("après on va à la piscine et on mange ".repeat(200));
 	assert.ok(performance.now() - start < 500);
+});
+
+test("what one types finds a name by the start of its words, in any order, with no accent nor article to mind", () => {
+	const names = ["se brosser les dents", "la télé", "gare", "un œuf", "manger", "mettre ses chaussures", "l'école"];
+	const found = (typed: string) => names.filter((name) => finder(typed, "fr")([name]));
+	assert.deepEqual(found("dent bross"), ["se brosser les dents"]);
+	assert.deepEqual(found("brosser tes d"), ["se brosser les dents"], "said to the child");
+	assert.deepEqual(found("tele"), ["la télé"]);
+	assert.deepEqual(found("OEUF"), ["un œuf"]);
+	assert.deepEqual(found("la gare"), ["gare"]);
+	assert.deepEqual(found("ecole"), ["l'école"]);
+	assert.deepEqual(found("ma"), ["manger"], "a word on its way, and not the article it could be");
+	assert.deepEqual(found("ussures"), [], "nor what is in the middle of one");
+	assert.deepEqual(found(" "), names);
+	assert.deepEqual(found("?"), []);
+	assert.ok(!finder("brosser gare", "fr")(names), "all of them in one name");
 });
