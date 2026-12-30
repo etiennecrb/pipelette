@@ -30,11 +30,8 @@ import {
 import { Refused } from "../src/bank/refused.ts";
 import { DEFAULT_SETTINGS } from "../src/bank/settings.ts";
 import { Database } from "../src/db/database.ts";
-import type { Text } from "../src/i18n.ts";
 import { starterConcepts, starterPicture } from "../src/recipe/recipes.ts";
-import { BY, jpeg, png } from "./fixtures.ts";
-
-const refusal = (text: Text) => (error: unknown) => error instanceof Refused && error.text === text;
+import { BY, jpeg, png, refusal } from "./fixtures.ts";
 
 /** Adds a card for `label`, from a picture uploaded. */
 async function card(db: Database, label: string, aliases: string[] = [], replace = false): Promise<number> {
