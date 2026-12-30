@@ -410,8 +410,11 @@ test("a picture drawn again keeps its composition, and takes its people and its 
 	assert.match(people, /This is the child of the second picture, the reference/);
 	assert.match(people, /nothing of the look of the people in the first picture stays/);
 	assert.doesNotMatch(people, /The place is the one the scene describes/);
-	assert.match(picturePrompt(recipe, scene, "action", { model: "place" }), /The place is the one the scene describes/);
-	const empty = picturePrompt(recipe, sceneOf("la ferme", "A farm.", false), "place", { model: "place" });
+	assert.match(
+		picturePrompt(recipe, scene, "action", { model: true, moved: true }),
+		/The place is the one the scene describes/,
+	);
+	const empty = picturePrompt(recipe, sceneOf("la ferme", "A farm.", false), "place", { model: true, moved: true });
 	assert.match(empty, /There is nobody in the picture/);
 	assert.doesNotMatch(empty, /The people are/);
 });
@@ -495,7 +498,7 @@ test("a request names each picture by its place among those that go with it, whi
 	for (const [model, photo, style] of both.flatMap((a) => both.flatMap((b) => both.map((c) => [a, b, c] as const)))) {
 		for (const portrait of both) {
 			const scene = portrait ? sceneOf("x", "The child waves.", true) : sceneOf("x", "A farm.", false);
-			const prompt = picturePrompt(recipe, scene, "place", { model: model && "place", photo, style });
+			const prompt = picturePrompt(recipe, scene, "place", { model, photo, style, moved: true });
 			check(prompt, { model, portrait, photo, style });
 			const kept = [/The composition is still the one of the first/, /The place or the object is still the one of the/];
 			assert.deepEqual(
@@ -520,7 +523,7 @@ test("the family and the place are named after those that show them, and only a 
 		["sibling_1", 4],
 	]);
 	assert.deepEqual(inOrder({ style: 6, place: 5, family, portrait: 2, model: 1 }), [1, 2, 3, 4, 5, 6]);
-	const sent = { model: "place", family: [...family.keys()], place: true, style: true } as const;
+	const sent = { model: true, family, place: true, style: true, moved: true };
 	const prompt = picturePrompt(recipe, scene, "action", sent);
 	assert.match(prompt, /the child of the second picture, the reference/);
 	assert.match(prompt, /the first adult is the one of the third picture and the other child is the one of the fourth/);
@@ -559,7 +562,7 @@ test("the picture of someone, or of a place, is asked for alone and whole, dress
 	assert.match(adult, /The last picture is another page of the same book, for the style alone/);
 	assert.match(adult, /The adult is fully dressed/);
 	const child = relativePrompt("sibling", brother, style);
-	assert.match(child, /the true body of a child of that age.*The child is fully dressed|The child is fully dressed.*/s);
+	assert.match(child, /The child is fully dressed.*the true body of a child of that age/s);
 	assert.doesNotMatch(child, /adult|same book/);
 	const place = placePrompt("a kitchen, with a red table", style, { style: true });
 	assert.match(place, /Scene: a kitchen, with a red table\. The place is empty/);

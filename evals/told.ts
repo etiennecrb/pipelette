@@ -124,7 +124,7 @@ function drawn(): string[] {
 		picturePrompt(recipe, together, "action", { style: true }),
 		picturePrompt(recipe, together, "place", { style: true }),
 		picturePrompt(recipe, together, "object", { style: true }),
-		picturePrompt(recipe, together, "action", { model: "place", style: true }),
+		picturePrompt(recipe, together, "action", { model: true, style: true, moved: true }),
 		picturePrompt(recipe, several, "action", { style: true }),
 		picturePrompt(recipe, water, "action"),
 		picturePrompt(recipe, people, "place", { photo: true, style: true }),

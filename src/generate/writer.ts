@@ -5,7 +5,7 @@ import { KINDS, type Kind } from "../bank/bank.ts";
 import type { ChatSetting } from "../config.ts";
 import { neverWithAChild, SUIT } from "../recipe/decency.ts";
 import type { Place } from "../recipe/places.ts";
-import { PLACEHOLDERS } from "../recipe/prompt.ts";
+import { listed, PLACEHOLDERS } from "../recipe/prompt.ts";
 import type { Role } from "../recipe/recipes.ts";
 import { ask, type Fields, highestCost, type Question } from "../shared/chat.ts";
 import type { Send } from "../shared/request.ts";
@@ -203,10 +203,8 @@ const REVISED = {
 };
 
 /** The words for several people of one role: "{adult_1}, {adult_2} and {adult_3}". */
-function wordsFor(role: Role, count: number): string {
-	const all = Array.from({ length: count }, (_, at) => `{${role}_${at + 1}}`);
-	return `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
-}
+const namesOf = (role: Role, count: number): string =>
+	listed(Array.from({ length: count }, (_, at) => `{${role}_${at + 1}}`));
 
 /** Whom of the family the scene has: one is told as the rules say, and several each have a word of their own. */
 function familyTold(told: Told): string[] {
@@ -219,7 +217,7 @@ function familyTold(told: Told): string[] {
 	}
 	if (adults > 1) {
 		const named = adultsNamed > 0 ? ` The words name the first${adultsNamed > 1 ? ` ${adultsNamed}` : ""}.` : "";
-		lines.push(`The family asks to see ${adults} adults, each another person: ${wordsFor("adult", adults)}.${named}`);
+		lines.push(`The family asks to see ${adults} adults, each another person: ${namesOf("adult", adults)}.${named}`);
 	} else if (adultsNamed > 0) {
 		lines.push("The adult these words name is the one {adult} stands for: they are in the scene.");
 	} else if (adults === 1) {
@@ -229,7 +227,7 @@ function familyTold(told: Told): string[] {
 	}
 	if (siblings > 1) {
 		lines.push(
-			`${siblings} other children of the family are there, each another child: ${wordsFor("sibling", siblings)}.`,
+			`${siblings} other children of the family are there, each another child: ${namesOf("sibling", siblings)}.`,
 		);
 	} else if (siblings === 1) {
 		lines.push(

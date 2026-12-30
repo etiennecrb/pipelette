@@ -62,9 +62,6 @@ export const castOf = (scene: string): Cast => ({
 /** Whether several adults, or several other children, of the family are in a scene. */
 export const isCrowded = (scene: string): boolean => ROLES.some((role) => relativesIn(role, scene).length > 1);
 
-/** Whether `scene` has someone of that role, whoever it is. */
-export const hasRelative = (role: Role, scene: string): boolean => relativesIn(role, scene).length > 0;
-
 /**
  * `scene` with the people of `ids` in that role. Those of `staying` who are there keep their place, and each of the others
  * gives theirs to the first of `ids` who is not there yet.
@@ -141,20 +138,21 @@ export const peopleIn = (scene: string, character: Character): Map<string, Relat
 type Called = { whole: string; short: string };
 
 /**
- * What a scene calls each of those it has in `role`. In short, they are told apart by their place among them, so that
- * two adults are never taken for one. The child of the bank is the first of the children.
+ * What a scene calls each of the family it has. In short, those of one role are told apart by their place among them, so
+ * that two adults are never taken for one. The child of the bank is the first of the children.
  */
-function calledIn(scene: string, role: Role, character: Character): Map<string, Called> {
-	const { first, again, noun, look } = CALLED[role];
-	return new Map(
-		whoIs(scene, role, character).map(([word, one], at, there) => {
-			const ordinal = ORDINALS[role === "adult" ? at : at + 1] ?? "next";
-			const named = at === 0 ? first : `${/^[aeiou]/.test(ordinal) ? "an" : "a"} ${ordinal} ${noun}`;
-			const short = there.length === 1 ? again : `the ${ordinal} ${noun}`;
-			return [word, { whole: `${named} (${one?.description ?? look})`, short }];
+const calledIn = (scene: string, character: Character): Map<string, Called> =>
+	new Map(
+		ROLES.flatMap((role) => {
+			const { first, again, noun, look } = CALLED[role];
+			return whoIs(scene, role, character).map(([word, one], at, there): [string, Called] => {
+				const ordinal = ORDINALS[role === "adult" ? at : at + 1] ?? "next";
+				const named = at === 0 ? first : `${/^[aeiou]/.test(ordinal) ? "an" : "a"} ${ordinal} ${noun}`;
+				const short = there.length === 1 ? again : `the ${ordinal} ${noun}`;
+				return [word, { whole: `${named} (${one?.description ?? look})`, short }];
+			});
 		}),
 	);
-}
 
 /** `scene` with no article before someone of the family: "the {adult_1}", for "la maman", would be "the an adult". */
 const withoutArticle = (scene: string): string =>
@@ -174,7 +172,7 @@ export function fillScene(scene: string, character: Character): string {
 		...{ their, them, they: "the child" },
 		...{ top, bottom, shoes, pyjamas, coat, hat, gloves, sunsuit },
 	};
-	const family = new Map(ROLES.flatMap((role) => [...calledIn(scene, role, character)]));
+	const family = calledIn(scene, character);
 	const met = new Set<Called>();
 	const callOf = (someone: Called): string => {
 		const known = met.has(someone);
@@ -230,7 +228,7 @@ function guardOf(label: string, { text, withCharacter }: Scene): Guard | undefin
 	const swimming = about.some(isAboutSwimming);
 	// Only the character gets the swimwear: anyone else at the pool would be drawn in anything.
 	const nobody = bare || (swimming && !withCharacter);
-	if ((nobody && (withCharacter || showsSomeone(text))) || (swimming && hasRelative("sibling", text))) {
+	if ((nobody && (withCharacter || showsSomeone(text))) || (swimming && relativesIn("sibling", text).length > 0)) {
 		throw new Refused("notDressed");
 	}
 	const covered = swimming ? "swimwear" : undefined;
@@ -320,12 +318,9 @@ const SAME_CLOTHES =
 	"picture, with nothing added but what the scene names.";
 
 /** And the same family, whose people otherwise have another face and another jumper each time. */
-const SAME_ADULT =
-	"The adult the scene describes is of the child's family, and is the same person in every picture: exactly that hair " +
-	"and exactly those clothes, in those colours.";
-const SAME_ADULTS =
-	"Each adult the scene describes is of the child's family, and is the same person in every picture: exactly that hair " +
-	"and exactly those clothes, in those colours.";
+const sameAdult = (which: "The" | "Each") =>
+	`${which} adult the scene describes is of the child's family, and is the same person in every picture: exactly that ` +
+	"hair and exactly those clothes, in those colours.";
 const SAME_SIBLING =
 	"The other child the scene describes is of the same family, and is the same in every picture: exactly that age, that " +
 	"hair and those clothes, fully dressed. That child is not the one of the reference picture: never the same face, " +
@@ -343,7 +338,7 @@ const EACH_ONCE =
 function familyRules(scene: string): string[] {
 	const [adults, siblings] = ROLES.map((role) => relativesIn(role, scene).length);
 	return [
-		...(adults === 0 ? [] : [adults === 1 ? SAME_ADULT : SAME_ADULTS]),
+		...(adults === 0 ? [] : [sameAdult(adults === 1 ? "The" : "Each")]),
 		...(siblings === 0 ? [] : [siblings === 1 ? SAME_SIBLING : SAME_SIBLINGS]),
 		...(isCrowded(scene) ? [EACH_ONCE] : []),
 	];
@@ -371,21 +366,28 @@ export const SENT_MAX = 8;
 /** The pictures that may go with a request, in the order they are sent, which is how the request names them. */
 const SENT = ["model", "portrait", "photo", "drawing", "family", "place", "style"] as const;
 type Name = Exclude<(typeof SENT)[number], "family">;
-/** `family` has one for each of those it shows, by the word the scene has for them, such as `adult_2`. */
+/**
+ * What goes with a request, which the words of the request and its pictures (`inOrder`) are both made from: `family` has
+ * one for each of those it shows, by the word the scene has for them, such as `adult_2`.
+ */
 type Sent<T> = { [name in Name]?: T | undefined } & { family?: ReadonlyMap<string, T> | undefined };
 
-/** The pictures that go with a request, in the order `picturePrompt` and the portraits' prompts name them. */
-export const inOrder = <T>({ family, ...sent }: Sent<T>): T[] =>
-	SENT.flatMap((name) => (name === "family" ? [...(family?.values() ?? [])] : (sent[name] ?? [])));
+/** Each picture `sent` with a request, by its name, in their order. */
+const entriesOf = <T>({ family, ...sent }: Sent<T>): [name: string, one: T][] =>
+	SENT.flatMap((name): [string, T][] => {
+		if (name === "family") {
+			return [...(family ?? [])];
+		}
+		const one = sent[name];
+		return one ? [[name, one]] : [];
+	});
+
+/** The pictures that go with a request, in the order its words name them. */
+export const inOrder = <T>(sent: Sent<T>): T[] => entriesOf(sent).map(([, one]) => one);
 
 /** What a request calls each of the pictures `sent` with it: its place among them. */
-function placesOf({ family, ...sent }: Sent<unknown>): (name: string) => string {
-	const there = SENT.flatMap((name): string[] => {
-		if (name === "family") {
-			return [...(family?.keys() ?? [])];
-		}
-		return sent[name] ? [name] : [];
-	});
+function placesOf(sent: Sent<unknown>): (name: string) => string {
+	const there = entriesOf(sent).map(([name]) => name);
 	return (name) => {
 		if (there.length === 1) {
 			return "attached";
@@ -395,7 +397,7 @@ function placesOf({ family, ...sent }: Sent<unknown>): (name: string) => string 
 }
 
 /** A page of the app's own book (`style.ts`), sent last. It may not take the place of what another picture gives. */
-function matchStyle(called: ReturnType<typeof placesOf>, { model, photo, place }: With): string {
+function matchStyle(called: ReturnType<typeof placesOf>, { model, photo, place }: Sent<unknown>): string {
 	const stays = (what: string, name: Name) =>
 		` ${what} is still the one of the ${called(name)} picture: only the way it is drawn comes from the last one.`;
 	return (
@@ -407,23 +409,14 @@ function matchStyle(called: ReturnType<typeof placesOf>, { model, photo, place }
 	);
 }
 
-/** The pictures that go with a request for a picture, beside the child's portrait. */
-export type With = {
-	photo?: boolean;
-	model?: boolean | "place";
-	/** Whose own picture goes with it, by the word the scene has for them, such as `adult_2`. */
-	family?: readonly string[];
-	place?: boolean;
-	style?: boolean;
-};
-
-const listed = (all: readonly string[]) =>
+/** Several things in one sentence: "this, that and the other". */
+export const listed = (all: readonly string[]): string =>
 	all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
 
 /** Whose picture is which, for those of the family whose own picture goes with the request. */
-function familySent(scene: string, character: Character, family: readonly string[], called: (name: string) => string) {
-	const names = new Map(ROLES.flatMap((role) => [...calledIn(scene, role, character)]));
-	const each = family.map((word) => `${names.get(word)?.short} is the one of the ${called(word)} picture`);
+function familySent(scene: string, character: Character, family: Iterable<string>, called: (name: string) => string) {
+	const names = calledIn(scene, character);
+	const each = Array.from(family, (word) => `${names.get(word)?.short} is the one of the ${called(word)} picture`);
 	return (
 		`Family: in the scene, ${listed(each)}, with exactly that face, that hair and those clothes. Such a picture only shows ` +
 		"what someone looks like: they stand still in it, arms down, and never so in the scene. There, they do what the scene " +
@@ -432,22 +425,21 @@ function familySent(scene: string, character: Character, family: readonly string
 }
 
 /**
- * The request for a picture of `scene`, for a concept of `kind`. `photo` says that a photo of the real place or object
- * goes with it, `model` that a picture goes first which already shows the scene, with other people, or in a `place`
- * that may have changed too, `family` and `place` that their own pictures do, and `style` that a page of the app's own
- * book goes last.
+ * The request for a picture of `scene`, for a concept of `kind`. Of what is `sent` with it, `photo` is one of the real
+ * place or object, `model` a picture that already shows the scene, with other people, or in a place that may have
+ * changed too (`moved`), `family` and `place` are their own pictures, and `style` is a page of the app's own book.
  */
 export function picturePrompt(
 	recipe: { character: Character; style: string; rules: string },
 	scene: CheckedScene,
 	kind: Kind,
-	{ photo = false, model = false, family = [], place = false, style = false }: With = {},
+	{ moved = false, ...sent }: Sent<unknown> & { moved?: boolean } = {},
 ): string {
 	const { character } = recipe;
 	const swimming = scene.guard === "swimwear";
 	const clothes = clothesIn(scene, character);
-	const theirs = new Map(family.map((word) => [word, true]));
-	const called = placesOf({ model, portrait: scene.withCharacter, photo, family: theirs, place, style });
+	const { model, photo, family, place, style } = sent;
+	const called = placesOf({ ...sent, portrait: scene.withCharacter });
 	const first = called("model");
 	const parts = ["Draw one illustration for a young child's picture bank."];
 	if (model) {
@@ -458,7 +450,7 @@ export function picturePrompt(
 					? ", and the same pose for each one, with every hand where it is. The people are the ones described here, " +
 						`with their own hair and their own clothes: nothing of the look of the people in the ${first} picture stays.`
 					: ".") +
-				(model === "place"
+				(moved
 					? ` The place is the one the scene describes, with its own things, shapes and colours, wherever the ${first} picture differs.`
 					: ""),
 		);
@@ -478,8 +470,8 @@ export function picturePrompt(
 				"with its shape and its colours, in the style below. Leave out anyone who is in the photo.",
 		);
 	}
-	if (family.length > 0) {
-		parts.push(familySent(scene.text, character, family, called));
+	if (family?.size) {
+		parts.push(familySent(scene.text, character, family.keys(), called));
 	}
 	if (place) {
 		parts.push(
@@ -508,7 +500,7 @@ export function picturePrompt(
 		parts.push(model ? EVERY_BODY : `${EVERY_BODY} ${WHOLE_IN_FRAME}`);
 	}
 	if (style) {
-		parts.push(matchStyle(called, { model, photo, place }));
+		parts.push(matchStyle(called, sent));
 	}
 	return parts.join("\n\n");
 }
@@ -561,15 +553,20 @@ export function fixPrompt(
 	return parts.join("\n\n");
 }
 
+/** How someone is drawn in the picture they are known by: whole, standing, and `alone`. */
+const standing = (noun: string, body: string, alone: string, style: string): string[] => [
+	`Scene: the ${noun} stands facing us, relaxed, with a small smile, both arms down by the sides with a little space ` +
+		`between the arms and the body, the whole body visible from head to shoes, and ${alone} in the picture.`,
+	`Style: ${style}`,
+	`Rules:\nThe ${noun} has exactly two arms and two hands.\nThe ${noun} is fully dressed.\n${ALWAYS}`,
+	`${body} The ${noun} fills most of the height of the picture, with only a narrow white margin all around.`,
+];
+
 /**
  * The request for a new character's portrait. `drawing` says that a drawing of them goes with it, and `style` that a page
  * of the app's own book goes last.
  */
-export function characterPrompt(
-	character: Character,
-	style: string,
-	sent: { drawing?: boolean; style?: boolean } = {},
-): string {
+export function characterPrompt(character: Character, style: string, sent: Sent<unknown> = {}): string {
 	const called = placesOf(sent);
 	const parts = [
 		"Draw the main character of a young child's picture bank. This picture will be the reference for all the others.",
@@ -580,40 +577,30 @@ export function characterPrompt(
 			`The ${called("drawing")} picture is a drawing of this character: keep their hair, their colours and their clothes, in the style below.`,
 		);
 	}
-	parts.push(
-		"Scene: the child stands facing us, relaxed, with a small smile, both arms down by the sides with a little space " +
-			"between the arms and the body, the whole body visible from head to shoes, and nothing else in the picture.",
-		`Style: ${style}`,
-		`Rules:\nThe child has exactly two arms and two hands.\nThe child is fully dressed.\n${ALWAYS}`,
-		`${BODY} The child fills most of the height of the picture, with only a narrow white margin all around.`,
-	);
+	parts.push(...standing("child", BODY, "nothing else", style));
 	if (sent.style) {
 		parts.push(matchStyle(called, {}));
 	}
 	return parts.join("\n\n");
 }
 
-/** How the request for the picture of someone of the family names them. */
+/** Who someone of the family is in the request for their picture, and the body of their age. */
 const RELATIVE = {
 	adult: {
 		who: "one adult of a young child's picture bank",
-		body: "the adult has the true body of an adult, about seven heads tall.",
-		noun: "adult",
+		body: "Proportions: the adult has the true body of an adult, about seven heads tall.",
 	},
-	sibling: {
-		who: "another child of a young child's picture bank",
-		body: "the child has the true body of a child of that age, with a head of natural size, slim limbs, small hands and feet.",
-		noun: "child",
-	},
+	sibling: { who: "another child of a young child's picture bank", body: BODY },
 } as const satisfies Record<Role, object>;
 
-/** What goes with the request for the picture of a person or a place: a page that already shows them, and the style's. */
-type WithSubject = { model?: boolean; style?: boolean };
-
-/** The request for the picture of someone of the family, which goes with every one they are in. */
-export function relativePrompt(role: Role, description: string, style: string, sent: WithSubject = {}): string {
+/**
+ * The request for the picture of someone of the family, which goes with every one they are in. `model` is a page that
+ * already shows them.
+ */
+export function relativePrompt(role: Role, description: string, style: string, sent: Sent<unknown> = {}): string {
 	const called = placesOf(sent);
-	const { who, body, noun } = RELATIVE[role];
+	const { who, body } = RELATIVE[role];
+	const { noun } = CALLED[role];
 	return [
 		`Draw ${who}, who is with its main character in many pictures. This picture will be their reference in all the others.`,
 		`${noun.charAt(0).toUpperCase()}${noun.slice(1)}: ${description}. An invented ${noun}, who looks like no real person.`,
@@ -623,17 +610,13 @@ export function relativePrompt(role: Role, description: string, style: string, s
 						`that same ${noun} alone, with the same face, the same hair and the same clothes, and nothing else of that page.`,
 				]
 			: []),
-		`Scene: the ${noun} stands facing us, relaxed, with a small smile, both arms down by the sides with a little space ` +
-			"between the arms and the body, the whole body visible from head to shoes, and nobody and nothing else in the picture.",
-		`Style: ${style}`,
-		`Rules:\nThe ${noun} has exactly two arms and two hands.\nThe ${noun} is fully dressed.\n${ALWAYS}`,
-		`Proportions: ${body} The ${noun} fills most of the height of the picture, with only a narrow white margin all around.`,
+		...standing(noun, body, "nobody and nothing else", style),
 		...(sent.style ? [matchStyle(called, {})] : []),
 	].join("\n\n");
 }
 
 /** The request for the picture of a place, which goes with every one that happens there. */
-export function placePrompt(description: string, style: string, sent: WithSubject = {}): string {
+export function placePrompt(description: string, style: string, sent: Sent<unknown> = {}): string {
 	const called = placesOf(sent);
 	return [
 		"Draw one place of a young child's picture bank, where many of its pictures happen. This picture will be its reference in all the others.",
