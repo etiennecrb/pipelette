@@ -392,8 +392,7 @@ document.addEventListener("click", ({ target }) => {
 	if (target.matches("dialog:not([data-keeps])") && pressed === target) {
 		target.close();
 	}
-	// A picture that opens is one too, beside a button that says so.
-	const button = target.closest("button, [data-open]");
+	const button = target.closest("button");
 	for (const [name, act] of Object.entries(ACTIONS)) {
 		if (button?.dataset[name] !== undefined) {
 			act(button);

@@ -71,37 +71,31 @@ function Said({ card, language }: { card: Card; language: Language }) {
 	return (
 		<>
 			<div class="card-said">
-				{/* The button beside it says what a click on it does. */}
-				<div class="tile" data-open="whole">
+				<button class="tile" type="button" data-open="whole" aria-label={t(language, "showWhole")}>
 					<PictureView shown={card} label={card.label} from="/studio" />
-				</div>
-				<div>
-					<form
-						hx-post={`${base}/name`}
-						hx-trigger="change, submit"
-						hx-sync="this:drop"
-						hx-swap="none"
-						autocomplete="off"
-						data-saves
-					>
-						<Field id="label" label={t(language, "concept")}>
-							<input
-								id="label"
-								class="input h-12 rounded-[0.625rem] px-3 text-[1.0625rem] font-semibold"
-								type="text"
-								name="label"
-								value={card.label}
-								maxlength={LABEL_MAX}
-								required
-								enterkeyhint="done"
-							/>
-						</Field>
-					</form>
-					<button class="btn" data-variant="outline" type="button" data-open="whole">
-						<Icon name="expand" />
-						{t(language, "showWhole")}
-					</button>
-				</div>
+					<Icon name="expand" class="absolute end-1.5 bottom-1.5 size-8 rounded-lg bg-card/85 p-1.5 text-primary" />
+				</button>
+				<form
+					hx-post={`${base}/name`}
+					hx-trigger="change, submit"
+					hx-sync="this:drop"
+					hx-swap="none"
+					autocomplete="off"
+					data-saves
+				>
+					<Field id="label" label={t(language, "concept")}>
+						<input
+							id="label"
+							class="input h-12 rounded-[0.625rem] px-3 text-[1.0625rem] font-semibold"
+							type="text"
+							name="label"
+							value={card.label}
+							maxlength={LABEL_MAX}
+							required
+							enterkeyhint="done"
+						/>
+					</Field>
+				</form>
 			</div>
 			<form hx-post={`${base}/kind`} hx-trigger="change" hx-swap="none" data-saves>
 				<fieldset class="segments w-full">
