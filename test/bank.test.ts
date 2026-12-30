@@ -196,11 +196,16 @@ test("the closest cards are those that share words with a concept", async () => 
 	await card(db, "se laver les mains");
 	await card(db, "dormir", ["repose-toi"]);
 	await card(db, "jouer dans la neige");
-	const closest = (label: string) =>
-		closestCards(db, keepConcept(db, { label, kind: "action", aliases: [] }, "fr"), "fr").map((one) => one.label);
+	await card(db, "prendre le bain");
+	await card(db, "prendre le goûter", ["c'est l'heure du goûter"]);
+	await card(db, "attendre le train");
+	const closest = (label: string, aliases: string[] = []) =>
+		closestCards(db, keepConcept(db, { label, kind: "action", aliases }, "fr"), "fr").map((one) => one.label);
 	assert.deepEqual(closest("se laver les dents"), ["se laver les mains"]);
 	assert.deepEqual(closest("sauter dans les flaques"), [], "a word that says nothing is not one of them");
 	assert.deepEqual(closest("mouche-toi"), []);
+	const station = closest("la gare", ["prendre le train", "tu prends le train", "c'est l'heure du train"]);
+	assert.deepEqual(station, ["attendre le train"], "nor is a verb that says nothing without what follows it");
 });
 
 test("a picture is what its bytes say, and anything else is refused", async () => {

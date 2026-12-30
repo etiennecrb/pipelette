@@ -55,14 +55,37 @@ const EATEN_AT = new Set(["salle", "donne", "donner", "donnes"]);
 
 const FILLERS = new Set("bien vite donc aussi juste vraiment toi".split(" "));
 const ARTICLE_FORMS = new Set([ARTICLE, "un", "une", "des"]);
-/** What says nothing of the thing a name is for: who, where, how, what links two words, and what one does anything with. */
+/**
+ * The verbs one does anything with: what one sees is what comes after them. "Prendre le train" and "prendre le bain"
+ * have nothing in common, where "se laver les mains" and "se laver les dents" do.
+ */
+const LIGHT_VERBS = [
+	"aller va vas vais allons allez",
+	"avoir ai as a avons avez ont",
+	"chercher cherche cherches cherchez",
+	"choisir choisis choisit choisissez",
+	"donner donne donnes donnez",
+	"etre es est suis sommes etes sont",
+	"faire fais fait faisons faites",
+	"falloir faut",
+	"mettre mets met mettons mettez mis mise",
+	"pouvoir peux peut pouvez",
+	"prendre prends prend prenons prenez pris prise",
+	"regarder regarde regardes regardez",
+	"venir viens vient venez",
+	"voir vois voit voyez",
+	"vouloir veux veut voulez",
+];
+/** What says nothing of the thing a name is for: who, where, when, how, how much, and what links two words. */
 const COMMON = new Set([
 	...ARTICLE_FORMS,
 	...FILLERS,
 	...SUBJECTS,
 	REFLEXIVE,
-	..."a au aux avec chez dans de d' du en entre et ou par pour qu' que qui sans sous sur vers y".split(" "),
-	..."ce ces cet cette eux lui moi ne n' pas aller va vas faire fais fait".split(" "),
+	..."a au aux avec chez dans de d' du en entre et ici la ou par pour qu' que qui sans sous sur vers y".split(" "),
+	..."ce ces cet cette eux heure lui moi moment ne n' pas temps tous tout toute toutes".split(" "),
+	..."grand grande grands grandes petit petite petits petites".split(" "),
+	...LIGHT_VERBS.flatMap((forms) => forms.split(" ")),
 ]);
 
 const setOf = (text: string | undefined) => new Set(text?.split(" ") ?? []);
