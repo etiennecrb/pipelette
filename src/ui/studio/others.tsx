@@ -117,10 +117,10 @@ export function SettingsPage({
 	return (
 		<Studio frame={frame} title={title} at="/studio/settings">
 			{/* A small screen has this page beside the family's, and a large one has it in the menu. */}
-			<div class="lg:hidden">
+			<div data-only="small">
 				<Heading title={title} text={text} tabs={<FamilyTabs at="settings" language={language} />} />
 			</div>
-			<div class="max-lg:hidden">
+			<div data-only="large">
 				<Heading title={title} text={text} />
 			</div>
 			<div class="grid max-w-2xl gap-10">

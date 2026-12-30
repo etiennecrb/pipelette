@@ -11,7 +11,7 @@ import { PictureView, type Shown } from "../picture.tsx";
 import { bankAddress } from "./bank.tsx";
 import { Bare, CheckedForm, type Frame, Heading, Notice } from "./layout.tsx";
 import { ChildFields, PersonFields } from "./people.tsx";
-import { FirstCards, type StarterView } from "./starter.tsx";
+import { type StarterView, Suggestions } from "./starter.tsx";
 
 export const STEPS = ["child", "family", "pictures"] as const;
 export type Step = (typeof STEPS)[number];
@@ -273,7 +273,7 @@ export function StartPictures({ frame, done, view }: StepProps & { view: Starter
 	const { language } = frame;
 	return (
 		<StartPage frame={frame} at="pictures" done={done} title={t(language, "startPicturesTitle")}>
-			<FirstCards view={view} language={language} />
+			<Suggestions view={view} first language={language} />
 		</StartPage>
 	);
 }

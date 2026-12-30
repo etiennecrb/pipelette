@@ -81,9 +81,6 @@ export type BankView = {
 	fresh: ReadonlyMap<number, "tagNew" | "tagReplaced">;
 	/** Changes whenever what waits does. */
 	version: string;
-	canDraw: boolean;
-	/** What one picture usually costs. */
-	price: number;
 };
 
 /** A few words over the corner of a tile. */
@@ -315,7 +312,8 @@ function Filters({ view, language, children }: { view: BankView; language: Langu
 
 /** Over what is shown: that there is nothing, or the one click for all of it, and what that costs. */
 function Note({ view, language }: { view: BankView; language: Language }) {
-	const { show, waiting, cards, starter, out, canDraw, price } = view;
+	const { show, waiting, cards, starter, out } = view;
+	const { canDraw, costs } = starter;
 	const said = (text: Text) => (
 		<div class="note">
 			<p>{t(language, text)}</p>
@@ -351,7 +349,7 @@ function Note({ view, language }: { view: BankView; language: Language }) {
 					</button>
 				</form>
 				{/* The fakes cost nothing, and have no price to say. */}
-				{price > 0 && <p>{t(language, "costAbout", { cost: about(count * price, language) })}</p>}
+				{costs.redraw > 0 && <p>{t(language, "costAbout", { cost: about(count * costs.redraw, language) })}</p>}
 			</div>
 		);
 	}
@@ -481,7 +479,7 @@ function ManageActs({ canDraw, language }: { canDraw: boolean; language: Languag
 /** The cards to tick, several at once, and what to do with them, always in reach at the bottom. */
 function Selection({ frame, view, task }: { frame: Frame; view: BankView; task: Task }) {
 	const { language } = frame;
-	const { show, cards, ticked, canDraw } = view;
+	const { show, cards, ticked, starter } = view;
 	const { none, one, many, leave } = TASK_TEXT[task];
 	const count = ticked.size;
 	const inSight = new Set(cards.map(({ id }) => id));
@@ -525,7 +523,7 @@ function Selection({ frame, view, task }: { frame: Frame; view: BankView; task: 
 							{t(language, "printPreview")}
 						</button>
 					) : (
-						<ManageActs canDraw={canDraw} language={language} />
+						<ManageActs canDraw={starter.canDraw} language={language} />
 					)}
 				</div>
 			</form>

@@ -41,6 +41,9 @@ export type At = "/studio" | "/studio/family" | "/studio/settings";
 
 const STUDIO_SCRIPTS = ["/vendor/htmx.min.js", "/app/crop.js", "/app/studio.js"];
 
+/** What swaps a part of the page by itself, when a poll brings it. */
+export const swapped = (oob: boolean) => (oob ? "true" : undefined);
+
 /** What the day has cost, against the most it may. */
 export const spentToday = ({ language, spent: { today, limit } }: Frame): string =>
 	t(language, "gauge", { today: dollars(today, language), limit: dollars(limit, language) });
@@ -57,7 +60,7 @@ function Gauge({ frame, oob = false }: { frame: Frame; oob?: boolean }) {
 			href="/studio/settings#spending"
 			data-full={part >= 0.9 ? "true" : undefined}
 			title={said}
-			hx-swap-oob={oob ? "true" : undefined}
+			hx-swap-oob={swapped(oob)}
 		>
 			<svg viewBox="0 0 20 20" aria-hidden="true">
 				<circle cx="10" cy="10" r="8" />
@@ -71,7 +74,7 @@ function Gauge({ frame, oob = false }: { frame: Frame; oob?: boolean }) {
 /** How many concepts wait for a person to choose among their pictures. */
 function Waiting({ count, oob = false, language }: { count: number; oob?: boolean; language: Language }) {
 	return (
-		<span id="to-review" class="count" hidden={count === 0} hx-swap-oob={oob ? "true" : undefined}>
+		<span id="to-review" class="count" hidden={count === 0} hx-swap-oob={swapped(oob)}>
 			{count}
 			<span class="sr-only"> {t(language, "showWaiting")}</span>
 		</span>

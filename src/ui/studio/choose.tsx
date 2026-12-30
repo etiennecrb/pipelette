@@ -14,7 +14,7 @@ import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
 import { bankAddress, CardTile, Credits } from "./bank.tsx";
 import { IMPORT_SCRIPT, PickPictures } from "./import.tsx";
-import { Around, BackTo, Dialog, type Frame, Studio } from "./layout.tsx";
+import { Around, BackTo, Dialog, type Frame, Studio, swapped } from "./layout.tsx";
 import {
 	Approve,
 	type BatchView,
@@ -79,9 +79,6 @@ export const versionsOf = (view: ChooseView, language: Language): Map<string, st
 			({ slot: { id, shot, step } }) => [id, `${step}-${shot?.id ?? 0}-${shot?.state ?? ""}`] as const,
 		),
 	]);
-
-/** What swaps a part of the page by itself, when a poll brings it. */
-const swapped = (oob: boolean) => (oob ? "true" : undefined);
 
 /** Wants none of the new pictures: the card stays as it is, or there is none. It shows once nothing is being drawn. */
 function Leave({ view, text }: { view: ChooseView; text: string }) {

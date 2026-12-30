@@ -168,8 +168,6 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			outdated,
 			fresh,
 			version,
-			canDraw: harness.images !== undefined,
-			price: harness.usualCost(1),
 		};
 	}
 
