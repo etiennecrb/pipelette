@@ -49,7 +49,7 @@ export type Character = Child & {
  * `pictureId` is the picture of them that the others are drawn from, once one was chosen.
  */
 export type Relative = { id: number; name: string; description: string; pictureId?: number | undefined };
-export type Family = Pick<Character, "adults" | "siblings">;
+type Family = Pick<Character, "adults" | "siblings">;
 export const ROLES = ["adult", "sibling"] as const;
 export type Role = (typeof ROLES)[number];
 

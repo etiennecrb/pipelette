@@ -49,6 +49,7 @@ import {
 	PortraitPage,
 	Portraits,
 	type Proposed,
+	pageOf,
 	ROLE_PATH,
 } from "../../ui/studio/family.tsx";
 import { Assisted, Checked, type Found, hasRemarks } from "../../ui/studio/people.tsx";
@@ -337,24 +338,51 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 	}
 
 	const drafted = (c: Context, draftId: number) => goTo(c, `/studio/drafts/${draftId}`);
+	/** Back where the one who was just changed is: among the family, or among the places. */
+	const changed = (c: Context, subject?: About["subject"]) => goTo(c, pageOf(subject), saved(c));
 
 	/**
-	 * What the form of someone or of a place asks for: `save` gives the number of whom or what it saved, which are drawn
-	 * when it was sent by the button that says so. Nothing is saved when they cannot be.
+	 * What the form of someone or of a place asks for, which is `now` as it was, or nothing yet. Other words are looked at
+	 * first, then it is asked what becomes of the picture they had, which goes as soon as others are drawn. `save` is given
+	 * the picture that stays, and gives the number of whom or what it saved, which are drawn when the form was sent by the
+	 * button that says so. Nothing is saved when they cannot be.
 	 */
-	function savedOrDrawn(
+	async function savedOrDrawn(
 		c: Context,
-		{ subject, isNew, save }: { subject: About["subject"]; isNew: boolean; save: () => number },
+		form: Record<string, unknown>,
+		{
+			subject,
+			now,
+			save,
+		}: {
+			subject: About["subject"];
+			now: Pick<KeptPlace | Relative, "id" | "description" | "pictureId"> | undefined;
+			save: (pictureId: number | null) => number;
+		},
 	) {
-		const by = c.get("person");
+		const [description, portrait] = [field(form, "description"), field(form, "portrait")];
+		const same = now !== undefined && shown(c, now.description) === description;
+		if (!same && description !== "") {
+			const answer = await checkedOnce(c, form, subject, { description }, now?.id);
+			if (answer !== undefined) {
+				return answer;
+			}
+			if (portrait === "" && now?.pictureId != null) {
+				const of = subject === "place" ? "place" : "person";
+				return c.html(<PortraitChoice of={of} canDraw={harness.takesPortraits} language={c.get("language")} />);
+			}
+		}
+		const isNew = portrait === "new";
+		const pictureId = isNew && !same ? null : (now?.pictureId ?? null);
 		if (isNew) {
+			const by = c.get("person");
 			return drafted(
 				c,
-				db.transaction(() => harness.portray(subject, save(), by)),
+				db.transaction(() => harness.portray(subject, save(pictureId), by)),
 			);
 		}
-		save();
-		return goTo(c, subject === "place" ? "/studio/places" : "/studio/family", saved(c));
+		save(pictureId);
+		return changed(c, subject);
 	}
 
 	// The family.
@@ -374,7 +402,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			c,
 			<FamilyPage
 				frame={frameOf(c)}
-				character={characterShown(c, character)}
+				child={childShown(c, character)}
 				portrait={shownPicture(referenceId)}
 				people={{
 					adult: character.adults.map((one) => pictured(c, "adult", one, one.pictureId)),
@@ -440,7 +468,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			return drafted(c, harness.propose({ character, style, by: c.get("person"), drawing }));
 		}
 		addRecipe(db, { character, by: c.get("person") });
-		return goTo(c, "/studio/family", saved(c));
+		return changed(c);
 	});
 
 	app.post("/studio/family/child/versions/:version", (c) => {
@@ -453,7 +481,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		// The family is not the child's: it stays as it is.
 		const character = { ...then.character, adults, siblings };
 		addRecipe(db, { character, referenceId: then.referenceId, by: c.get("person") });
-		return goTo(c, "/studio/family", saved(c));
+		return changed(c);
 	});
 
 	/** The role and the person an address names. `undefined` for neither. */
@@ -498,30 +526,19 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		}
 		const { role, people, person } = at;
 		const form = await formOf(c);
-		const typed = field(form, "description");
-		const portrait = field(form, "portrait");
-		const same = person !== undefined && shown(c, person.description) === typed;
 		const id = person?.id ?? nextNumber(role);
-		// With other words, the picture they had goes as soon as others are drawn.
-		const pictureId = same || portrait !== "new" ? person?.pictureId : undefined;
-		const changed = { id, name: field(form, "name"), description: kept(c, typed), pictureId };
+		const said = { id, name: field(form, "name"), description: kept(c, field(form, "description")) };
 		// Refused before anyone is asked about it.
-		relativesOf(role, [changed]);
-		const answer = same ? undefined : await checkedOnce(c, form, role, { description: typed }, person?.id);
-		if (answer !== undefined) {
-			return answer;
-		}
-		if (!same && portrait === "" && pictureId !== undefined) {
-			return c.html(<PortraitChoice canDraw={harness.takesPortraits} language={c.get("language")} />);
-		}
-		return savedOrDrawn(c, {
+		relativesOf(role, [said]);
+		return savedOrDrawn(c, form, {
 			subject: role,
-			isNew: portrait === "new",
-			save: () => {
+			now: person,
+			save: (pictureId) => {
+				const one = { ...said, pictureId: pictureId ?? undefined };
 				changePeople(
 					c,
 					role,
-					person === undefined ? [...people, changed] : people.map((one) => (one.id === id ? changed : one)),
+					person === undefined ? [...people, one] : people.map((other) => (other.id === id ? one : other)),
 				);
 				return id;
 			},
@@ -548,7 +565,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			at.role,
 			at.people.filter((one) => one.id !== at.person?.id),
 		);
-		return goTo(c, "/studio/family", saved(c));
+		return changed(c);
 	});
 
 	// The places.
@@ -594,23 +611,11 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			throw new Refused("gone");
 		}
 		const form = await formOf(c);
-		const typed = field(form, "description");
-		const portrait = field(form, "portrait");
-		const same = place !== undefined && shown(c, place.description) === typed;
-		const known = same || typed === "";
-		const answer = known ? undefined : await checkedOnce(c, form, "place", { description: typed });
-		if (answer !== undefined) {
-			return answer;
-		}
-		if (!known && portrait === "" && place?.pictureId != null) {
-			return c.html(<PortraitChoice of="place" canDraw={harness.takesPortraits} language={c.get("language")} />);
-		}
-		const pictureId = same || portrait !== "new" ? place?.pictureId : null;
-		const changed = { name: field(form, "name"), description: kept(c, typed), pictureId };
-		return savedOrDrawn(c, {
+		const said = { name: field(form, "name"), description: kept(c, field(form, "description")) };
+		return savedOrDrawn(c, form, {
 			subject: "place",
-			isNew: portrait === "new",
-			save: () => changePlace(db, place?.id, changed),
+			now: place,
+			save: (pictureId) => changePlace(db, place?.id, { ...said, pictureId }),
 		});
 	});
 
@@ -630,7 +635,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 			throw new Refused("gone");
 		}
 		removePlace(db, place.id);
-		return goTo(c, "/studio/places", saved(c));
+		return changed(c, "place");
 	});
 
 	// The proposals of a draft: the portraits of a new child, or the pictures of someone of the family or of a place.
@@ -696,8 +701,7 @@ export function familyRoutes(app: Hono<Env>, services: Services, imagesHost: str
 		if (!wasStarted) {
 			return goTo(c, "/studio/start?step=family");
 		}
-		const isPlace = draftOf(db, draftId)?.about?.subject === "place";
-		return goTo(c, isPlace ? "/studio/places" : "/studio/family", saved(c));
+		return changed(c, draftOf(db, draftId)?.about?.subject);
 	});
 
 	app.post("/studio/drafts/:id/again", (c) => {
