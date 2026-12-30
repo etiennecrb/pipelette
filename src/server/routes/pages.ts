@@ -13,17 +13,13 @@ import {
 	toChoose,
 	toReview,
 } from "../../generate/batches.ts";
-import type { Order } from "../../generate/harness.ts";
 import { starterFits } from "../../generate/likeness.ts";
 import { type Slot, slotsOf } from "../../generate/slots.ts";
-import { neverWithAChild, takesClothesOff } from "../../recipe/decency.ts";
-import { knownPlaces, type Place, placeNamed } from "../../recipe/places.ts";
-import { currentRecipe, type Recipe, ROLES, starterConcepts } from "../../recipe/recipes.ts";
+import { currentRecipe, type Recipe, starterConcepts } from "../../recipe/recipes.ts";
 import { keptFrom, sceneRead, shownIn } from "../../recipe/wording.ts";
 import type { Language } from "../../shared/language.ts";
 import { compared } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
-import type { Choices } from "../../ui/studio/company.tsx";
 import type { Frame } from "../../ui/studio/layout.tsx";
 import type { BatchView, Idea } from "../../ui/studio/review.tsx";
 import type { StarterView } from "../../ui/studio/starter.tsx";
@@ -149,31 +145,6 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		place: field(form, `place${at}`),
 	});
 
-	/** Whom and where a picture may show, for `companyIn` to read: nothing that is refused whatever one says. */
-	function choicesFor(c: Context, asked: Pick<Order, "label" | "wish" | "company">): Choices {
-		const { label } = asked;
-		const { character } = recipeNow();
-		const named = harness.namedIn(asked);
-		// A bath is in a place that has one, and nothing else is.
-		const isThere = ({ name, description }: Place) =>
-			neverWithAChild(`${name}, ${description}`) === neverWithAChild(label);
-		// The picture of a place is of that place.
-		const isAPlace = placeNamed(db, spoken(c), { name: label, description: "" }) !== undefined;
-		return {
-			// At the water the child is alone, and in a bath there is nobody.
-			people: takesClothesOff(label)
-				? []
-				: ROLES.flatMap((role) =>
-						character[`${role}s`].map(({ id, name }) => ({ role, id, name, named: named[role].includes(id) })),
-					),
-			places: isAPlace
-				? []
-				: knownPlaces(db, spoken(c))
-						.filter(isThere)
-						.map(({ name }) => name),
-		};
-	}
-
 	return {
 		spoken,
 		shown,
@@ -187,6 +158,5 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		recipeNow,
 		starterView,
 		companyIn,
-		choicesFor,
 	};
 }

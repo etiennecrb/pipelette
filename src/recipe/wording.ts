@@ -9,7 +9,7 @@ import type { Database } from "../db/database.ts";
 import { type Text, t } from "../i18n.ts";
 import { LANGUAGES, type Language, onOneLine } from "../shared/language.ts";
 import { withoutNamesOf } from "./kin.ts";
-import { withPlace } from "./places.ts";
+import { placeNumber, withAnyPlace, withPlace } from "./places.ts";
 import { castOf, withAnyone, withCast } from "./prompt.ts";
 import {
 	type Character,
@@ -22,10 +22,8 @@ import {
 	starterRecipe,
 } from "./recipes.ts";
 
-const PLACE = /\{(p)lace_(\d+)\}/gi;
 /** `scene` with nobody and no place chosen: a sentence says the same whoever is in it. Several people are told apart. */
-const generic = (scene: string, cast = castOf(scene)) =>
-	withAnyone(onOneLine(scene), cast).replaceAll(PLACE, "{$1lace}");
+const generic = (scene: string, cast = castOf(scene)) => withAnyPlace(withAnyone(onOneLine(scene), cast));
 
 /** A text for the models, and what it is in the language of whoever reads it. */
 export type Wording = { text: string; shown: string };
@@ -104,9 +102,9 @@ export function wordingOf(db: Database, language: Language, text: string): strin
 	if (known === undefined) {
 		return undefined;
 	}
-	const [[, , place] = []] = text.matchAll(PLACE);
+	const place = placeNumber(text);
 	const shown = withCast(known.shown, castOf(text));
-	return place === undefined ? shown : withPlace(shown, Number(place));
+	return place === undefined ? shown : withPlace(shown, place);
 }
 
 /** `scene` with one more sentence, in both languages when it has both. */

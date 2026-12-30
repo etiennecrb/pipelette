@@ -4,13 +4,14 @@
 import type { Child } from "hono/jsx";
 import type { Batch, Candidate } from "../../generate/batches.ts";
 import { DEFECTS, type Defect, failed, type Question } from "../../generate/checks.ts";
+import type { Choices } from "../../generate/company.ts";
 import { ASKED_MAX } from "../../generate/harness.ts";
 import type { Slot } from "../../generate/slots.ts";
 import { type Text, t } from "../../i18n.ts";
 import type { Language } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
-import { type Choices, CompanyFields } from "./company.tsx";
+import { CompanyFields } from "./company.tsx";
 import { Dialog, Field, Warning } from "./layout.tsx";
 import { SaidField } from "./speak.tsx";
 

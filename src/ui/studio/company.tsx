@@ -2,17 +2,9 @@
 // it. Nothing has to be chosen: the words of the card then decide, as they do for all the rest.
 
 import type { Company } from "../../generate/batches.ts";
+import type { Choices } from "../../generate/company.ts";
 import { t } from "../../i18n.ts";
-import type { Role } from "../../recipe/recipes.ts";
 import type { Language } from "../../shared/language.ts";
-
-/** Who and where there is to choose from, for one card. */
-export type Choices = {
-	/** `named`: the words of the card name them, so that they are there whatever one ticks. */
-	people: readonly { role: Role; id: number; name: string; named: boolean }[];
-	/** The places, by their names. */
-	places: readonly string[];
-};
 
 /** `at` tells the fields of one card of a list from the others': see `companyIn`. */
 export function CompanyFields({
