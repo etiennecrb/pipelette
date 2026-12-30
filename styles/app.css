@@ -92,7 +92,8 @@ input[type="range"].input {
 	}
 }
 @media (width < 64rem) {
-	.menu :is(.menu-home, .menu-long, .gauge, [data-only="large"]) {
+	.menu :is(.menu-home, .menu-long, .gauge),
+	.studio [data-only="large"] {
 		display: none;
 	}
 	.menu > nav {
@@ -131,9 +132,12 @@ input[type="range"].input {
 		& .menu-home {
 			@apply flex w-fit items-center gap-2.5 rounded-md text-lg font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring;
 		}
-		& :is(.menu-short, [data-only="small"]) {
+		& .menu-short {
 			display: none;
 		}
+	}
+	.studio [data-only="small"] {
+		display: none;
 	}
 	.menu > nav {
 		@apply flex gap-1;
@@ -747,10 +751,6 @@ input[type="range"].input {
 	   leaves no gap beside the search where there is nothing to manage either. */
 	.bank-acts {
 		@apply contents gap-2.5 lg:flex;
-
-		& > [data-only="large"] {
-			@apply hidden lg:inline-flex;
-		}
 	}
 	.search {
 		@apply relative me-auto flex h-12 min-w-37 flex-1 items-center lg:max-w-[28.75rem];
@@ -960,9 +960,6 @@ input[type="range"].input {
 		}
 		& > :is([aria-current], :has(:checked)) {
 			@apply bg-primary font-semibold text-white;
-		}
-		& > [data-only="small"] {
-			@apply lg:hidden;
 		}
 		& > a > span {
 			@apply ms-1.5 tabular-nums;
@@ -1372,7 +1369,6 @@ input[type="range"].input {
 			@apply size-4;
 		}
 	}
-	/* The one button of a long list stays in reach. */
 	/* What sends what one ticked stays in reach: over the menu of a small screen, clear of its raised button. */
 	.send-ticked {
 		@apply sticky bottom-0 z-20 -mx-4 -mt-6 flex flex-wrap gap-2 bg-linear-to-t from-desk from-70% to-transparent px-4 pt-8 pb-4 md:-mx-8 md:px-8;

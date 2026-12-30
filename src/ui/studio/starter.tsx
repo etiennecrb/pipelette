@@ -1,7 +1,6 @@
 // The words that come with the app, for a family to pick from: as the last of the first steps, then as the suggestions of
 // the bank. Whatever there is of each, a picture or its word alone, one ticks it, and one button adds all one ticked.
 
-import type { Child } from "hono/jsx";
 import { type Text, t } from "../../i18n.ts";
 import type { StarterConcept } from "../../recipe/recipes.ts";
 import { about, type Language } from "../../shared/language.ts";
@@ -24,18 +23,15 @@ export const starterCount = ({ ready, redraw, draw }: StarterView): number =>
 	ready.length + redraw.length + draw.length;
 
 /** The three groups in one form, with one button. Each says what it costs before one ticks anything in it. */
-function StarterForm({
+export function Suggestions({
 	view: { ready, redraw, draw, canDraw, costs },
 	first = false,
 	language,
-	children,
 }: {
 	view: StarterView;
 	/** In the first steps, what is ready is ticked already, and the form leads on. */
 	first?: boolean;
 	language: Language;
-	/** What else is beside the button. */
-	children?: Child;
 }) {
 	const send = ready.length > 0 ? "starterTake" : "starterDrawTicked";
 	const paid = (cost: number) => cost > 0 && t(language, "costEach", { cost: about(cost, language) });
@@ -93,24 +89,12 @@ function StarterForm({
 				<button class="btn" type="submit" data-count={t(language, send)}>
 					{t(language, send, { count: "" }).replace(/\s*\(\)/, "")}
 				</button>
-				{children}
+				{first && (
+					<a class="btn" data-variant="outline" href="/studio/start?step=done">
+						{t(language, "startSkip")}
+					</a>
+				)}
 			</div>
 		</form>
 	);
-}
-
-/** The last of the first steps, which goes on from there. */
-export function FirstCards({ view, language }: { view: StarterView; language: Language }) {
-	return (
-		<StarterForm view={view} first language={language}>
-			<a class="btn" data-variant="outline" href="/studio/start?step=done">
-				{t(language, "startSkip")}
-			</a>
-		</StarterForm>
-	);
-}
-
-/** What a bank may still take of them. */
-export function Suggestions({ view, language }: { view: StarterView; language: Language }) {
-	return <StarterForm view={view} language={language} />;
 }

@@ -46,7 +46,7 @@ function Head({ language }: { language: Language }) {
 				{t(language, "bank")}
 			</BackTo>
 			<Around before="/studio" after="/studio" data-place={t(language, "cardPlace")} hidden language={language} />
-			<a class="btn max-lg:hidden" data-variant="outline" href="/studio" data-shut>
+			<a class="btn" data-variant="outline" data-only="large" href="/studio" data-shut>
 				{t(language, "close")}
 			</a>
 		</header>
