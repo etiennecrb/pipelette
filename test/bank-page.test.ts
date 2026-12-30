@@ -215,6 +215,27 @@ test("a picture chosen among several is chosen again there, once it is taken bac
 	assert.deepEqual(words(), ["boire"]);
 });
 
+/** The ids of the cards that are ticked on a page, those of them that are in sight. */
+const ticksOf = (html: string) => [...html.matchAll(/name="card" value="(\d+)" checked/g)].map(([, id]) => Number(id));
+
+test("a card stays ticked while one looks at others, and when one comes back from the sheets", async () => {
+	const { get, post, idOf } = await bankOf("dormir", "boire", "piscine", "plage");
+	const [asleep, pool] = [idOf("dormir"), idOf("piscine")];
+	const places = (await get(`/studio?select=1&card=${asleep}&card=${pool}&show=place`)).text;
+	assert.deepEqual(tilesOf(places), ["piscine", "plage"]);
+	assert.deepEqual(ticksOf(places), [pool]);
+	assert.match(places, new RegExp(`type="hidden" name="card" value="${asleep}"`), "the other goes along");
+	assert.match(places, />2 cards selected</);
+	assert.match(places, /type="submit" name="show" value="action"/, "a filter sends what is ticked");
+	const sheet = (await get(`/studio/print/sheet?card=${asleep}&card=${pool}`)).text;
+	const back = /href="([^"]+)">Change the selection/.exec(sheet)?.[1];
+	assert.deepEqual(ticksOf((await get(read(back))).text), [asleep, pool]);
+	await post(`/studio/cards/${asleep}/archive`, {});
+	const left = (await get(read(back))).text;
+	assert.match(left, />1 card selected</, "it has left the library since");
+	assert.doesNotMatch(left, new RegExp(`name="card" value="${asleep}"`));
+});
+
 test("several cards are taken out, printed or drawn again at once", async () => {
 	const { get, post, idOf, words, harness } = await bankOf("dormir", "boire", "manger", "piscine");
 	const way = /href="\/studio\?select=1&amp;show=action">.*Manage cards.*Add cards.*id="parts"/s;

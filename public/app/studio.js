@@ -225,10 +225,11 @@ const isTicked = ({ checked }) => checked;
 
 /**
  * Says how much is ticked in `form`, on the button that sends it or beside, and leaves nothing to send when it is none. A
- * button that ticks them all says whether it does that now, or the contrary.
+ * button that ticks them all says whether it does that now, or the contrary. What was ticked before a filter left it out
+ * counts too.
  */
 function showTicks(form) {
-	const count = ticksOf(form).filter(isTicked).length;
+	const count = ticksOf(form).filter(isTicked).length + form.querySelectorAll("[data-ticked-before]").length;
 	for (const button of form.querySelectorAll("button[data-count]")) {
 		button.textContent = button.dataset.count.replace("{count}", count);
 		button.disabled = count === 0;

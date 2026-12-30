@@ -8,7 +8,6 @@ import { dollars, LANGUAGES, type Language, locale } from "../../shared/language
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
-import { bankAddress } from "./bank.tsx";
 import { Check, type Frame, Heading, Studio, spentToday, WordChips, Words } from "./layout.tsx";
 
 /** The cards on A4, 8 cm each, six to a page, with the credit of those that need one. */
@@ -16,6 +15,7 @@ export function PrintSheet({ frame, cards }: { frame: Frame; cards: readonly Car
 	const { language } = frame;
 	const count = cards.length;
 	const pages = Array.from({ length: Math.ceil(count / 6) }, (_, index) => cards.slice(index * 6, index * 6 + 6));
+	const ids = new URLSearchParams(cards.map(({ id }) => ["card", String(id)]));
 	return (
 		<Studio frame={frame} title={t(language, "print")} at="/studio" wide>
 			<div class="bank-row">
@@ -45,7 +45,7 @@ export function PrintSheet({ frame, cards }: { frame: Frame; cards: readonly Car
 				))}
 			</div>
 			<div class="selection">
-				<a class="btn" data-variant="outline" href={bankAddress({ select: true })}>
+				<a class="btn" data-variant="outline" href={`/studio?select=1&${ids}`}>
 					{t(language, "printOther")}
 				</a>
 				<button class="btn" type="button" data-print>
