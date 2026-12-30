@@ -3,7 +3,7 @@
 // language (`app.tsx`).
 
 import type { Hono } from "hono";
-import { activeCard, activeCards, conceptOf } from "../../bank/bank.ts";
+import { activeCard, conceptOf } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
 import { changeSettings, QUICK_BUTTONS_MAX, readSettings } from "../../bank/settings.ts";
 import type { ImagesSetting, Provider } from "../../config.ts";
@@ -51,7 +51,7 @@ export function studioRoutes(
 	said: { unmatched: Unmatched; send?: Send | undefined },
 ): void {
 	const { db, spending, providers } = services;
-	const { shown, kept, frameOf, shownPicture } = pagesOf(services);
+	const { shown, kept, frameOf, shownPicture, cardsNamed } = pagesOf(services);
 	const drawnAt = imagesHost(providers.images);
 
 	// First: it leads to the first steps from anywhere until they are done.
@@ -127,8 +127,7 @@ export function studioRoutes(
 	});
 
 	app.get("/studio/print/sheet", (c) => {
-		const ids = new Set((c.req.queries("card") ?? []).map(idOf));
-		const cards = activeCards(db).filter(({ id }) => ids.has(id));
+		const cards = cardsNamed(c);
 		return cards.length === 0
 			? c.redirect("/studio?select=1")
 			: page(c, <PrintSheet frame={frameOf(c)} cards={cards} />);

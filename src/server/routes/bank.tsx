@@ -58,7 +58,7 @@ const FRESH_MS = 60 * 60 * 1000;
 
 export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): void {
 	const { db, harness } = services;
-	const { spoken, frameOf, openIdeas, starterView, choicesFor } = pagesOf(services);
+	const { spoken, frameOf, openIdeas, starterView, choicesFor, cardsNamed } = pagesOf(services);
 
 	function cardAt(c: Context): Card {
 		const card = cardOf(db, pathId(c));
@@ -137,6 +137,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			!select && (query !== "" || show === one) ? some.filter(found) : [];
 		return {
 			select,
+			ticked: new Set(select ? cardsNamed(c).map(({ id }) => id) : []),
 			show,
 			query,
 			counts: {

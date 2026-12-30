@@ -1,7 +1,7 @@
 // What the studio's routes share: what every page is drawn with, and what a page shows of the pictures being made.
 
 import { createHash } from "node:crypto";
-import { activeCards, type Crop, cardsTakenOut } from "../../bank/bank.ts";
+import { activeCards, type Card, type Crop, cardsTakenOut } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
 import {
 	type Batch,
@@ -76,6 +76,12 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		spent: { today: spending.today(), limit: spending.limit },
 		fakes: Object.values(providers).includes("fake"),
 	});
+
+	/** The cards an address names, such as those to print, without those that have left the bank since. */
+	function cardsNamed(c: Context): Card[] {
+		const ids = new Set((c.req.queries("card") ?? []).map(idOf));
+		return activeCards(db).filter(({ id }) => ids.has(id));
+	}
 
 	function shownPicture(id: number | null | undefined): Shown | undefined {
 		if (id == null) {
@@ -173,6 +179,7 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		shown,
 		kept,
 		frameOf,
+		cardsNamed,
 		shownPicture,
 		batchView,
 		openIdeas,

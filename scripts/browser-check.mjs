@@ -552,7 +552,7 @@ async function bank() {
 	await button("Effacer la recherche").click();
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length > 1);
 
-	// Several cards at once, then a sheet of them to print. The way there is beside the button that adds, or beside the
+	// Several cards at once, of several kinds, then a sheet of them to print. The way there is beside the button that adds, or beside the
 	// search on a phone, whose menu has that button, and in one word there.
 	const line = async (one) => (await one.boundingBox()).y;
 	assert.equal(await line(link("Gérer les cartes")), await line(link("Ajouter des cartes")));
@@ -560,14 +560,21 @@ async function bank() {
 	assert.equal(await line(link("Gérer")), await line(page.locator(".search")));
 	await page.setViewportSize(WIDTHS.desktop);
 	await link("Gérer les cartes").click();
-	const boxes = page.locator("[name=card]");
+	const boxes = page.locator("input[type=checkbox][name=card]");
 	assert.ok(await button("Imprimer").isDisabled());
 	await boxes.first().check();
 	await boxes.last().check();
+	await page.locator("#filters").getByRole("button", { name: "Lieux" }).click();
+	await page.waitForURL("**/studio?*show=place*");
 	await page.getByText("2 cartes sélectionnées").waitFor();
+	await boxes.first().check();
+	await page.getByText("3 cartes sélectionnées").waitFor();
 	await shoot("26-select");
 	await button("Imprimer").click();
 	await sheets();
+	await link("Modifier la sélection").click();
+	await page.getByText("3 cartes sélectionnées").waitFor();
+	assert.equal(await boxes.and(page.locator(":checked")).count(), 3);
 }
 
 /** The sheets as they will come out, with the names of the cards or without. */

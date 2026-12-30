@@ -59,6 +59,8 @@ export type Waiting = {
 export type BankView = {
 	/** The cards are there to be ticked, several at once, for one thing to do with them all. */
 	select: boolean;
+	/** Those that are ticked already, whatever is shown, by their ids. */
+	ticked: ReadonlySet<number>;
 	show: Show;
 	query: string;
 	/** How much there is of each, whatever is shown. */
@@ -274,18 +276,33 @@ function Parts({ view: { show, counts, choosing }, language }: { view: BankView;
 	);
 }
 
-/** Which cards to look at, each with how many there are. What there is nothing of is left out. `children`: for them all. */
+/**
+ * Which cards to look at, each with how many there are. What there is nothing of is left out. Among cards to tick, a
+ * filter sends their form, so that those that are ticked stay so. `children`: for them all.
+ */
 function Filters({ view, language, children }: { view: BankView; language: Language; children?: Child }) {
 	const { select, show, counts } = view;
 	const there = (one: Show) => counts[one] > 0 || one === "all" || one === show;
+	const said = (one: (typeof FILTERS)[number]) => (
+		<>
+			{t(language, FILTER_TEXT[one])} <span>{counts[one]}</span>
+		</>
+	);
+	const here = (one: Show) => (one === show ? "true" : undefined);
 	return (
 		<div class="bank-filters">
 			<nav id="filters" class="filters" aria-label={t(language, "filters")}>
-				{(select ? SELECTS : FILTERS).filter(there).map((one) => (
-					<a class="chip" href={bankAddress({ show: one, select })} aria-current={one === show ? "true" : undefined}>
-						{t(language, FILTER_TEXT[one])} <span>{counts[one]}</span>
-					</a>
-				))}
+				{select
+					? SELECTS.filter(there).map((one) => (
+							<button class="chip" type="submit" name="show" value={one} aria-current={here(one)}>
+								{said(one)}
+							</button>
+						))
+					: FILTERS.filter(there).map((one) => (
+							<a class="chip" href={bankAddress({ show: one })} aria-current={here(one)}>
+								{said(one)}
+							</a>
+						))}
 			</nav>
 			{children}
 		</div>
@@ -421,10 +438,18 @@ function Cards({ view, language }: { view: BankView; language: Language }) {
 /** The cards to tick, several at once, and what to do with them, always in reach at the bottom. */
 function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 	const { language } = frame;
-	const { show, cards, canDraw } = view;
+	const { show, cards, ticked, canDraw } = view;
+	const count = ticked.size;
+	const inSight = new Set(cards.map(({ id }) => id));
 	return (
 		<Studio frame={frame} title={t(language, "selectNone")} at="/studio" wide scripts={["/app/bank.js"]}>
-			<form method="get" action="/studio/print/sheet" data-ticks>
+			<form method="get" action="/studio" data-ticks>
+				<input type="hidden" name="select" value="1" />
+				{[...ticked]
+					.filter((id) => !inSight.has(id))
+					.map((id) => (
+						<input type="hidden" name="card" value={id} data-ticked-before />
+					))}
 				<div class="bank-row">
 					<p
 						class="me-auto text-lg leading-tight font-semibold"
@@ -433,7 +458,7 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 						data-one={t(language, "selectOne")}
 						data-many={t(language, "selectMany")}
 					>
-						{t(language, "selectNone")}
+						{t(language, (["selectNone", "selectOne"] as const)[count] ?? "selectMany", { count })}
 					</p>
 					<a class="btn" data-variant="outline" href={bankAddress({ show })}>
 						{t(language, "selectDone")}
@@ -444,14 +469,21 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 				</Filters>
 				<div class="card-grid">
 					{cards.map((card) => (
-						<PickTile name="card" value={card.id} label={card.label}>
+						<PickTile name="card" value={card.id} label={card.label} checked={ticked.has(card.id)}>
 							<ListedPicture shown={card} label={card.label} />
 						</PickTile>
 					))}
 				</div>
 				<Credits cards={cards} />
 				<div class="selection">
-					<button class="btn" data-variant="outline" type="submit" disabled data-needs-ticks>
+					<button
+						class="btn"
+						data-variant="outline"
+						type="submit"
+						formaction="/studio/print/sheet"
+						disabled
+						data-needs-ticks
+					>
 						<Icon name="print" />
 						{t(language, "print")}
 					</button>
