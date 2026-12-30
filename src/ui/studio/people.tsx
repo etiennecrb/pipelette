@@ -345,7 +345,6 @@ export function PersonFields({
 					name={many ? `${role}Name` : "name"}
 					data-as={many ? "name" : undefined}
 					value={person.name}
-					placeholder={t(language, role === "adult" ? "adultNameExample" : "siblingNameExample")}
 					maxlength={RELATIVE_NAME_MAX}
 					required
 					autocomplete="off"
@@ -385,7 +384,6 @@ export function PlaceFields({
 					type="text"
 					name="name"
 					value={place.name}
-					placeholder={t(language, "placeNameExample")}
 					maxlength={PLACE_NAME_MAX}
 					required
 					autocomplete="off"

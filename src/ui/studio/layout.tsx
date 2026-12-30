@@ -318,7 +318,7 @@ export function Heading({
 	);
 }
 
-/** A field under its label, which names it: an example of what to write goes in its placeholder. */
+/** A field under its label. Where that does not say how to fill it in, its placeholder is an example: "blue trousers…". */
 export function Field({ id, label, children }: { id: string; label: string; children: Child }) {
 	return (
 		<div class="field gap-1.5">
