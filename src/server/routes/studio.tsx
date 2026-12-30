@@ -129,10 +129,9 @@ export function studioRoutes(
 	app.get("/studio/print/sheet", (c) => {
 		const ids = new Set((c.req.queries("card") ?? []).map(idOf));
 		const cards = activeCards(db).filter(({ id }) => ids.has(id));
-		const word = c.req.query("word") === "1";
 		return cards.length === 0
 			? c.redirect("/studio?select=1")
-			: page(c, <PrintSheet frame={frameOf(c)} cards={cards} word={word} />);
+			: page(c, <PrintSheet frame={frameOf(c)} cards={cards} />);
 	});
 
 	// The settings.

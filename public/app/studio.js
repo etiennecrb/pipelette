@@ -259,6 +259,15 @@ document.addEventListener("change", ({ target }) => {
 	}
 });
 
+// Whether what is printed has its names stays as it was chosen while the app is open: one goes back and forth between the
+// sheets and the cards to print.
+const NAMES = "pipelette-names";
+const withNames = document.querySelector("[data-names]");
+if (withNames !== null) {
+	withNames.checked = sessionStorage.getItem(NAMES) !== "off";
+	withNames.addEventListener("change", () => sessionStorage.setItem(NAMES, withNames.checked ? "on" : "off"));
+}
+
 /** The words of a list, without those that were taken away. */
 const wordsIn = (box) => [...box.querySelectorAll(".word-chip:not([hidden])")];
 /** Makes words of what is typed in `input`. */

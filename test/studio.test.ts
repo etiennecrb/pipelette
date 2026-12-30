@@ -318,7 +318,7 @@ test("a pictogram from when the studio took them stays a card, with its credit w
 	const id = activeCards(db)[0]?.id ?? assert.fail();
 	const credit = "Pictograms: Sergio Palao, ARASAAC, Government of Aragon, CC BY-NC-SA";
 	db.run("UPDATE cards SET source = 'arasaac', credit = :credit WHERE id = :id", { id, credit });
-	for (const path of ["/studio", `/studio/print/sheet?card=${id}&word=1`]) {
+	for (const path of ["/studio", `/studio/print/sheet?card=${id}`]) {
 		assert.match((await get(path)).text, /Sergio Palao, ARASAAC/);
 	}
 	assert.match((await get(`/studio/cards/${id}`)).text, /ARASAAC pictogram/);

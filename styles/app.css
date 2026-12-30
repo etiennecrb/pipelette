@@ -1464,6 +1464,34 @@ input[type="range"].input {
 	justify-content: space-between;
 	background: white;
 }
+/* On the screen the sheets lie on the desk, and a small one has them from edge to edge. On paper there is nothing else of
+   the page. */
+@media screen {
+	.sheets {
+		@apply -mx-4;
+
+		& > .paper {
+			@apply mb-6 shadow-md ring-1 ring-border;
+		}
+	}
+}
+@media print {
+	.studio:has(.sheets) {
+		min-height: 0;
+		background: none;
+
+		& :is(.bank-row, .selection) {
+			display: none;
+		}
+		& > main {
+			padding: 0;
+		}
+	}
+}
+/* The names keep their place when they are left out: no picture moves. */
+main:has([data-names]:not(:checked)) .paper-name {
+	visibility: hidden;
+}
 /* A phone shows the whole sheet, smaller than it prints. */
 @media screen and (width < 52rem) {
 	.paper {

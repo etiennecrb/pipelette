@@ -425,7 +425,6 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 	return (
 		<Studio frame={frame} title={t(language, "selectNone")} at="/studio" wide scripts={["/app/bank.js"]}>
 			<form method="get" action="/studio/print/sheet" data-ticks>
-				<input type="hidden" name="word" value="1" />
 				<div class="bank-row">
 					<p
 						class="me-auto text-lg leading-tight font-semibold"

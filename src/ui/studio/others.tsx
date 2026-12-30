@@ -6,50 +6,54 @@ import { type Text, t } from "../../i18n.ts";
 import { STYLE_MAX } from "../../recipe/recipes.ts";
 import { dollars, LANGUAGES, type Language, locale } from "../../shared/language.ts";
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
-import { Page } from "../page.tsx";
+import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
 import { bankAddress } from "./bank.tsx";
-import { Check, type Frame, Heading, STUDIO_SCRIPTS, Studio, spentToday, WordChips, Words } from "./layout.tsx";
+import { Check, type Frame, Heading, Studio, spentToday, WordChips, Words } from "./layout.tsx";
 
 /** The cards on A4, 8 cm each, six to a page, with the credit of those that need one. */
-export function PrintSheet({ frame, cards, word }: { frame: Frame; cards: readonly Card[]; word: boolean }) {
+export function PrintSheet({ frame, cards }: { frame: Frame; cards: readonly Card[] }) {
 	const { language } = frame;
-	const pages = Array.from({ length: Math.ceil(cards.length / 6) }, (_, index) =>
-		cards.slice(index * 6, index * 6 + 6),
-	);
-	const sheet = (withWord: boolean) => {
-		const ids = cards.map(({ id }) => ["card", String(id)]);
-		return `/studio/print/sheet?${new URLSearchParams([...ids, ...(withWord ? [["word", "1"]] : [])])}`;
-	};
+	const count = cards.length;
+	const pages = Array.from({ length: Math.ceil(count / 6) }, (_, index) => cards.slice(index * 6, index * 6 + 6));
 	return (
-		<Page title={t(language, "print")} language={language} scripts={STUDIO_SCRIPTS}>
-			<div class="flex flex-wrap items-center gap-3 p-4 print:hidden">
-				<button class="btn" type="button" data-print>
-					{t(language, "print")}
-				</button>
-				<a class="btn" data-variant="outline" href={sheet(!word)}>
-					{t(language, word ? "printWordless" : "printWord")}
-				</a>
+		<Studio frame={frame} title={t(language, "print")} at="/studio" wide>
+			<div class="bank-row">
+				<h1 class="me-auto text-lg leading-tight font-semibold">
+					{t(language, count === 1 ? "printOne" : "printMany", { count })}
+				</h1>
+				<label class="flex min-h-12 cursor-pointer items-center gap-2.5 font-medium">
+					<input class="input size-5" type="checkbox" checked data-names />
+					{t(language, "printWord")}
+				</label>
+			</div>
+			<div class="sheets">
+				{pages.map((page) => (
+					<section class="paper">
+						<div class="paper-cards">
+							{page.map((card) => (
+								<figure class="paper-card">
+									<PictureView shown={card} label={card.label} from="/studio" class="paper-picture" />
+									<figcaption class="paper-name">{card.label}</figcaption>
+								</figure>
+							))}
+						</div>
+						{[...new Set(page.map(({ credit }) => credit).filter((credit) => credit !== null))].map((credit) => (
+							<p class="paper-credit">{credit}</p>
+						))}
+					</section>
+				))}
+			</div>
+			<div class="selection">
 				<a class="btn" data-variant="outline" href={bankAddress({ select: true })}>
 					{t(language, "printOther")}
 				</a>
+				<button class="btn" type="button" data-print>
+					<Icon name="print" />
+					{t(language, "print")}
+				</button>
 			</div>
-			{pages.map((page) => (
-				<section class="paper">
-					<div class="paper-cards">
-						{page.map((card) => (
-							<figure class="paper-card">
-								<PictureView shown={card} label={card.label} from="/studio" class="paper-picture" />
-								{word && <figcaption>{card.label}</figcaption>}
-							</figure>
-						))}
-					</div>
-					{[...new Set(page.map(({ credit }) => credit).filter((credit) => credit !== null))].map((credit) => (
-						<p class="paper-credit">{credit}</p>
-					))}
-				</section>
-			))}
-		</Page>
+		</Studio>
 	);
 }
 
