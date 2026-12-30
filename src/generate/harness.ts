@@ -95,6 +95,7 @@ import {
 	companyKept,
 	currentScene,
 	draftOf,
+	GIVEN,
 	isEdit,
 	isRedrawn,
 	isSuggestion,
@@ -205,7 +206,7 @@ type Request = Omit<ToReview, "picture" | "language"> & {
 	prompt: string;
 	pictures: Picture[];
 	referenceId: number | null;
-	/** Those of `pictures` that show the family and the place, by the words the scene has for them. */
+	/** Those of `pictures` that show the family and the place, by the words the scene has for them, or the one given. */
 	sent?: ReadonlyMap<string, number>;
 };
 
@@ -810,7 +811,7 @@ export class Harness {
 		return this.#tryOut(by, () => ({
 			character,
 			style,
-			drawingId: drawing === undefined ? null : keepPicture(this.#db, "drawing", withoutMetadata(drawing)),
+			drawingId: this.#lent(drawing),
 		}));
 	}
 
@@ -820,10 +821,10 @@ export class Harness {
 	}
 
 	/**
-	 * Draws a few proposals for the picture of someone of the family, or of a place, from their words, and the first ones
-	 * from a page that shows them already, when there is one. Gives the draft.
+	 * Draws a few proposals for the picture of someone of the family, or of a place, from their words and the picture the
+	 * family gave of them. Without one, the first ones start from a page that shows them already. Gives the draft.
 	 */
-	portray(subject: About["subject"], id: number, by: string): number {
+	portray(subject: About["subject"], id: number, by: string, given?: Bytes): number {
 		const db = this.#db;
 		const { character, style } = this.#ready(PROPOSALS);
 		const one = (subject === "place" ? places(db) : character[`${subject}s`]).find((known) => known.id === id);
@@ -835,8 +836,14 @@ export class Harness {
 			character,
 			style,
 			about,
-			modelId: this.takesPortraits ? pageWith(db, this.#language(), about) : null,
+			drawingId: this.#lent(given),
+			modelId: given === undefined && this.takesPortraits ? pageWith(db, this.#language(), about) : null,
 		}));
+	}
+
+	/** Keeps the picture a family gave to draw from, if any, until they have chosen (`chooseProposal`), or for a day. */
+	#lent(given: Bytes | undefined): number | null {
+		return given === undefined ? null : keepPicture(this.#db, "drawing", withoutMetadata(given));
 	}
 
 	/** Has the proposals of a draft drawn, once `draft` has written what goes with it. Gives its id. */
@@ -1346,8 +1353,8 @@ export class Harness {
 	#proposalOf(draft: Trial): Request {
 		const db = this.#db;
 		const { character, style, drawingId, about, modelId } = this.#inEnglish(draft);
+		const drawing = drawingId === null ? undefined : modelPicture(db, drawingId);
 		if (about === undefined) {
-			const drawing = drawingId === null ? undefined : modelPicture(db, drawingId);
 			const sent = { drawing, style: this.#stylePicture(draft.style) };
 			return {
 				prompt: characterPrompt(character, style, sent),
@@ -1366,9 +1373,11 @@ export class Harness {
 		const description = englishOf(db, about.description);
 		const model = modelId === null ? undefined : modelPicture(db, modelId);
 		const shown = subject === "place" ? starterFor([name], this.#language()) : undefined;
-		const sent = { model, style: this.#stylePicture(draft.style, shown, model) };
+		const given = subject === "place" ? { photo: drawing } : { drawing };
+		const sent = { model, ...given, style: this.#stylePicture(draft.style, shown, model) };
 		const common = {
 			pictures: inOrder(sent),
+			sent: new Map(drawingId === null ? [] : [[GIVEN, drawingId] as const]),
 			referenceId: null,
 			reference: undefined,
 			label: description,

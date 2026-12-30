@@ -4,9 +4,19 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { activeCard, activeCards } from "../src/bank/bank.ts";
-import { keepPicture } from "../src/bank/pictures.ts";
-import { type About, candidatesOf, chooseProposal, draftBatches, draftOf } from "../src/generate/batches.ts";
+import { type Bytes, keepPicture, pictureOf } from "../src/bank/pictures.ts";
+import type { Database } from "../src/db/database.ts";
+import {
+	type About,
+	approve,
+	candidatesOf,
+	chooseProposal,
+	draftBatches,
+	draftOf,
+	dropOldLoans,
+} from "../src/generate/batches.ts";
 import type { Order } from "../src/generate/harness.ts";
+import { outdatedCards } from "../src/generate/likeness.ts";
 import { placePicture } from "../src/generate/portraits.ts";
 import type { Written } from "../src/generate/writer.ts";
 import { showsSomeoneElse } from "../src/recipe/decency.ts";
@@ -21,6 +31,7 @@ import {
 	change,
 	drawOne,
 	images,
+	jpeg,
 	png,
 	portrayed,
 	proposed,
@@ -68,8 +79,8 @@ function family(
 		last,
 		sent,
 		drawn: (order: Omit<Order, "by">, keep = false) => drawOne(on, order, keep),
-		proposed: (subject: About["subject"], id: number) => proposed(on, subject, id),
-		portrayed: (subject: About["subject"], id: number) => portrayed(on, subject, id),
+		proposed: (subject: About["subject"], id: number, given?: Bytes) => proposed(on, subject, id, given),
+		portrayed: (subject: About["subject"], id: number, given?: Bytes) => portrayed(on, subject, id, given),
 	};
 }
 
@@ -177,6 +188,87 @@ test("someone or a place that came with the app starts from the pictures that ca
 	changePlace(db, bakery, { name: "boulangerie", description: "a small bakery, with a blue counter" });
 	await proposed("place", bakery);
 	assert.deepEqual(sent(), [PAGE], "another bakery is not the one of the app");
+});
+
+/** The pictures a family gave to draw from that are still there. */
+const lent = (db: Database) =>
+	db.all<{ id: number }>("SELECT id FROM pictures WHERE origin = 'drawing'").map(({ id }) => id);
+
+test("a picture the family gives is what a place is drawn from, once, and only the one they choose goes on", async () => {
+	const { db, harness, sent, last, drawn, proposed } = family("The child waves in {place}.");
+	const id = changePlace(db, undefined, SALON);
+	await drawn({ label: "saluer" }, true);
+	const { draftId, proposals } = await proposed("place", id, jpeg());
+	const given = lent(db);
+	assert.deepEqual([given.length, proposals.length, draftOf(db, draftId)?.modelId], [1, 3, null]);
+	assert.deepEqual(sent(), [given[0], PAGE], "and not the page that shows the place already");
+	assert.match(
+		last().prompt,
+		/The first picture is a photo or a drawing of this very place: draw that same place.*Leave out anyone who is in it/,
+	);
+	assert.match(
+		last().prompt,
+		/The place or the object is still the one of the first picture: only the way it is drawn/,
+	);
+	const others = harness.portray("place", id, BY, pictureOf(db, given[0] ?? 0)?.data);
+	await harness.idle();
+	assert.deepEqual([sent(), lent(db).length], [[given[0], PAGE], 2], "the next ones have a copy of their own");
+
+	await proposed("adult", 2, jpeg());
+	const [other] = lent(db).toReversed();
+	chooseProposal(db, others, candidatesOf(db, draftBatches(db, others)[0]?.id ?? 0)[0]?.id ?? 0, BY);
+	const { pictureId } = places(db)[0] ?? assert.fail();
+	assert.deepEqual(lent(db), [other], "once they have chosen, no copy of what they gave for that place is left");
+	dropOldLoans(db, Date.now() + 25 * 60 * 60 * 1000);
+	assert.deepEqual(lent(db), [], "and one that nobody chose from goes after a day");
+	await drawn({ label: "crier", company: { place: SALON.name } });
+	assert.deepEqual(sent(), [PORTRAIT, pictureId, PAGE]);
+});
+
+test("an adult may be drawn from a photo, whose face they keep, and another child only from a drawing", async () => {
+	const { db, last, sent, proposed } = family("The child sits.");
+	await proposed("adult", 2, jpeg());
+	assert.deepEqual(sent(), [...lent(db), PAGE]);
+	assert.match(
+		last().prompt,
+		/Adult: un homme chauve[^.]*\.\n\nThe first picture is a photo or a drawing of this adult/,
+	);
+	assert.match(last().prompt, /the same face, the same hair and the same build, in the clothes described above/);
+	assert.doesNotMatch(last().prompt, /looks like no real person/);
+	await proposed("sibling", 1, jpeg());
+	assert.match(
+		last().prompt,
+		/An invented child, who looks like no real person\.\n\nThe first picture is a drawing of/,
+	);
+	assert.doesNotMatch(last().prompt, /is a photo|same face/);
+	await assert.rejects(proposed("adult", 2, await png()), refusal("notAPicture"), "what the page sends is a JPEG");
+	assert.equal(draftBatches(db, 3).length, 0, "and nothing is asked for");
+});
+
+test("the cards that show someone as before are out of date once their picture comes from one the family gave", async () => {
+	const on = family("{Adult} pushes the child in {place}.");
+	const { db, drawn, portrayed } = on;
+	const outdated = () => outdatedCards(db, "fr").map(({ label }) => label);
+	const [mother = assert.fail(), father = assert.fail()] = starterFamily("fr");
+	change(db, { adults: [mother, father] });
+	addStarter(db, "acheter du pain");
+	await drawn({ label: "se balancer", company: { adult: [father.id] } }, true);
+	await portrayed("adult", father.id);
+	assert.deepEqual(outdated(), [], "from the same words alone, it is no change");
+	await drawn({ label: "sauter", company: { adult: [father.id] } }, true);
+	await portrayed("adult", father.id, jpeg());
+	assert.deepEqual(outdated().toSorted(), ["acheter du pain", "sauter", "se balancer"]);
+	const salon = places(db)[0]?.id ?? 0;
+	await drawn({ label: "danser", company: { adult: [father.id] } }, true);
+	assert.ok(!outdated().includes("danser"), "it was drawn with that picture");
+	await portrayed("place", salon, jpeg());
+	assert.ok(outdated().includes("danser"));
+
+	const again = on.harness.restage(activeCards(db).find(({ label }) => label === "sauter")?.conceptId ?? 0, BY);
+	await on.harness.settled(again);
+	assert.ok(!outdated().includes("sauter"), "its new picture waits");
+	approve(db, candidatesOf(db, again)[0]?.id ?? 0, { by: BY, replace: true }, "fr");
+	assert.ok(!outdated().includes("sauter"));
 });
 
 test("a place has the picture of its own card when nobody is on it, until its family chooses one", async () => {
@@ -364,6 +456,46 @@ test("a place has a picture as a person has, chosen from its own page", async ()
 	assert.deepEqual(counts(text, ["Create 3 pictures"]), [0]);
 	assert.match((await get(page)).text, /<h1[^>]*>Choose a picture<\/h1>.*salon.*Keep the current picture/s);
 	assert.match((await get(path)).text, /View the other pictures.*Create 3 new pictures/s);
+});
+
+test("the page of a person or of a place takes a picture to draw theirs from, and says where it goes", async () => {
+	const { get, post, db, harness, adult } = studio();
+	const drawing = new Blob([jpeg()]);
+	for (const [path, text] of [
+		[
+			"/studio/family/adults/new",
+			/Reference picture.*Upload a photo or a drawing.*Nobody else may be in it.*localhost/s,
+		],
+		["/studio/family/siblings/1", /Reference picture.*Upload a drawing.*never a photo of a child.*localhost/s],
+		["/studio/places/new", /Reference picture.*Upload a photo or a drawing.*must not show anyone.*localhost/s],
+	] as const) {
+		const { text: page } = await get(path);
+		assert.match(page, text);
+		assert.equal(page.match(/type="file" name="drawing"/g)?.length, 1);
+	}
+	const none = studio({ providers: { images: undefined } });
+	assert.doesNotMatch((await none.get("/studio/places/new")).text, /type="file" name="drawing"/);
+
+	// There is only one button left once a picture is given, and it draws: so does the form, however it is sent.
+	const nurse = { name: "Nounou", description: "a woman with red hair, blue dress, white tights, black shoes" };
+	const answer = await post("/studio/family/adults/new", { ...nurse, checked: "1", drawing });
+	const page = answer.headers.get("hx-redirect") ?? "";
+	assert.match(page, /^\/studio\/drafts\//);
+	assert.equal(adult(3)?.name, "Nounou");
+	await harness.idle();
+	assert.match((await get(page)).text, /Nounou · From your picture/);
+	const next = (await post(`${page}/again`)).headers.get("hx-redirect") ?? "";
+	await harness.idle();
+	assert.match((await get(next)).text, /Nounou · From your picture/, "and so are the next ones");
+	const [batch] = draftBatches(db, Number(next.split("/").at(-1)));
+	const [first] = candidatesOf(db, batch?.id ?? 0);
+	await post(`${next}/choose`, { candidate: String(first?.id) });
+	assert.equal(adult(3)?.pictureId, first?.pictureId);
+	assert.doesNotMatch((await get(next)).text, /From your picture/, "it is gone");
+
+	const before = places(db).length;
+	const broken = await post("/studio/places/new", { ...SALON, checked: "1", drawing: new Blob(["no picture"]) });
+	assert.deepEqual([broken.status, places(db).length], [422, before], "and the place is not kept without its picture");
 });
 
 test("a card leads to its place, and its details show the pictures that went with its request", async () => {

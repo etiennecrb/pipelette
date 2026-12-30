@@ -8,7 +8,7 @@ import { changeSettings, DEFAULT_SETTINGS, readSettings } from "../src/bank/sett
 import { countUse, mostUsed } from "../src/bank/uses.ts";
 import { backUp, Database, DataInUse, lockData } from "../src/db/database.ts";
 import { MIGRATIONS } from "../src/db/migrations.ts";
-import { batchesOf, candidatesOf, draftOf } from "../src/generate/batches.ts";
+import { batchesOf, candidateOfPicture, candidatesOf, draftOf } from "../src/generate/batches.ts";
 import { places } from "../src/recipe/places.ts";
 import { starterRecipe } from "../src/recipe/recipes.ts";
 import { keepWording, shownIn } from "../src/recipe/wording.ts";
@@ -254,6 +254,28 @@ test("migration 12 keeps every concept and card from before, none of which was u
 	assert.deepEqual(mostUsed(db, cards, 12), []);
 	countUse(db, cards);
 	assert.deepEqual(mostUsed(db, cards, 12), cards);
+	db.close();
+});
+
+test("migration 13 finds what a picture was drawn for without reading everything that was drawn", () => {
+	const path = join(dir, "by-picture.sqlite");
+	const old = new Database(path, 12);
+	old.run(
+		"INSERT INTO pictures (origin, type, width, height, data, created_at) VALUES ('generated', 'image/png', 1, 1, x'00', :NOW)",
+		{ NOW },
+	);
+	old.run("INSERT INTO concepts (label, normal, kind, created_at) VALUES ('sauter', 'sauter', 'action', :NOW)", {
+		NOW,
+	});
+	old.run("INSERT INTO batches (concept_id, wanted, created_by, created_at) VALUES (1, 1, 'a@example.org', :NOW)", {
+		NOW,
+	});
+	old.run("INSERT INTO candidates (batch_id, round, place, state, picture_id) VALUES (1, 1, 1, 'ready', 1)");
+	old.close();
+	const db = new Database(path);
+	assert.equal(candidateOfPicture(db, 1)?.batchId, 1);
+	const plan = db.all<{ detail: string }>("EXPLAIN QUERY PLAN SELECT id FROM candidates WHERE picture_id = 1");
+	assert.match(plan[0]?.detail ?? "", /^SEARCH candidates USING .*candidates_by_picture/);
 	db.close();
 });
 

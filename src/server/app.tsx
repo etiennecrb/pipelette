@@ -49,12 +49,15 @@ const isNavigation = (c: Context) =>
 	c.req.header("hx-request") !== "true" &&
 	(c.req.header("accept") ?? "").includes("text/html");
 
+/** What may come with a picture: what is uploaded, and the form of a person or of a place, to draw theirs from it. */
+const WITH_A_PICTURE = /^\/studio\/(upload|(family\/(adults|siblings)|places)\/\w+$)/;
+
 /** The largest body a request to `path` may have. */
 function bodyMax(path: string): number {
 	if (path === "/live/hear" || path === "/studio/hear") {
 		return MAX_RECORDING;
 	}
-	return path.startsWith("/studio/upload") ? MAX_UPLOAD : MAX_BODY;
+	return WITH_A_PICTURE.test(path) ? MAX_UPLOAD : MAX_BODY;
 }
 
 export type AppOptions = {

@@ -228,6 +228,25 @@ export function Checked({
 	);
 }
 
+/** What each form says of a picture to draw from: a real adult may be on it, and never a real child. */
+const GIVEN_TEXT = {
+	child: { label: "childDrawing", pick: "childDrawingPick", goes: "childDrawingGoes" },
+	adult: { label: "given", pick: "givenPick", goes: "givenAdultGoes" },
+	sibling: { label: "given", pick: "childDrawingPick", goes: "childDrawingGoes" },
+	place: { label: "given", pick: "givenPick", goes: "importGoes" },
+} as const satisfies Record<Subject, Record<string, Text>>;
+
+/** A picture that the family may give, for that of `subject` to be drawn from it. It is sent to `host`, when there is one. */
+function Given({ subject, host, language }: { subject: Subject; host: string | undefined; language: Language }) {
+	const { label, pick, goes } = GIVEN_TEXT[subject];
+	return host === undefined ? null : (
+		<Field id="drawing" label={t(language, label)}>
+			<FilePick name="drawing" label={t(language, pick)} language={language} />
+			<p class="text-sm text-muted-foreground">{t(language, goes, { host })}</p>
+		</Field>
+	);
+}
+
 /** Two short fields to a line, where there is room. */
 const PAIR = "grid items-start gap-5 sm:grid-cols-2";
 
@@ -285,12 +304,7 @@ export function ChildFields({
 						placeholder={t(language, "childLooksExample")}
 					/>
 				</Field>
-				{imagesHost !== undefined && (
-					<Field id="drawing" label={t(language, "childDrawing")}>
-						<FilePick name="drawing" label={t(language, "childDrawingPick")} language={language} />
-						<p class="text-sm text-muted-foreground">{t(language, "childDrawingGoes", { host: imagesHost })}</p>
-					</Field>
-				)}
+				<Given subject="child" host={imagesHost} language={language} />
 			</section>
 			<section class="grid gap-5">
 				<h2 class="text-lg font-semibold">{t(language, "childClothes")}</h2>
@@ -325,6 +339,7 @@ export function PersonFields({
 	person = { name: "", description: "" },
 	many = false,
 	assistant,
+	imagesHost,
 	language,
 }: {
 	who: Role;
@@ -332,6 +347,8 @@ export function PersonFields({
 	/** Whether the form has several people. */
 	many?: boolean;
 	assistant: boolean;
+	/** Where a picture to draw theirs from goes, when there may be one. */
+	imagesHost?: string | undefined;
 	language: Language;
 }) {
 	const id = `${role}${person.id ?? ""}`;
@@ -361,6 +378,7 @@ export function PersonFields({
 				/>
 			</Field>
 			{assistant && <Assist subject={role} who={person.id} language={language} />}
+			<Given subject={role} host={imagesHost} language={language} />
 		</div>
 	);
 }
@@ -369,10 +387,13 @@ export function PersonFields({
 export function PlaceFields({
 	place = { name: "", description: "" },
 	assistant,
+	imagesHost,
 	language,
 }: {
 	place?: { name: string; description: string };
 	assistant: boolean;
+	/** Where a picture to draw its own from goes, when there may be one. */
+	imagesHost: string | undefined;
 	language: Language;
 }) {
 	return (
@@ -400,6 +421,7 @@ export function PlaceFields({
 				/>
 			</Field>
 			{assistant && <Assist subject="place" language={language} />}
+			<Given subject="place" host={imagesHost} language={language} />
 		</div>
 	);
 }

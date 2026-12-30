@@ -45,6 +45,21 @@ test("a form larger than any the pages send is refused before it is read", async
 	assert.equal(answer.status, 413);
 });
 
+test("the form of a person or of a place may have a picture, and what is beside it may not", async () => {
+	const sent = async (path: string, size: number) => {
+		const body = new FormData();
+		body.set("drawing", new Blob(["x".repeat(size)]));
+		return (await app.request(path, { method: "POST", headers: { "hx-request": "true" }, body })).status;
+	};
+	for (const path of ["/studio/places/new", "/studio/family/adults/new", "/studio/family/siblings/1"]) {
+		assert.notEqual(await sent(path, 65 * 1024), 413, path);
+	}
+	for (const path of ["/studio/places/1/remove", "/studio/family/child", "/studio/drafts/1/choose"]) {
+		assert.equal(await sent(path, 65 * 1024), 413, path);
+	}
+	assert.equal(await sent("/studio/places/new", 13 * 1024 * 1024), 413, "nor any size");
+});
+
 test("an asset is kept for a year under its build id, and asked for again without it", async () => {
 	const kept = await app.request(`/icon.svg?v=${assetVersion()}`);
 	assert.match(kept.headers.get("cache-control") ?? "", /immutable/);
