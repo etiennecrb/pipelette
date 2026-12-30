@@ -5,9 +5,10 @@ import type { Child } from "hono/jsx";
 import { type Card, LABEL_MAX } from "../../bank/bank.ts";
 import { t } from "../../i18n.ts";
 import { about, type Language } from "../../shared/language.ts";
+import { DialogHead } from "../dialog.tsx";
 import { Icon } from "../icons.tsx";
 import { ListedPicture } from "../picture.tsx";
-import { CropDialog, CropInputs, DialogHead } from "./layout.tsx";
+import { CropDialog, CropInputs } from "./layout.tsx";
 
 export const IMPORT_SCRIPT = "/app/import.js";
 

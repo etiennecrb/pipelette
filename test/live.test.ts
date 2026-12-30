@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { activeCards, addCard, changeAliases, keepConcept } from "../src/bank/bank.ts";
 import { keepPicture } from "../src/bank/pictures.ts";
 import { changeSettings } from "../src/bank/settings.ts";
+import { countUse, mostUsed } from "../src/bank/uses.ts";
 import type { Providers } from "../src/config.ts";
 import { Database } from "../src/db/database.ts";
 import { silence } from "../src/live/recording.ts";
@@ -208,17 +209,16 @@ test("the button says what it does under it, where the app says the rest, and na
 	assert.doesNotMatch(picture, /role="status"/, "no word comes beside the picture's");
 });
 
-test("no picture is beside the one shown: the favourites wait in a closed menu, and without any there is no menu", async () => {
+test("no picture is beside the one shown: the favourites and the search wait closed, and without any there is no menu", async () => {
 	const { app, db } = await start("");
 	const page = async () => await (await app.request("/live", { headers: { "accept-language": "en" } })).text();
-	const [inSight, ...closed] = (await page()).split(/<section(?=[^>]*\shidden)/);
-	assert.deepEqual(
-		closed.map((menu) => /id="(\w+)"/.exec(menu)?.[1]),
-		["favourites", "search"],
-	);
-	assert.match(closed[0] ?? "", /aria-label="manger"/);
-	assert.doesNotMatch(inSight ?? "", /<image/);
-	assert.doesNotMatch((closed.at(-1) ?? "").split("</section>").at(-1) ?? "", /<image/);
+	const [, before = "", favourites = "", after = "", search = ""] =
+		/^(.*)<section id="favourites"[^>]* hidden=""?>(.*?)<\/section>(.*)<dialog id="search" class="[^"]+" aria-[^>]+>(.*?)<\/dialog>/s.exec(
+			await page(),
+		) ?? [];
+	assert.match(favourites, /aria-label="manger"/);
+	assert.doesNotMatch(before + after, /<ima?ge? /);
+	assert.match(search, /hx-get="\/live\/search".*<div id="results" class="live-results"><\/div>$/s);
 	assert.match(await page(), /data-menu="favourites"/);
 	changeSettings(db, { quickButtons: ["dormir"] });
 	assert.doesNotMatch(await page(), /data-menu="favourites"/, "its card is not in the bank");
@@ -226,15 +226,15 @@ test("no picture is beside the one shown: the favourites wait in a closed menu, 
 
 test("only an approved card's picture is served, and a card taken away no longer is", async () => {
 	const { app, db } = await start("");
-	const status = async (path: string) => (await app.request(path, { headers: WRITE })).status;
+	const status = async (path: string, method = "GET") => (await app.request(path, { method, headers: WRITE })).status;
 	const loose = keepPicture(db, "generated", await png());
 	assert.equal(await status(`/live/pictures/${loose}`), 404);
 	const card = db.get<{ id: number; pictureId: number }>("SELECT id, picture_id AS pictureId FROM cards LIMIT 1");
 	assert.equal(await status(`/live/pictures/${card?.pictureId}`), 200);
-	assert.equal(await status(`/live/cards/${card?.id}`), 200);
+	assert.equal(await status(`/live/cards/${card?.id}`, "POST"), 200);
 	db.run("UPDATE cards SET archived_at = 'x' WHERE id = :id", { id: card?.id ?? 0 });
 	assert.equal(await status(`/live/pictures/${card?.pictureId}`), 404);
-	assert.equal(await status(`/live/cards/${card?.id}`), 422);
+	assert.equal(await status(`/live/cards/${card?.id}`, "POST"), 422);
 });
 
 test("what is not a recording goes nowhere, and neither does one past the daily limit", async () => {
@@ -245,12 +245,85 @@ test("what is not a recording goes nowhere, and neither does one past the daily 
 	assert.deepEqual(asked, []);
 });
 
-test("a search finds cards by the start of a word", async () => {
-	const { app } = await start("");
+/** The titles and the cards a search shows, in their order. */
+const seen = (html: string) =>
+	[...html.matchAll(/<h3>(.*?)<\/h3>|class="tile-word">(.*?)</g)].map(([, title, word]) =>
+		title === undefined ? word : `[${title}]`,
+	);
+
+test("a search finds cards by the start of a word, those called so before those that only have it", async () => {
+	const { app } = await start("", ["on marche", "piscine", "manger", "marcher", "se laver les mains"]);
 	const search = async (query: string) =>
-		await (await app.request(`/live/search?q=${query}`, { headers: WRITE })).text();
-	assert.match(await search("pis"), /piscine/);
-	assert.match(await search("mains%20laver"), /se laver les mains/);
+		await (await app.request(`/live/search?q=${encodeURIComponent(query)}`, { headers: WRITE })).text();
+	assert.deepEqual(seen(await search("pis")), ["piscine"]);
+	assert.deepEqual(seen(await search("mains laver")), ["se laver les mains"]);
+	assert.deepEqual(
+		seen(await search("on")),
+		["on marche", "manger", "se laver les mains"],
+		"“on mange” is not its name",
+	);
+	assert.match(await search("pis"), /<button class="tile" type="button" data-show="\d+"><img [^>]*loading="lazy"/);
 	assert.match(await search("cine"), /No results/, "and says when there is none");
-	assert.equal(await search(""), "");
+});
+
+const MANY = [
+	"bain",
+	"boire",
+	"bus",
+	"courir",
+	"danser",
+	"dormir",
+	"fleur",
+	"jouer",
+	"lire",
+	"manger",
+	"nager",
+	"parc",
+];
+
+test("before a word is typed, the search has the cards one uses most, said or chosen, then all of them", async () => {
+	const { app, hear, db } = await start("on va manger", [...MANY, "vélo"]);
+	const open = async () => seen(await (await app.request("/live/search", { headers: WRITE })).text());
+	const all = [...MANY, "vélo"];
+	assert.deepEqual(await open(), all, "none was used yet");
+	const cardOf = (label: string) => activeCards(db).find((card) => card.label === label);
+	const choose = (label: string) => app.request(`/live/cards/${cardOf(label)?.id}`, { method: "POST", headers: WRITE });
+	await choose("vélo");
+	await hear();
+	await hear();
+	await choose("bus");
+	await choose("bus");
+	await choose("bus");
+	assert.deepEqual(await open(), ["[Most used]", "bus", "manger", "vélo", "[All cards]", ...all]);
+	db.run("UPDATE cards SET archived_at = 'x' WHERE id = :id", { id: cardOf("bus")?.id ?? 0 });
+	assert.deepEqual(await open(), MANY.filter((label) => label !== "bus").concat("vélo"), "so few are all in sight");
+	const nothing = await (await start("", [])).app.request("/live/search", { headers: WRITE });
+	assert.match(await nothing.text(), /No cards yet/);
+});
+
+test("a card used every day comes before one used more, but weeks ago", async () => {
+	const { db } = await start("", ["manger", "plage", "parc"]);
+	const DAY = 24 * 60 * 60 * 1000;
+	const NOW = Date.UTC(2026, 5, 30);
+	const cards = activeCards(db);
+	const use = (label: string, daysAgo: number, times = 1) => {
+		for (let at = 0; at < times; at++) {
+			countUse(
+				db,
+				cards.filter((card) => card.label === label),
+				NOW - daysAgo * DAY,
+			);
+		}
+	};
+	const order = () => mostUsed(db, cards, 3).map(({ label }) => label);
+	use("plage", 28, 20);
+	for (const daysAgo of [6, 5, 4, 3, 2, 1]) {
+		use("manger", daysAgo);
+	}
+	assert.deepEqual(order(), ["manger", "plage"]);
+	use("parc", 0);
+	assert.deepEqual(order(), ["manger", "plage", "parc"], "once today is less than either");
+	use("parc", 0);
+	assert.deepEqual(order(), ["manger", "parc", "plage"]);
+	assert.equal(mostUsed(db, cards, 1).length, 1);
 });

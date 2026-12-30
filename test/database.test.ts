@@ -3,7 +3,9 @@ import "./instance.ts";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
+import { activeCards } from "../src/bank/bank.ts";
 import { changeSettings, DEFAULT_SETTINGS, readSettings } from "../src/bank/settings.ts";
+import { countUse, mostUsed } from "../src/bank/uses.ts";
 import { backUp, Database, DataInUse, lockData } from "../src/db/database.ts";
 import { MIGRATIONS } from "../src/db/migrations.ts";
 import { batchesOf, candidatesOf, draftOf } from "../src/generate/batches.ts";
@@ -231,6 +233,27 @@ test("migration 11 leaves the places, the portraits and the pictures of before w
 	});
 	assert.deepEqual(candidatesOf(db, 1)[0]?.sent, {});
 	assert.throws(() => db.run("UPDATE drafts SET subject = 'dog' WHERE id = 1", {}));
+	db.close();
+});
+
+test("migration 12 keeps every concept and card from before, none of which was used yet", () => {
+	const path = join(dir, "uses.sqlite");
+	const old = new Database(path, 11);
+	old.run(
+		"INSERT INTO pictures (origin, type, width, height, data, created_at) VALUES ('starter', 'image/png', 1, 1, x'00', :NOW)",
+		{ NOW },
+	);
+	addCard(old, "piscine", "piscine");
+	old.close();
+	const db = new Database(path);
+	const cards = activeCards(db);
+	assert.deepEqual(
+		cards.map(({ label }) => label),
+		["piscine"],
+	);
+	assert.deepEqual(mostUsed(db, cards, 12), []);
+	countUse(db, cards);
+	assert.deepEqual(mostUsed(db, cards, 12), cards);
 	db.close();
 });
 

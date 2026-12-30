@@ -2,10 +2,10 @@
 // test follows these imports.
 
 import type { Hono } from "hono";
-import { activeCards, type Card, cardOf, isInBank } from "../../bank/bank.ts";
+import { activeCards, type Card, cardInBank, isInBank } from "../../bank/bank.ts";
 import { pictureOf } from "../../bank/pictures.ts";
-import { Refused } from "../../bank/refused.ts";
 import { LimitReached, type Spending } from "../../bank/spending.ts";
+import { countUse, mostUsed } from "../../bank/uses.ts";
 import type { ChatSetting, Provider, TranscriptionSetting } from "../../config.ts";
 import type { Database } from "../../db/database.ts";
 import { hear } from "../../live/hearing.ts";
@@ -14,8 +14,8 @@ import { Meaning } from "../../live/meaning.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { ProviderFailed, type Send } from "../../shared/request.ts";
 import { compared, finder, type SpokenLanguage, speech } from "../../shared/speech/index.ts";
-import { LivePage, SearchResults, Stage } from "../../ui/live.tsx";
-import { type Env, idOf, page, sendPicture } from "../http.ts";
+import { Found, LivePage, Stage } from "../../ui/live.tsx";
+import { type Env, idOf, page, pathId, sendPicture } from "../http.ts";
 
 export type LiveServices = {
 	db: Database;
@@ -33,7 +33,8 @@ function favouriteCards(cards: readonly Card[], words: readonly string[], langua
 	return [...new Set(found.filter((card) => card !== undefined))];
 }
 
-const SEARCH_MAX = 12;
+/** How many of the cards one uses most come before all the others, in the search. */
+const MOST_USED = 12;
 
 export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 	const { db, spending, transcription, matcher, unmatched, send } = services;
@@ -99,6 +100,8 @@ export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 		const match = await cardsFor(heard, cards, language);
 		if (match === undefined) {
 			unmatched.add(heard);
+		} else {
+			countUse(db, match.cards);
 		}
 		c.header("Cache-Control", "no-store");
 		return c.json({
@@ -107,25 +110,29 @@ export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 		});
 	});
 
-	/** One card, chosen among the favourites or in what the search finds. */
-	app.get("/live/cards/:id", (c) => {
-		const id = idOf(c.req.param("id"));
-		const card = id === undefined ? undefined : cardOf(db, id);
-		if (card === undefined || card.archivedAt !== null) {
-			throw new Refused("gone");
-		}
+	/** Shows one card, chosen among the favourites or in the search. */
+	app.post("/live/cards/:id", (c) => {
+		const card = cardInBank(db, pathId(c));
+		countUse(db, [card]);
 		c.header("Cache-Control", "no-store");
 		return c.html(<Stage match={{ cards: [card] }} settings={c.get("settings")} />);
 	});
 
 	app.get("/live/search", (c) => {
-		const query = c.req.query("q") ?? "";
-		const finds = finder(query, c.get("settings").spokenLanguage);
-		const found = activeCards(db).filter(({ aliases }) => finds(aliases));
+		const language = c.get("language");
+		const query = (c.req.query("q") ?? "").trim();
+		const cards = activeCards(db);
 		c.header("Cache-Control", "no-store");
-		return query.trim() === ""
-			? c.body("")
-			: c.html(<SearchResults cards={found.slice(0, SEARCH_MAX)} language={c.get("language")} />);
+		if (query === "") {
+			// With no more cards than that, one sees them all at once.
+			const most = cards.length > MOST_USED ? mostUsed(db, cards, MOST_USED) : [];
+			return c.html(<Found cards={cards} most={most} nothing="bankEmptyTitle" language={language} />);
+		}
+		const finds = finder(query, c.get("settings").spokenLanguage);
+		// What is called so comes before what only has it among its other words.
+		const named = cards.filter(({ label }) => finds([label]));
+		const found = new Set([...named, ...cards.filter(({ aliases }) => finds(aliases))]);
+		return c.html(<Found cards={[...found]} nothing="searchNothing" language={language} />);
 	});
 
 	/** An approved card's picture, and no other: a candidate nobody approved is not served here. */

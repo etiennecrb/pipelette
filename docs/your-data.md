@@ -25,6 +25,8 @@ Nothing else leaves it: no statistics, no update check, no script loaded from el
 
 **Never kept**: the sound, which passes through the app's memory only. What was heard in front of the child stays in memory until the app restarts, so that you can turn it into a card, and is never written in the database nor in the log. What you say in the studio goes in the field in front of you, as if you had typed it.
 
+**Kept here, and sent nowhere**: how much each card was shown lately, as one number for each, so that the search of the live display starts with those you use most. There is no list of when a card was shown, nor of what was said.
+
 What a provider keeps, and for how long, is in its own terms.
 
 ## The live display calls two providers

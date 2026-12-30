@@ -258,4 +258,9 @@ export const MIGRATIONS: readonly string[] = [
 	-- "adult_2". NULL: none did.
 	ALTER TABLE candidates ADD COLUMN sent TEXT;
 	`,
+	`
+	-- How much the live display shows a concept, as one number and no history: the moment, in milliseconds, when a single
+	-- use would count as much as all it had, each of which counts half as much after a week (bank/uses.ts). NULL: never.
+	ALTER TABLE concepts ADD COLUMN used_at INTEGER;
+	`,
 ];

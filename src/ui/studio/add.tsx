@@ -11,11 +11,11 @@ import { counted, type Text, t } from "../../i18n.ts";
 import type { Pronoun, StarterConcept } from "../../recipe/recipes.ts";
 import { about, dollars, type Language } from "../../shared/language.ts";
 import type { Line } from "../../shared/speech/language.ts";
+import { DialogHead } from "../dialog.tsx";
 import { Icon } from "../icons.tsx";
 import { ListedPicture, type Shown, StarterPicture } from "../picture.tsx";
 import { CompanyFields } from "./company.tsx";
 import { ImportButtons } from "./import.tsx";
-import { DialogHead } from "./layout.tsx";
 import { SPEAK_SCRIPT, SpeakButton, speakable } from "./speak.tsx";
 
 /** What a page with this dialog needs. */

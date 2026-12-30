@@ -1,6 +1,7 @@
 // The bank's page. A card opens beside the others, or over them on a phone, and leaves them where they were: the address
 // follows what one sees, and Back closes the card. What is shown always comes from the server.
 
+import "./clear.js";
 import { isPlain, leave } from "./dialog.js";
 
 const panel = document.getElementById("panel");
@@ -211,12 +212,3 @@ document.addEventListener("htmx:load", () => {
 	const row = chosen?.parentElement;
 	row?.scrollTo({ left: chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2 });
 });
-
-for (const button of document.querySelectorAll("[data-clear]")) {
-	button.addEventListener("click", () => {
-		const field = button.parentElement.querySelector("input[type=search]");
-		field.value = "";
-		field.dispatchEvent(new Event("input", { bubbles: true }));
-		field.focus();
-	});
-}

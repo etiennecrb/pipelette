@@ -3,6 +3,7 @@ import { CROP_MIN } from "../../bank/bank.ts";
 import { type Text, t } from "../../i18n.ts";
 import { FIELD_MAX } from "../../recipe/recipes.ts";
 import { dollars, type Language } from "../../shared/language.ts";
+import { DialogHead } from "../dialog.tsx";
 import { Icon, type IconName } from "../icons.tsx";
 import { Page } from "../page.tsx";
 import type { Shown } from "../picture.tsx";
@@ -447,36 +448,6 @@ export function WordChips({
 				hx-preserve
 			/>
 		</div>
-	);
-}
-
-/** The title of a dialog, after the way back that a phone shows: there, the dialog is a page of its own. */
-export function DialogHead({
-	id,
-	title,
-	language,
-	children,
-	...attributes
-}: {
-	/** The dialog's own. */
-	id: string;
-	title: string;
-	language: Language;
-	/** What is beside the title on a large screen. */
-	children?: Child;
-	[attribute: `data-${string}`]: string | undefined;
-}) {
-	return (
-		<header>
-			<button class="dialog-back" type="button" data-close aria-label={t(language, "back")}>
-				<Icon name="left" class="size-5.5" />
-			</button>
-			{/* It takes the focus where a field would bring a keyboard over the page. */}
-			<h2 id={`${id}-title`} tabindex={-1} {...attributes}>
-				{title}
-			</h2>
-			{children}
-		</header>
 	);
 }
 

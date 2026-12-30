@@ -6,9 +6,11 @@ import { type Text, t } from "../i18n.ts";
 import type { Match } from "../live/match.ts";
 import type { Language } from "../shared/language.ts";
 import { speech } from "../shared/speech/index.ts";
+import { DialogHead } from "./dialog.tsx";
 import { Icon, type IconName } from "./icons.tsx";
 import { listening, Page } from "./page.tsx";
-import { PictureView } from "./picture.tsx";
+import { ListedPicture, PictureView } from "./picture.tsx";
+import { SearchField } from "./search.tsx";
 import { TalkKey } from "./talk.tsx";
 
 /** A card as the child sees it: its picture as large as it fits, over its word when the family wants one. */
@@ -59,8 +61,8 @@ export function Stage({ match, settings }: { match: Match<Card>; settings: Setti
 	);
 }
 
-/** Cards to tap: one shows without anything being said. */
-function Choices({ cards }: { cards: readonly Card[] }) {
+/** The favourites, each to tap: it shows without anything being said. */
+function Favourites({ cards }: { cards: readonly Card[] }) {
 	return (
 		<>
 			{cards.map((card) => (
@@ -70,6 +72,76 @@ function Choices({ cards }: { cards: readonly Card[] }) {
 				</button>
 			))}
 		</>
+	);
+}
+
+/** Cards to look among, as large as in the bank, each to tap. `first`: others come after these. */
+function Cards({ cards, first = false }: { cards: readonly Card[]; first?: boolean }) {
+	return (
+		<div class="card-grid" data-first={first ? "true" : undefined}>
+			{cards.map((card) => (
+				<button class="tile" type="button" data-show={card.id}>
+					<ListedPicture shown={card} label="" from="/live" />
+					<span class="tile-word">{card.label}</span>
+				</button>
+			))}
+		</div>
+	);
+}
+
+/** What the search shows: the cards it finds, or before a word is typed, those one uses most, then all there are. */
+export function Found({
+	cards,
+	most = [],
+	nothing,
+	language,
+}: {
+	cards: readonly Card[];
+	most?: readonly Card[];
+	/** What to say when there is no card. */
+	nothing: Text;
+	language: Language;
+}) {
+	if (cards.length === 0) {
+		return <p role="status">{t(language, nothing)}</p>;
+	}
+	return (
+		<>
+			{most.length > 0 && (
+				<>
+					<h3>{t(language, "mostUsed")}</h3>
+					<Cards cards={most} first />
+					<h3>{t(language, "allCards")}</h3>
+				</>
+			)}
+			<Cards cards={cards} />
+		</>
+	);
+}
+
+/**
+ * The search, on a page of its own over the display: one looks for a card among pictures, which take all the room there is.
+ * It is closed, with nothing in it, until one opens it.
+ */
+function Search({ language }: { language: Language }) {
+	const title = t(language, "searchCard");
+	return (
+		<dialog id="search" class="live-search" aria-labelledby="search-title">
+			<DialogHead id="search" title={title} language={language}>
+				<form class="search">
+					<SearchField
+						placeholder={title}
+						language={language}
+						hx-get="/live/search"
+						hx-target="#results"
+						hx-swap="innerHTML scroll:top"
+						hx-trigger="opened, input delay:150ms"
+						hx-sync="this:replace"
+					/>
+				</form>
+			</DialogHead>
+			<div id="results" class="live-results" />
+		</dialog>
 	);
 }
 
@@ -126,38 +198,19 @@ export function LivePage({
 				</a>
 				<button id="stage" class="live-stage" type="button" aria-label={t(language, "clear")} aria-live="polite" />
 				<p id="heard" class="live-heard" hidden />
-				{/* Any picture beside the one shown is one more for the child to make sense of: the others wait here, closed. */}
+				{/* Any picture beside the one shown is one more for the child to make sense of: the others wait, closed. */}
 				<div class="live-menus">
 					<section id="favourites" class="live-menu" aria-label={t(language, "favourites")} hidden>
-						<div class="live-choices">
-							<Choices cards={favourites} />
-						</div>
-					</section>
-					<section id="search" class="live-menu" aria-label={t(language, "searchCard")} hidden>
-						<div id="results" class="live-choices" />
-						<div class="input-group">
-							<span data-align="inline-start">
-								<Icon name="search" />
-							</span>
-							<input
-								type="search"
-								name="q"
-								placeholder={t(language, "searchCard")}
-								aria-label={t(language, "searchCard")}
-								autocomplete="off"
-								hx-get="/live/search"
-								hx-trigger="input changed delay:150ms"
-								hx-target="#results"
-							/>
-						</div>
+						<Favourites cards={favourites} />
 					</section>
 				</div>
+				<Search language={language} />
 				<div class="live-controls">
 					<div class="live-tools">
 						{favourites.length > 0 && (
 							<Tool icon="favourite" label={t(language, "favourites")} data-menu="favourites" aria-expanded="false" />
 						)}
-						<Tool icon="search" label={t(language, "search")} data-menu="search" aria-expanded="false" />
+						<Tool icon="search" label={t(language, "search")} data-open="search" aria-haspopup="dialog" />
 					</div>
 					{hasMicrophone && (
 						<>
@@ -190,12 +243,4 @@ export function LivePage({
 			</main>
 		</Page>
 	);
-}
-
-/** The cards a search finds, each to tap. */
-export function SearchResults({ cards, language }: { cards: readonly Card[]; language: Language }) {
-	if (cards.length === 0) {
-		return <p class="p-2 text-muted-foreground">{t(language, "searchNothing")}</p>;
-	}
-	return <Choices cards={cards} />;
 }
