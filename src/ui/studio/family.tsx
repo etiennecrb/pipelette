@@ -4,7 +4,7 @@
 import type { Child as Node } from "hono/jsx";
 import { PROPOSALS } from "../../generate/harness.ts";
 import { type Text, t } from "../../i18n.ts";
-import type { Character, Child, Role } from "../../recipe/recipes.ts";
+import type { Child, Role } from "../../recipe/recipes.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
@@ -15,6 +15,10 @@ import { type BatchView, NoPicture, Paused } from "./review.tsx";
 
 /** An adult of the family, or another child: the segment of their addresses. */
 export const ROLE_PATH = { adult: "adults", sibling: "siblings" } as const satisfies Record<Role, string>;
+
+/** The page that has someone of the family, or a place. */
+export const pageOf = (of: Role | Pictures | undefined): string =>
+	of === "place" ? "/studio/places" : "/studio/family";
 
 /** Someone of the family or a place, with its picture and the last ones proposed for it, when there are some. */
 export type Pictured = {
@@ -155,7 +159,7 @@ export type EarlierChild = { version: number; createdAt: string; description: st
 
 export function FamilyPage({
 	frame,
-	character,
+	child,
 	portrait,
 	people,
 	canDraw,
@@ -163,7 +167,7 @@ export function FamilyPage({
 	earlier,
 }: {
 	frame: Frame;
-	character: Character;
+	child: Child;
 	portrait: Shown | undefined;
 	people: Record<Role, readonly Pictured[]>;
 	/** Whether the pictures of the adults and of the other children may be drawn. */
@@ -173,7 +177,7 @@ export function FamilyPage({
 	earlier: readonly EarlierChild[];
 }) {
 	const { language, owner } = frame;
-	const { description, top, bottom, shoes } = character;
+	const { description, top, bottom, shoes } = child;
 	const group = (role: Role, title: Text, add: Text) => (
 		<Group
 			title={t(language, title)}
@@ -374,7 +378,10 @@ function EditPage({
 	);
 }
 
-const toFamily = (language: Language) => ({ href: "/studio/family", label: t(language, "family") });
+const backTo = (of: Pictures, language: Language) => ({
+	href: pageOf(of),
+	label: t(language, of === "place" ? "places" : "family"),
+});
 
 export function ChildPage({
 	frame,
@@ -396,7 +403,7 @@ export function ChildPage({
 			frame={frame}
 			at="/studio/family"
 			title={t(language, isNew ? "childNew" : "childChange")}
-			back={toFamily(language)}
+			back={backTo("person", language)}
 			path="/studio/upload/child"
 			save={isNew ? t(language, "childDraw", { count: PROPOSALS }) : t(language, "save")}
 		>
@@ -430,7 +437,7 @@ export function PersonPage({
 			frame={frame}
 			at="/studio/family"
 			title={person?.name ?? t(language, `${role}Add`)}
-			back={toFamily(language)}
+			back={backTo("person", language)}
 			path={path}
 			save={t(language, "save")}
 			picture={{ of: "person", one: person, canDraw }}
@@ -509,7 +516,7 @@ export function PlacePage({
 			frame={frame}
 			at="/studio/family"
 			title={place?.name ?? t(language, "placeAdd")}
-			back={{ href: "/studio/places", label: t(language, "places") }}
+			back={backTo("place", language)}
 			path={path}
 			save={t(language, "save")}
 			picture={{ of: "place", one: place, canDraw }}
@@ -552,8 +559,6 @@ export function PortraitChoice({
 
 /** Whose pictures a draft proposes, when it is not the child: whom or what, and the picture they have today. */
 export type Proposed = { of: Pictures; name: string; shown: Shown | undefined };
-const backTo = (of: Pictures, language: Language) =>
-	of === "place" ? { href: "/studio/places", label: t(language, "places") } : toFamily(language);
 
 /** The proposals of a draft, each in its place from the start. It asks for itself again until all are there. */
 export function Portraits({
@@ -582,7 +587,7 @@ export function Portraits({
 	// The one they have is beside the others, to compare with.
 	const isBeside = now !== undefined && !isAmong;
 	const Keep = () => (
-		<a class="btn text-center" data-variant="outline" href={backTo(of, language).href}>
+		<a class="btn text-center" data-variant="outline" href={pageOf(of)}>
 			{t(language, keep)}
 		</a>
 	);
