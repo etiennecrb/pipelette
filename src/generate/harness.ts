@@ -1400,10 +1400,11 @@ export class Harness {
 		const db = this.#db;
 		const { character, style, drawingId, about, modelId } = this.#inEnglish(draft);
 		if (about === undefined) {
-			const page = this.#stylePicture(draft.style);
+			const drawing = drawingId === null ? undefined : modelPicture(db, drawingId);
+			const sent = { drawing, style: this.#stylePicture(draft.style) };
 			return {
-				prompt: characterPrompt(character, style, { drawing: drawingId !== null, style: page !== undefined }),
-				pictures: inOrder({ drawing: drawingId === null ? undefined : modelPicture(db, drawingId), style: page }),
+				prompt: characterPrompt(character, style, sent),
+				pictures: inOrder(sent),
 				referenceId: drawingId,
 				reference: undefined,
 				label: character.description,
@@ -1418,10 +1419,9 @@ export class Harness {
 		const description = englishOf(db, about.description);
 		const model = modelId === null ? undefined : modelPicture(db, modelId);
 		const shown = subject === "place" ? starterFor([name], this.#language()) : undefined;
-		const page = this.#stylePicture(draft.style, shown, model);
-		const sent = { model: model !== undefined, style: page !== undefined };
+		const sent = { model, style: this.#stylePicture(draft.style, shown, model) };
 		const common = {
-			pictures: inOrder({ model, style: page }),
+			pictures: inOrder(sent),
 			referenceId: null,
 			reference: undefined,
 			label: description,
@@ -1528,27 +1528,20 @@ export class Harness {
 			};
 		}
 		const model = batch.modelId === null ? undefined : modelPicture(db, batch.modelId);
-		const drawnPlace = hasPlace(row.text) ? "place" : true;
-		const modelFor = model === undefined ? false : drawnPlace;
 		const starter = starterFor([concept.label, ...concept.aliases], this.#language());
 		// One of them for the style, which is not known yet.
 		const others = [model, reference, photo].filter((one) => one !== undefined).length + 1;
-		const sent = this.#theirsIn(row, recipe.character, concept.label, SENT_MAX - others);
-		const theirs = new Map([...sent].map(([word, id]) => [word, modelPicture(db, id)]));
-		const place = theirs.get("place");
-		theirs.delete("place");
+		const theirs = this.#theirsIn(row, recipe.character, concept.label, SENT_MAX - others);
+		const family = new Map([...theirs].map(([word, id]) => [word, modelPicture(db, id)]));
+		const place = family.get("place");
+		family.delete("place");
 		const style = this.#stylePicture(version.style, starter, place);
+		const sent = { model, portrait: reference, photo, family, place, style };
 		return {
 			...common,
-			prompt: picturePrompt(recipe, shown, concept.kind, {
-				photo: photo !== undefined,
-				model: modelFor,
-				family: [...theirs.keys()],
-				place: place !== undefined,
-				style: style !== undefined,
-			}),
-			pictures: inOrder({ model, portrait: reference, photo, family: theirs, place, style }),
-			sent,
+			prompt: picturePrompt(recipe, shown, concept.kind, { ...sent, moved: hasPlace(row.text) }),
+			pictures: inOrder(sent),
+			sent: theirs,
 		};
 	}
 
