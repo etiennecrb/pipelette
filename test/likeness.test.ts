@@ -2,11 +2,11 @@
 import "./instance.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeCard, addCard, keepConcept, renameCard } from "../src/bank/bank.ts";
+import { activeCard, addCard, keepConcept, renameCard, takeName } from "../src/bank/bank.ts";
 import { keepPicture, pictureOf } from "../src/bank/pictures.ts";
 import { Refused } from "../src/bank/refused.ts";
 import type { Database } from "../src/db/database.ts";
-import { approve, batchOf, candidatesOf, currentScene, keepScene } from "../src/generate/batches.ts";
+import { approve, batchOf, candidatesOf, currentScene, keepScene, sceneById } from "../src/generate/batches.ts";
 import { adultInsteadOf, originOf, outdatedCards, starterFits } from "../src/generate/likeness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import {
@@ -169,6 +169,37 @@ test("a card from before an update is changed from the scene its picture was dra
 		/^The platform of a lively railway station/,
 		"and today's from its own",
 	);
+});
+
+test("a card that came with the app and has the name of another is still what its own picture shows", async () => {
+	const { db, harness } = bench({ images: images().provider });
+	const shows = (conceptId: number) => {
+		const card = activeCard(db, conceptId) ?? assert.fail();
+		return { label: card.label, from: originOf(db, card, "fr")?.starter?.label };
+	};
+	const idOf = (conceptId: number) => activeCard(db, conceptId)?.id ?? 0;
+	const { conceptId: cows } = addStarter(db, "regarder les vaches");
+	renameCard(db, idOf(cows), "caresser le lapin", "fr");
+	assert.deepEqual(shows(cows), { label: "caresser le lapin", from: "regarder les vaches" });
+	renameCard(db, idOf(cows), "regarder les vaches", "fr");
+
+	const { conceptId: rabbit } = addStarter(db, "caresser le lapin");
+	const station = starterConcepts("fr").find(({ label }) => label === "la gare") ?? assert.fail();
+	const [before = assert.fail()] = station.former ?? [];
+	const { id: old } = keepConcept(db, station, "fr");
+	keepScene(db, old, { text: before.scene, withCharacter: true }, "starter");
+	const pictureId = keepPicture(db, "starter", jpeg());
+	addCard(db, { conceptId: old, pictureId, source: "starter", by: BY, replace: false, recipeVersion: 1 }, "fr");
+	for (const [conceptId, from, scene] of [
+		[cows, "regarder les vaches", /cows/],
+		[old, "la gare", /^A long white train stands along the platform/],
+	] as const) {
+		takeName(db, idOf(conceptId), "caresser le lapin", BY, "fr");
+		assert.deepEqual(shows(rabbit), { label: "caresser le lapin", from });
+		const again = harness.changeCard(rabbit, BY, "le ciel est gris");
+		assert.match(sceneById(db, batchOf(db, again)?.sceneId ?? 0)?.text ?? "", scene);
+		await harness.idle();
+	}
 });
 
 test("a change that nobody kept is not what the word is drawn from next", async () => {

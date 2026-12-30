@@ -120,11 +120,16 @@ function Menu({ frame, at }: { frame: Frame; at: At }) {
 	);
 }
 
-/** What the page's script says over it: a refusal, or what was done, with a way to take it back. */
+/** What the page's script says over it: a refusal, with a way past it if there is one, or what was done, with a way back. */
 function Notices({ language }: { language: Language }) {
 	return (
 		<>
-			<div id="problem" class="notice" role="alert" data-offline={t(language, "offline")} hidden />
+			<div id="problem" class="notice" role="alert" data-offline={t(language, "offline")} hidden>
+				<span />
+				<button type="button" data-replace>
+					{t(language, "replaceShort")}
+				</button>
+			</div>
 			<div id="told" class="notice" data-tone="good" role="status" hidden>
 				<span />
 				<button type="button" data-take-back>

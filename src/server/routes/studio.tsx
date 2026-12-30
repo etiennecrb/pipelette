@@ -3,7 +3,7 @@
 // language (`app.tsx`).
 
 import type { Hono } from "hono";
-import { activeCard, conceptOf } from "../../bank/bank.ts";
+import { cardToReplace, conceptOf } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
 import { changeSettings, QUICK_BUTTONS_MAX, readSettings } from "../../bank/settings.ts";
 import type { ImagesSetting, Provider } from "../../config.ts";
@@ -50,7 +50,7 @@ export function studioRoutes(
 	said: { unmatched: Unmatched; send?: Send | undefined },
 ): void {
 	const { db, spending, providers } = services;
-	const { shown, kept, frameOf, shownPicture, cardsNamed } = pagesOf(services);
+	const { spoken, shown, kept, frameOf, shownPicture, cardsNamed } = pagesOf(services);
 	const drawnAt = imagesHost(providers.images);
 
 	// First: it leads to the first steps from anywhere until they are done.
@@ -120,7 +120,7 @@ export function studioRoutes(
 				frame={frameOf(c)}
 				past={{ ...past, shown: shownPicture(past.pictureId) }}
 				scene={scene && sceneRead(db, c.get("language"), scene.text)}
-				card={activeCard(db, past.concept?.id ?? 0)}
+				card={past.concept && cardToReplace(db, past.concept, spoken(c))}
 			/>,
 		);
 	});

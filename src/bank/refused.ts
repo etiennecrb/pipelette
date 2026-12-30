@@ -12,3 +12,10 @@ export class Refused extends Error {
 		this.values = values;
 	}
 }
+
+/** A card is called `label` already. The same request with `replace`, which a person then sends, puts it out of the way. */
+export class NameTaken extends Refused {
+	constructor(label: string) {
+		super("alreadyInBank", { label });
+	}
+}

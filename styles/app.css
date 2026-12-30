@@ -1414,11 +1414,14 @@ input[type="range"].input {
 		display: none;
 	}
 	& > button {
-		@apply h-11 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-[#8fc7e6] outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-ring;
+		@apply h-11 shrink-0 cursor-pointer rounded-lg bg-white/15 px-3 font-semibold outline-none hover:bg-white/25 focus-visible:ring-[3px] focus-visible:ring-white;
 
 		&[hidden] {
 			display: none;
 		}
+	}
+	&[data-tone="good"] > button {
+		@apply bg-transparent text-[#8fc7e6] hover:bg-white/10 focus-visible:ring-ring;
 	}
 }
 @keyframes rise {

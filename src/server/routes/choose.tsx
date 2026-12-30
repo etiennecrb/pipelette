@@ -2,7 +2,7 @@
 // and a request both lead on, to the next word that waits or to the bank, and a decision can be taken back from there.
 
 import type { Hono } from "hono";
-import { activeCard, type Concept, closestCards, conceptOf } from "../../bank/bank.ts";
+import { type Concept, cardToReplace, closestCards, conceptOf } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
 import {
 	approve,
@@ -61,7 +61,7 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 	function viewOf(c: Context, concept: Concept): ChooseView {
 		return {
 			concept,
-			card: activeCard(db, concept.id),
+			card: cardToReplace(db, concept, spoken(c)),
 			batches: openBatches(db, concept.id).map((batch) => batchView(batch, c.get("language"))),
 			place: placeOf(concept.id),
 			more: harness.moreFor(concept.id),
@@ -151,7 +151,7 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 	): Response {
 		const act = () => {
 			order();
-			const text = told ?? (activeCard(db, concept.id) === undefined ? "toldDrawing" : "toldPictures");
+			const text = told ?? (cardToReplace(db, concept, spoken(c)) === undefined ? "toldDrawing" : "toldPictures");
 			return { tell: { text: t(c.get("language"), text, { label: concept.label }) } };
 		};
 		return field(form, "onward") === "1"
@@ -229,25 +229,27 @@ export function chooseRoutes(app: Hono<Env>, services: Services, importing: Impo
 	app.post("/studio/candidates/:id/approve", async (c) => {
 		const [id, form] = [pathId(c), await formOf(c)];
 		const concept = conceptOfCandidate(id);
-		const before = activeCard(db, concept.id);
-		const text = before === undefined ? "toldAdded" : "toldReplaced";
 		const add = () => approve(db, id, { by: c.get("person"), replace: field(form, "replace") === "1" }, spoken(c));
-		const said = (cardId: number) => ({
-			tell: {
-				text: t(c.get("language"), text, { label: concept.label }),
-				undo: { added: [cardId], ...(before === undefined ? {} : { removed: [before.id] }) },
-			},
-		});
+		const said = ({ cardId, replaced }: ReturnType<typeof approve>): Events => {
+			const text = replaced === undefined ? "toldAdded" : "toldReplaced";
+			return {
+				tell: {
+					text: t(c.get("language"), text, { label: replaced?.label ?? concept.label }),
+					undo: { added: [cardId], ...(replaced && { removed: [replaced.id] }) },
+				},
+			};
+		};
 		if (field(form, "onward") === "1") {
 			return onward(c, concept.id, () => said(add()));
 		}
-		const cardId = add();
-		return goTo(c, `/studio/cards/${cardId}`, said(cardId));
+		const added = add();
+		return goTo(c, `/studio/cards/${added.cardId}`, said(added));
 	});
 
 	app.post("/studio/concepts/:id/drop", (c) => {
-		const { id, label } = conceptAt(c);
-		const text = activeCard(db, id) === undefined ? "toldDropped" : "toldStays";
+		const concept = conceptAt(c);
+		const { id, label } = concept;
+		const text = cardToReplace(db, concept, spoken(c)) === undefined ? "toldDropped" : "toldStays";
 		return onward(c, id, () => {
 			leaveAside(db, id);
 			return { tell: { text: t(c.get("language"), text, { label }), undo: { dropped: [id] } } };

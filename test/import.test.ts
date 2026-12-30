@@ -47,7 +47,7 @@ test("a family's own picture becomes a card, and a file that is not one is refus
 });
 
 test("the bank says at once what came of all the pictures, and one click takes them back", async () => {
-	const { came, post, db } = importing();
+	const { came, post, undo, db } = importing();
 	const [one, other] = [await came("card", { label: "manège" }), await came("card", { label: "cantine" })];
 	const alone = await post("/studio/upload/done", { added: texts(one.added) });
 	assert.equal(told(alone).tell?.text, "Picture uploaded");
@@ -55,12 +55,12 @@ test("the bank says at once what came of all the pictures, and one click takes t
 	const done = await post("/studio/upload/done", { added });
 	assert.equal(done.headers.get("hx-redirect"), "/studio");
 	assert.equal(told(done).tell?.text, "2 pictures uploaded");
-	await post("/studio/undo", { added: texts(told(done).tell?.undo?.added) });
+	await undo(told(done));
 	assert.equal(activeCards(db).length, 0);
 });
 
 test("a picture takes the place of a card's once the person was told so, and one click puts it back", async () => {
-	const { came, send, post, get, db } = importing();
+	const { came, send, post, get, undo, db } = importing();
 	const [before = 0] = (await came("card", { label: "dormir" })).added ?? [];
 	assert.equal((await get("/studio/upload/known?label=manger")).text, "");
 	const { text } = await get("/studio/upload/known?label=Dormir");
@@ -79,8 +79,7 @@ test("a picture takes the place of a card's once the person was told so, and one
 	);
 	const done = await post("/studio/upload/done", { added: texts(added), removed: texts(removed), alone: "1" });
 	assert.equal(done.headers.get("hx-redirect"), `/studio/cards/${added?.[0]}`, "brought for that card, seen on it");
-	const { undo } = told(done).tell ?? {};
-	await post("/studio/undo", { added: texts(undo?.added), removed: texts(undo?.removed) });
+	await undo(told(done));
 	assert.deepEqual(
 		activeCards(db).map(({ id }) => id),
 		[before],

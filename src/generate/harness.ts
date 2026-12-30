@@ -122,7 +122,7 @@ import {
 	whoIn,
 } from "./company.ts";
 import type { ImageProvider } from "./images/provider.ts";
-import { adultInsteadOf, canRefresh, originOf, ownPlaceOf, starterFor } from "./likeness.ts";
+import { adultInsteadOf, canRefresh, originOf, ownPlaceOf, starterFor, startersOf } from "./likeness.ts";
 import { pageWith, portraitsIn } from "./portraits.ts";
 import type { Reviewer, ToReview } from "./reviewer.ts";
 import { asksForSomeone, type Idea, type Told, type Writer, type Written } from "./writer.ts";
@@ -474,7 +474,7 @@ export class Harness {
 		const language = this.#language();
 		labelOf(label, language);
 		const known = conceptId === undefined ? findConcept(db, label, language) : conceptOf(db, conceptId);
-		// Another word of a card asks for a picture of that card: it is judged, and drawn, by the card's own.
+		// A picture asked for a card with another word is judged, and drawn, by the card's own.
 		const word = known?.label ?? label;
 		const asked = wish === undefined ? undefined : this.#asked(word, wish);
 		// Without a writer, what a person has in mind is the scene.
@@ -662,7 +662,7 @@ export class Harness {
 		const card = activeCard(this.#db, conceptId);
 		const candidate = card?.candidateId == null ? undefined : candidateOf(this.#db, card.candidateId);
 		if (candidate !== undefined && candidate.sceneId !== null) {
-			return this.fix(candidate.id, by, [], typed);
+			return this.fix(candidate.id, by, [], typed, conceptId);
 		}
 		const model = this.#model(conceptId);
 		const { concept, scene } = model;
@@ -700,7 +700,7 @@ export class Harness {
 			return { recipe, concept, scene: origin.scene, modelId: card.pictureId, starter: origin.starter };
 		}
 		const starter =
-			concept === undefined || card !== undefined ? undefined : starterFor([concept.label], this.#language());
+			concept === undefined || card !== undefined ? undefined : startersOf([concept.label], this.#language())[0];
 		if (concept === undefined || starter?.picture === undefined) {
 			throw new Refused("noScene");
 		}
@@ -722,9 +722,10 @@ export class Harness {
 
 	/**
 	 * Changes one candidate: a single new picture, linked to it. The app writes the instruction, from what the person
-	 * ticked and what they typed, or else from what the reviewer flagged.
+	 * ticked and what they typed, or else from what the reviewer flagged. `conceptId` is the concept whose card has it now,
+	 * when it is not the one it was drawn for.
 	 */
-	fix(candidateId: number, by: string, ticked: readonly Defect[], typed = ""): number {
+	fix(candidateId: number, by: string, ticked: readonly Defect[], typed = "", conceptId?: number): number {
 		const now = this.#ready(1);
 		const parent = candidateOf(this.#db, candidateId);
 		const batch = parent === undefined ? undefined : batchOf(this.#db, parent.batchId);
@@ -732,7 +733,7 @@ export class Harness {
 			throw new Refused("gone");
 		}
 		const scene = sceneById(this.#db, parent.sceneId);
-		const concept = conceptOf(this.#db, batch.conceptId);
+		const concept = conceptOf(this.#db, conceptId ?? batch.conceptId);
 		if (scene === undefined || concept === undefined) {
 			throw new Refused("gone");
 		}
@@ -746,7 +747,7 @@ export class Harness {
 			throw new Refused("nothingToFix");
 		}
 		return this.#launch({
-			conceptId: batch.conceptId,
+			conceptId: concept.id,
 			sceneId: parent.sceneId,
 			recipeVersion: recipe.version,
 			photoId: null,

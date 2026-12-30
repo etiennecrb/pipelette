@@ -26,25 +26,25 @@ import {
 	starterRecipe,
 } from "../recipe/recipes.ts";
 import { onOneLine } from "../shared/language.ts";
-import { compared, type SpokenLanguage } from "../shared/speech/index.ts";
-import {
-	batchOf,
-	type Candidate,
-	candidateOf,
-	candidatesOf,
-	isEdit,
-	openBatches,
-	sceneById,
-	scenesOf,
-} from "./batches.ts";
+import { compared, comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
+import { batchOf, type Candidate, candidateOf, candidatesOf, isEdit, openBatches, sceneById } from "./batches.ts";
 
 const line = (text: string) => onOneLine(text).toLowerCase();
 
-/** The concept that ships for the first of `words` that is the name of one of the starter's. */
-export function starterFor(words: readonly string[], language: SpokenLanguage): StarterConcept | undefined {
-	const byName = new Map(starterConcepts(language).map((starter) => [compared(starter.label, language), starter]));
-	return words.map((word) => byName.get(compared(word, language))).find((starter) => starter !== undefined);
+/** The starter's concepts that one of `words` is the name of, in the order of the words. */
+function named(words: readonly string[], language: SpokenLanguage, same: typeof compared): StarterConcept[] {
+	const byName = new Map(starterConcepts(language).map((starter) => [same(starter.label, language), starter]));
+	return words.flatMap((word) => byName.get(same(word, language)) ?? []);
 }
+
+/** The concept that ships for the first of `words` that is the name of one of the starter's. */
+export const starterFor = (words: readonly string[], language: SpokenLanguage): StarterConcept | undefined =>
+	named(words, language, compared)[0];
+
+/** Those whose own picture may be for what has `words`: a name may have another article there, or none. */
+export const startersOf = (words: readonly string[], language: SpokenLanguage): StarterConcept[] => [
+	...new Set(named(words, language, comparedName)),
+];
 
 /** The adult of `character` who looks like the one a starter's picture shows. */
 export function starterAdultIn(db: Database, character: Character, { adult }: StarterConcept): number | undefined {
@@ -101,22 +101,29 @@ function drawableAs(label: string, text: string, withCharacter: boolean): Checke
 	}
 }
 
-/** `starter` as it was when `card` got its picture: an update may bring another picture and scene, and leaves the card's. */
-function asOnCard(db: Database, card: Card, starter: StarterConcept): StarterConcept {
-	const { former = [], picture } = starter;
-	const data = former.length === 0 || picture === undefined ? undefined : pictureOf(db, card.pictureId)?.data;
-	if (picture === undefined || data === undefined || Buffer.compare(data, starterPicture(picture)) === 0) {
-		return starter;
+/**
+ * What `card` came with, from the app: of the concepts its words name, as it may have the name of another one by now, that
+ * whose picture it has. An update may have brought that one another picture and another scene: it is then as it was.
+ */
+function starterOn(db: Database, card: Card, language: SpokenLanguage): StarterConcept | undefined {
+	const all = startersOf([card.label, ...card.aliases], language);
+	const [first] = all;
+	if (all.length < 2 && first?.former === undefined) {
+		return first;
 	}
-	const kept = new Set(scenesOf(db, card.conceptId).map(({ text }) => text));
-	return { ...starter, ...former.find(({ scene }) => kept.has(scene)) };
+	const data = pictureOf(db, card.pictureId)?.data ?? new Uint8Array();
+	const isOn = ({ picture }: StarterConcept) =>
+		picture !== undefined && Buffer.compare(data, starterPicture(picture)) === 0;
+	// A bank from before an update has the scene of then.
+	const isKept = ({ scene }: { scene: string }) =>
+		db.get("SELECT 1 FROM scenes WHERE text = :scene", { scene }) !== undefined;
+	const [before] = all.flatMap((one) => (one.former ?? []).filter(isKept).map((then) => ({ ...one, ...then })));
+	return all.find(isOn) ?? before ?? first;
 }
 
 export function originOf(db: Database, card: Card, language: SpokenLanguage): Origin | undefined {
 	if (card.source === "starter") {
-		// A card that was given another word still answers to the one it came with.
-		const today = starterFor([card.label, ...card.aliases], language);
-		const starter = today && asOnCard(db, card, today);
+		const starter = starterOn(db, card, language);
 		const scene = starter && drawableAs(card.label, starter.scene, starter.child);
 		return scene && { scene, starter };
 	}

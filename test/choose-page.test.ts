@@ -82,21 +82,20 @@ test("the picture a child knows is there to compare, and is replaced or kept in 
 	const latest = batchesOf(app.db, Number(path.split("/").at(-1)))[0]?.id ?? 0;
 	const fresh = candidatesOf(app.db, latest).find(({ replaced }) => !replaced)?.id;
 	const refused = await app.post(`/studio/candidates/${fresh}/approve`, ONWARD);
-	assert.equal(refused.status, 422, "never without a word about it");
+	assert.equal(refused.status, 409, "never without a word about it");
 	assert.match(await refused.text(), /already exists/);
 
 	const stays = told(await app.post(`${path}/drop`));
 	assert.equal(stays.tell?.text, "Current picture kept");
 	assert.equal(activeCards(app.db)[0]?.candidateId, choices[0]);
-	await app.post("/studio/undo", { dropped: String(stays.tell?.undo?.dropped?.[0]) });
+	await app.undo(stays);
 	const replaced = told(await app.post(`/studio/candidates/${fresh}/approve`, { ...ONWARD, replace: "1" }));
 	assert.equal(replaced.tell?.text, "Picture of “manger” replaced");
 	assert.deepEqual(
 		activeCards(app.db).map(({ candidateId }) => candidateId),
 		[fresh],
 	);
-	const { added, removed } = replaced.tell?.undo ?? {};
-	await app.post("/studio/undo", { added: String(added?.[0]), removed: String(removed?.[0]) });
+	await app.undo(replaced);
 	assert.equal(activeCards(app.db)[0]?.candidateId, choices[0], "one click puts back the one it had");
 });
 
@@ -249,6 +248,30 @@ test("a photo lent to draw from is deleted once a picture is kept, or before if 
 	await app.post(`${car.path}/forget-photo`);
 	assert.equal(photos(), 0);
 	assert.doesNotMatch((await app.get(car.path)).text, /Delete now/);
+});
+
+test("a card that got that name meanwhile is the one to replace, and what was chosen waits again if it comes back", async () => {
+	const app = start();
+	const { path, choices } = await choicesOf(app, "train");
+	await app.post("/studio/upload/card", { label: "locomotive", picture: new Blob([jpeg()]) });
+	const [engine] = activeCards(app.db);
+	await app.post(`/studio/cards/${engine?.id}/name`, { label: "le train" });
+	const { text } = await app.get(path);
+	assert.match(
+		text,
+		new RegExp(`Current picture.*/studio/pictures/${engine?.pictureId}".*Replace with this picture`, "s"),
+	);
+	const blind = await app.post(`/studio/candidates/${choices[0]}/approve`, ONWARD);
+	assert.deepEqual([blind.status, await blind.text()], [409, "The card “le train” already exists."]);
+	const replaced = told(await app.post(`/studio/candidates/${choices[0]}/approve`, { ...ONWARD, replace: "1" }));
+	const [card, ...others] = activeCards(app.db);
+	assert.deepEqual([card?.label, card?.candidateId, others], ["le train", choices[0], []]);
+	assert.ok(card?.aliases.includes("locomotive"), "what led to it still does");
+	assert.equal(led(await app.undo(replaced)), path, "one chooses again where one did");
+	assert.deepEqual(
+		activeCards(app.db).map(({ id }) => id),
+		[engine?.id],
+	);
 });
 
 test("a picture nobody chose is found again among all of them, and goes on the card from there", async () => {

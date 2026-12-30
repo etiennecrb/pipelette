@@ -18,6 +18,8 @@ import {
 	renameCard,
 	restoreCard,
 	takeBackCard,
+	takeName,
+	takeOutCards,
 } from "../src/bank/bank.ts";
 import {
 	keepPicture,
@@ -27,7 +29,7 @@ import {
 	readPicture,
 	withoutMetadata,
 } from "../src/bank/pictures.ts";
-import { Refused } from "../src/bank/refused.ts";
+import { NameTaken } from "../src/bank/refused.ts";
 import { DEFAULT_SETTINGS } from "../src/bank/settings.ts";
 import { Database } from "../src/db/database.ts";
 import { starterConcepts, starterPicture } from "../src/recipe/recipes.ts";
@@ -103,13 +105,17 @@ test("a card just added is taken back as if nobody had added it, with the pictur
 	const db = new Database(":memory:");
 	const first = await card(db, "vélo", ["bicyclette"]);
 	const second = await card(db, "vélo", [], true);
-	const { pictureId } = takeBackCard(db, second);
+	const { pictureId } = takeBackCard(db, second, "fr");
 	assert.equal(cardOf(db, second), undefined);
 	assert.equal(pictureOf(db, pictureId), undefined, "nothing of the family's stays behind");
 	restoreCard(db, first, "fr");
 	assert.deepEqual(activeCards(db)[0]?.aliases, ["bicyclette", "vélo"]);
 	const later = Date.now() + 2 * 60 * 60 * 1000;
-	assert.throws(() => takeBackCard(db, first, later), refusal("gone"), "a card that has been there a while stays");
+	assert.throws(
+		() => takeBackCard(db, first, "fr", later),
+		refusal("gone"),
+		"a card that has been there a while stays",
+	);
 });
 
 test("the words last given to a concept are those its next card answers to", async () => {
@@ -130,35 +136,113 @@ test("the words last given to a concept are those its next card answers to", asy
 	assert.deepEqual(conceptOf(db, conceptId)?.aliases.toSorted(), ["dodo", "dormir"]);
 });
 
-test("one word leads to one card: a second is refused with the name of the first", async () => {
+test("a card has its own name even when another had it among its words, and leaves the others where they are", async () => {
 	const db = new Database(":memory:");
-	await card(db, "dormir", ["au lit"]);
+	const train = await card(db, "prendre le train", ["le train", "la gare"]);
+	const station = await card(db, "la gare", ["prendre le train", "le quai"]);
+	assert.deepEqual(cardOf(db, station)?.aliases, ["la gare", "le quai"], "nobody is asked anything");
+	assert.deepEqual(cardOf(db, train)?.aliases, ["le train", "prendre le train"]);
+	const again = await card(db, "prendre le train", [], true);
+	assert.deepEqual(cardOf(db, again)?.aliases, ["le train", "prendre le train"], "nor does its next picture take it");
+	archiveCard(db, station);
+	const other = await card(db, "le quai", ["la gare"]);
+	restoreCard(db, station, "fr");
+	assert.deepEqual(cardOf(db, station)?.aliases, ["la gare"], "a card put back finds what is still its own");
+	assert.deepEqual(cardOf(db, other)?.aliases, ["le quai"]);
+});
+
+test("a card that goes gives its name back to the one that had it among its words", async () => {
+	const db = new Database(":memory:");
+	const watch = await card(db, "regarder la télé", ["télé", "le dessin animé"]);
+	const words = (id = watch) => cardOf(db, id)?.aliases;
+	const [had, left] = [words(), ["le dessin animé", "regarder la télé"]];
+	takeBackCard(db, await card(db, "la télé"), "fr");
+	assert.deepEqual(words(), had, "as if nobody had added it");
+	const tv = await card(db, "la télé");
+	assert.deepEqual(words(), left);
+	takeOutCards(db, [tv], "fr");
+	assert.deepEqual(words(), had);
+	restoreCard(db, tv, "fr");
+	assert.deepEqual([words(), words(tv)], [left, ["la télé"]]);
+	takeOutCards(db, [tv], "fr");
+	const film = await card(db, "regarder un film");
+	changeAliases(db, film, ["télé"], "fr", { mine: true });
+	assert.deepEqual([words(), words(film)], [left, ["regarder un film", "télé"]]);
+	takeBackCard(db, await card(db, "la télé"), "fr");
+	assert.deepEqual([words(), words(film)], [left, ["regarder un film", "télé"]], "a person had moved it");
+});
+
+test("one word leads to one card: a person who gives it to another moves it, unless it is the name of the first", async () => {
+	const db = new Database(":memory:");
+	const sleep = await card(db, "dormir", ["au lit", "dors"]);
 	const other = await card(db, "lire", ["lis"]);
-	assert.throws(
-		() => changeAliases(db, other, ["lis", "Au  LIT"], "fr"),
-		(error: unknown) => error instanceof Refused && error.text === "aliasTaken" && error.values.label === "dormir",
-	);
-	assert.deepEqual(cardOf(db, other)?.aliases, ["lire", "lis"], "nothing changed");
-	changeAliases(db, other, ["lis un livre"], "fr");
+	assert.deepEqual(changeAliases(db, other, ["lis", "Au  LIT"], "fr"), [], "words found are only those that are free");
+	assert.deepEqual(cardOf(db, other)?.aliases, ["lire", "lis"]);
+	assert.deepEqual(changeAliases(db, other, ["lis", "Au  LIT"], "fr", { mine: true }), [
+		{ word: "Au LIT", label: "dormir" },
+	]);
+	assert.deepEqual(cardOf(db, other)?.aliases, ["Au LIT", "lire", "lis"]);
+	assert.deepEqual(cardOf(db, sleep)?.aliases, ["dormir", "dors"]);
+	assert.throws(() => changeAliases(db, other, ["Dormir"], "fr", { mine: true }), refusal("alreadyInBank"));
+	assert.deepEqual(cardOf(db, other)?.aliases, ["Au LIT", "lire", "lis"], "nothing changed");
+	changeAliases(db, other, ["lis un livre"], "fr", { mine: true });
 	assert.deepEqual(cardOf(db, other)?.aliases, ["lire", "lis un livre"], "its own label stays");
 });
 
-test("a card given another word answers to it and to what was said before, and takes no other card's word", async () => {
+test("a card given another word answers to it and to what was said before", async () => {
 	const db = new Database(":memory:");
 	const id = await card(db, "vélo", ["bicyclette"]);
-	await card(db, "lire", ["lis"]);
+	const read = await card(db, "lire", ["lis"]);
 	const conceptId = cardOf(db, id)?.conceptId ?? assert.fail();
 	renameCard(db, id, " Trottinette ", "fr");
 	const renamed = cardOf(db, id);
 	assert.equal(renamed?.label, "Trottinette");
 	assert.deepEqual(renamed?.aliases, ["Trottinette", "bicyclette", "vélo"]);
-	assert.equal(findConcept(db, "vélo", "fr")?.id, conceptId, "a habit goes on working");
-	assert.throws(() => renameCard(db, id, "lis", "fr"), refusal("aliasTaken"));
+	assert.equal(findConcept(db, "la trottinette", "fr")?.id, conceptId);
+	assert.equal(findConcept(db, "vélo", "fr"), undefined, "one may make a card of that name again");
 	assert.throws(() => renameCard(db, id, "Lire", "fr"), refusal("alreadyInBank"));
 	assert.throws(() => renameCard(db, id, " ? ", "fr"), refusal("labelMissing"));
 	assert.equal(cardOf(db, id)?.label, "Trottinette", "nothing changed");
+	renameCard(db, id, "lis", "fr");
+	assert.deepEqual(cardOf(db, id)?.aliases, ["Trottinette", "bicyclette", "lis", "vélo"]);
+	assert.deepEqual(cardOf(db, read)?.aliases, ["lire"], "a name is the word of one card, and leaves any other");
 	archiveCard(db, id);
 	assert.throws(() => renameCard(db, id, "patinette", "fr"), refusal("gone"));
+});
+
+test("a card given the name of another takes its place once a person says so, and both come back", async () => {
+	const db = new Database(":memory:");
+	const station = await card(db, "la gare", ["le quai"]);
+	const train = await card(db, "prendre le train", ["le train"]);
+	const { pictureId } = cardOf(db, station) ?? assert.fail();
+	assert.throws(() => renameCard(db, station, "Prendre le train", "fr"), NameTaken);
+	assert.throws(() => takeName(db, station, "le train", BY, "fr"), refusal("gone"), "it is no name");
+	const { added, removed } = takeName(db, station, "Prendre le train", BY, "fr");
+	assert.deepEqual(removed, [station, train]);
+	const [left, ...others] = activeCards(db);
+	assert.deepEqual(others, [], "one card is left of the two");
+	assert.deepEqual([left?.id, left?.label, left?.pictureId], [added, "prendre le train", pictureId]);
+	assert.deepEqual(left?.aliases, ["la gare", "le quai", "le train", "prendre le train"], "a habit goes on working");
+	takeBackCard(db, added, "fr");
+	for (const id of removed) {
+		restoreCard(db, id, "fr");
+	}
+	assert.deepEqual(
+		activeCards(db).map(({ id, aliases }) => ({ id, aliases })),
+		[
+			{ id: station, aliases: ["la gare", "le quai"] },
+			{ id: train, aliases: ["le train", "prendre le train"] },
+		],
+		"each has its own words again",
+	);
+	const words = (id: number) => conceptOf(db, cardOf(db, id)?.conceptId ?? 0)?.aliases.toSorted();
+	assert.deepEqual(
+		[words(station), words(train)],
+		[
+			["la gare", "le quai"],
+			["le train", "prendre le train"],
+		],
+	);
 });
 
 test("a word that was tried and never became a card is free for another one", async () => {

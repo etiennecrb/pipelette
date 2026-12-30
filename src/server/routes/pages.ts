@@ -18,7 +18,7 @@ import { type Slot, slotsOf } from "../../generate/slots.ts";
 import { currentRecipe, type Recipe, starterConcepts } from "../../recipe/recipes.ts";
 import { keptFrom, sceneRead, shownIn } from "../../recipe/wording.ts";
 import type { Language } from "../../shared/language.ts";
-import { compared } from "../../shared/speech/index.ts";
+import { comparedName } from "../../shared/speech/index.ts";
 import type { Shown } from "../../ui/picture.tsx";
 import type { Frame } from "../../ui/studio/layout.tsx";
 import type { BatchView, Idea } from "../../ui/studio/review.tsx";
@@ -126,8 +126,8 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		const language = spoken(c);
 		const cards = [...active, ...cardsTakenOut(db)];
 		const words = [...cards.flatMap(({ aliases }) => aliases), ...toReview(db).map(({ label }) => label)];
-		const had = new Set(words.map((word) => compared(word, language)));
-		const left = starterConcepts(language).filter(({ label }) => !had.has(compared(label, language)));
+		const had = new Set(words.map((word) => comparedName(word, language)));
+		const left = starterConcepts(language).filter(({ label }) => !had.has(comparedName(label, language)));
 		const fits = new Set(left.filter((concept) => starterFits(db, concept, language)));
 		return {
 			ready: left.filter((concept) => fits.has(concept)),

@@ -866,7 +866,7 @@ test("a choice is taken back at once: the card goes, and the pictures wait again
 	const id = harness.order({ label: "manger", by: BY });
 	await harness.settled(id);
 	const [first] = candidatesOf(db, id);
-	takeBack(db, approve(db, first?.id ?? 0, { by: BY, replace: false }, "fr"));
+	takeBack(db, approve(db, first?.id ?? 0, { by: BY, replace: false }, "fr").cardId, "fr");
 	assert.deepEqual(activeCards(db), []);
 	assert.equal(candidateOf(db, first?.id ?? 0)?.decision, null);
 	assert.deepEqual(toReview(db), [{ id: 1, label: "manger", drawing: false }]);
