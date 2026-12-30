@@ -1,16 +1,17 @@
 // Whom of the family a picture shows with the child, and where it happens: what a person chose, what the words name, and
 // whose turn it is. The studio offers what may be chosen, and the harness puts it in the scenes, by the same rules.
 
-import { Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
+import type { Text } from "../i18n.ts";
 import { isAboutSwimming, neverWithAChild, takesClothesOff } from "../recipe/decency.ts";
 import { meantBy } from "../recipe/kin.ts";
-import { hasPlace, keepPlace, knownPlace, knownPlaces, type Place, placeIn, withPlace } from "../recipe/places.ts";
+import { hasPlace, keepPlace, knownPlace, knownPlaces, type Place, withPlace } from "../recipe/places.ts";
 import { type Cast, relativesIn, type Scene, withCast, withRelatives } from "../recipe/prompt.ts";
 import { currentRecipe, ROLES, type Role } from "../recipe/recipes.ts";
 import { askedOf, type Wording, withSentence } from "../recipe/wording.ts";
-import { comparedName, type SpokenLanguage } from "../shared/speech/index.ts";
+import { comparedName, isCalled, type SpokenLanguage } from "../shared/speech/index.ts";
 import type { Company } from "./batches.ts";
+import { placeOfScene } from "./likeness.ts";
 
 /** The people of the family who must be in a picture, by their numbers in the recipe. */
 export type People = { [role in Role]: readonly number[] };
@@ -35,14 +36,13 @@ export const OWN_PLACE: Wording = {
 
 const isBare = ({ name, description }: Place) => neverWithAChild(`${name}, ${description}`);
 
-/** Refuses `place` for a picture of `label` with `people` in it, as those there are never drawn in one. */
-export function drawableIn(place: Place, label: string, people: People): void {
+/** Why a picture of `label` with `people` in it is never drawn in `place`, or `undefined` when it may be. */
+export function refusedIn(place: Place, label: string, people: People): Text | undefined {
 	if (isBare(place) && !neverWithAChild(label)) {
-		throw new Refused("placeWithoutChild");
+		return "placeWithoutChild";
 	}
-	if (isAboutSwimming(`${place.name}, ${place.description}`) && ROLES.some((role) => people[role].length > 0)) {
-		throw new Refused("placeWithoutOthers");
-	}
+	const isWithOthers = ROLES.some((role) => people[role].length > 0);
+	return isWithOthers && isAboutSwimming(`${place.name}, ${place.description}`) ? "placeWithoutOthers" : undefined;
 }
 
 /** Who and where there is to choose from, for one card. */
@@ -51,6 +51,8 @@ export type Choices = {
 	people: readonly { role: Role; id: number; name: string; named: boolean }[];
 	/** The places, by their names. */
 	places: readonly string[];
+	/** What is chosen already. */
+	chosen: Company;
 };
 
 /**
@@ -87,6 +89,7 @@ export function choicesFrom(
 			places: known.some((place) => place.normal === normal)
 				? []
 				: known.filter((place) => place.bare === bare).map(({ name }) => name),
+			chosen: company,
 		};
 	};
 }
@@ -130,9 +133,16 @@ export const peopleFor = (db: Database, label: string, company: Company): People
 	takesClothesOff(label) ? NOBODY : everyoneIn(db, askedOf(db, label), company);
 
 /** Whether a scene that is there already has everyone asked for, and no one more, in the place asked for. */
-export function suits(db: Database, { text }: Scene, people: People, place: Place | undefined): boolean {
+export function suits(
+	db: Database,
+	language: SpokenLanguage,
+	{ text }: Scene,
+	{ people, place }: { people: People; place: Place | undefined },
+): boolean {
 	const isTheirs = (role: Role) => people[role].length === 0 || relativesIn(role, text).length === people[role].length;
-	return ROLES.every(isTheirs) && (place === undefined || placeIn(db, text)?.name === place.name);
+	const there = placeOfScene(db, text, language);
+	const isThere = place === undefined || (there !== undefined && isCalled(there.name, language)(place.name));
+	return ROLES.every(isTheirs) && isThere;
 }
 
 /** Whether a person chose who is with the child in a picture of `label`: a scene without the child has nowhere for them. */

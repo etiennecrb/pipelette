@@ -256,6 +256,7 @@
     "aliases": ["nager", "nage", "nages", "aller nager"],
     "scene": "The child sits on the tiled edge of a swimming pool, seen from a three-quarter angle, in {their} {top} and {shoes}, with only {their} feet in the clear blue water, making a small splash. Both hands hold a yellow foam board on {their} lap. A metal ladder goes down into the water beside the child.",
     "shown": "L’enfant est assis au bord carrelé d’une piscine, vu de trois quarts, en {top} et {shoes}, avec seulement les pieds dans l’eau bleue et claire, et fait une petite éclaboussure. Ses deux mains tiennent une planche en mousse jaune sur ses genoux. Une échelle en métal descend dans l’eau à côté.",
+    "at": "piscine",
     "picture": "swimming.jpg"
   },
   {
@@ -281,6 +282,7 @@
     ],
     "scene": "In a bakery with shelves of bread behind a wooden counter, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, stands in front and holds a baguette in a paper bag against {their} chest with both hands. {Adult} stands right behind the child, one hand on the child's shoulder, and gives a coin to the baker, a man with short black hair, a white shirt and a blue apron, who is behind the counter.",
     "shown": "Dans une boulangerie avec des étagères de pains derrière un comptoir en bois, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, est devant et tient une baguette dans un sac en papier contre sa poitrine avec les deux mains. {Adult} est juste derrière, une main sur l’épaule de l’enfant, et donne une pièce au boulanger, un homme aux cheveux noirs et courts, en chemise blanche et tablier bleu, qui est derrière le comptoir.",
+    "at": "boulangerie",
     "picture": "buying-bread.jpg",
     "adult": 2
   },
@@ -291,6 +293,7 @@
     "aliases": ["choisir un gâteau", "choisis un gâteau", "choisir ton gâteau", "choisis ton gâteau"],
     "scene": "In a bakery, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, stands in front of a curved glass counter full of cakes and points at a round chocolate cake with one hand, the other hand on the edge of the counter. {Adult} stands right behind the child, one hand on the child's shoulder, and looks at the same cake.",
     "shown": "Dans une boulangerie, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, est devant une vitrine arrondie remplie de gâteaux et montre du doigt un gâteau au chocolat tout rond, l’autre main sur le bord de la vitrine. {Adult} est juste derrière, une main sur l’épaule de l’enfant, et regarde le même gâteau.",
+    "at": "boulangerie",
     "picture": "choosing-a-cake.jpg",
     "adult": 1
   },
@@ -301,6 +304,7 @@
     "aliases": ["dire merci à la boulangère", "dis merci à la boulangère", "merci à la boulangère"],
     "scene": "In a bakery, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, holds a baguette in a paper bag with both hands and looks up, smiling, at the baker, a woman with short black hair, a light blue jumper and a white apron, who leans over the wooden counter and smiles back. {Adult} stands right behind the child, one hand on the child's shoulder.",
     "shown": "Dans une boulangerie, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, tient une baguette dans un sac en papier avec les deux mains et lève les yeux en souriant vers la boulangère, une femme aux cheveux noirs et courts, en pull bleu clair et tablier blanc, penchée sur le comptoir en bois, qui lui sourit aussi. {Adult} est juste derrière, une main sur l’épaule de l’enfant.",
+    "at": "boulangerie",
     "picture": "thanking-the-baker.jpg",
     "adult": 2
   },
@@ -328,6 +332,7 @@
     "aliases": ["choisir un livre", "choisis un livre", "choisir ton livre", "choisis ton livre", "emprunter un livre"],
     "scene": "In a library, seen from a three-quarter angle, the child, in {their} {top}, {bottom} and {shoes}, takes a large book with a plain light blue cover from a tall wooden shelf full of books, with both hands. {Adult} stands right beside the child, one hand on the shelf, and looks at the book. Nothing is written on the books.",
     "shown": "Dans une bibliothèque, vue de trois quarts, l’enfant, en {top}, {bottom} et {shoes}, prend avec les deux mains un grand livre à la couverture bleu clair tout unie, sur une haute étagère en bois pleine de livres. {Adult} est juste à côté, une main sur l’étagère, et regarde le livre. Rien n’est écrit sur les livres.",
+    "at": "bibliothèque",
     "picture": "choosing-a-book.jpg",
     "adult": 1
   },
@@ -338,6 +343,7 @@
     "aliases": ["donner à manger aux poules", "donne à manger aux poules", "nourrir les poules"],
     "scene": "On the grass of a farm, seen from a three-quarter angle, with a red wooden barn and a white fence far behind, the child, in {their} {top}, {bottom} and {shoes}, tips a small metal bucket of grain with both hands into a yellow bowl on the ground, where three white and brown hens eat. {Adult} stands right behind the child, one hand on the child's back.",
     "shown": "Sur l’herbe d’une ferme, vue de trois quarts, avec une grange en bois rouge et une clôture blanche au loin, l’enfant, en {top}, {bottom} et {shoes}, verse avec les deux mains un petit seau de grain en métal dans une bassine jaune posée par terre, où trois poules blanches et brunes mangent. {Adult} est juste derrière, une main dans le dos de l’enfant.",
+    "at": "la ferme",
     "picture": "feeding-hens.jpg",
     "adult": 1
   },
@@ -348,6 +354,7 @@
     "aliases": ["caresser le lapin", "caresse le lapin", "caresser un lapin"],
     "scene": "On the grass of a farm, seen from the front, with a red wooden barn and a white fence far behind, the child, in {their} {top}, {bottom} and {shoes}, sits cross-legged and strokes the back of a small light grey rabbit with one hand, the other hand on {their} knee. {Adult} kneels right beside the child and holds the rabbit gently with one hand, the other hand on the child's back.",
     "shown": "Sur l’herbe d’une ferme, vue de face, avec une grange en bois rouge et une clôture blanche au loin, l’enfant, en {top}, {bottom} et {shoes}, est assis en tailleur et caresse d’une main le dos d’un petit lapin gris clair, l’autre main sur le genou. {Adult} est à genoux juste à côté et tient doucement le lapin d’une main, l’autre main dans le dos de l’enfant.",
+    "at": "la ferme",
     "picture": "stroking-a-rabbit.jpg",
     "adult": 1
   },
@@ -358,6 +365,7 @@
     "aliases": ["regarder les vaches", "regarde les vaches", "voir les vaches"],
     "scene": "At a farm, seen from a three-quarter angle, with a red wooden barn far behind, the child, in {their} {top}, {bottom} and {shoes}, stands at a white wooden fence, both hands on it, and looks at a black and white cow and a brown cow, close on the other side. {Adult} stands right beside the child, one hand on the child's back, and looks at the cows too.",
     "shown": "Dans une ferme, vue de trois quarts, avec une grange en bois rouge au loin, l’enfant, en {top}, {bottom} et {shoes}, est debout devant une clôture en bois blanc, les deux mains dessus, et regarde une vache noire et blanche et une vache brune, tout près de l’autre côté. {Adult} est juste à côté, une main dans le dos de l’enfant, et regarde les vaches aussi.",
+    "at": "la ferme",
     "picture": "watching-cows.jpg",
     "adult": 2
   },

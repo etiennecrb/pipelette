@@ -36,7 +36,7 @@ function fitting(label: string): string {
 	const line = onOneLine(label);
 	return line.length <= LABEL_MAX ? line : line.slice(0, line.lastIndexOf(" ", LABEL_MAX) + 1 || LABEL_MAX).trim();
 }
-const checked = ({ said, label, scene, company = {}, anew = false }: Asked): Asked => ({
+const checked = ({ said, label, scene, company, anew = false }: Asked): Asked => ({
 	company,
 	anew,
 	said: onOneLine(said),
@@ -126,11 +126,15 @@ export function addRoutes(
 				: redrawn;
 		}
 
-		/** What is drawn for `line`, for a card or a word there is when it is one of `its`, or why it is not. */
+		/**
+		 * What is drawn for `line`, for a card or a word there is when it is one of `its`, or why it is not. That one's other
+		 * pictures are as it is, until a person says otherwise.
+		 */
 		function drawn(line: Asked, its: Pick<Wanted, "name" | "card" | "conceptId"> = {}): Wanted {
-			const asked = { label: line.label, wish: line.scene, company: line.company };
+			const company = line.company ?? (its.conceptId === undefined ? {} : harness.companyOf(its.conceptId));
+			const asked = { label: line.label, wish: line.scene, company };
 			const why = harness.refusal({ ...asked, conceptId: its.conceptId });
-			const mine = { ...line, ...its, choices: choicesFor(asked) };
+			const mine = { ...line, ...its, company, choices: choicesFor(asked) };
 			const again = its.conceptId === undefined ? harness.ideas : harness.moreFor(its.conceptId);
 			return why === undefined
 				? { ...mine, fate: "drawn", pictures: line.scene === undefined ? again : 1 }
@@ -213,7 +217,10 @@ export function addRoutes(
 	async function askedIn(c: Context, form: Record<string, unknown>): Promise<List> {
 		const [text, before, aloud] = [field(form, "text"), field(form, "read"), field(form, "spoken")];
 		const draw = field(form, "draw");
-		const rows = rowsIn(form).map((row, at) => (String(at) === draw ? { ...row, anew: true } : row));
+		// Whom and where was not asked for a card there is.
+		const rows = rowsIn(form).map((row, at) =>
+			String(at) === draw ? { ...row, anew: true, company: undefined } : row,
+		);
 		const drop = field(form, "drop");
 		if (drop !== "") {
 			const left = rows.filter((_, at) => String(at) !== drop);
@@ -259,13 +266,20 @@ export function addRoutes(
 		const done: Wanted[] = [];
 		let refused: Refused | undefined;
 		const drawn = (batchId: number) => drawing.push(batchOf(db, batchId)?.conceptId ?? 0);
+		/** Draws a new card, or one more for a word there is, from what they describe or from other ideas. */
+		function draw({ label, scene, company, conceptId }: Wanted): number {
+			if (conceptId === undefined) {
+				return harness.order({ label, by, wish: scene, company });
+			}
+			return scene === undefined
+				? harness.retry(conceptId, by, company)
+				: harness.imagine(conceptId, by, scene, company);
+		}
 		for (const line of lines) {
-			const { fate, label, scene, company, conceptId, card, starter } = line;
+			const { fate, card, starter } = line;
 			try {
-				if (fate === "drawn" && scene === undefined && conceptId !== undefined) {
-					drawn(harness.retry(conceptId, by, companyKept(company ?? {}) === null ? undefined : company));
-				} else if (fate === "drawn") {
-					drawn(harness.order({ label, by, wish: scene, conceptId, company }));
+				if (fate === "drawn") {
+					drawn(draw(line));
 				} else if (fate === "redrawn" && starter !== undefined) {
 					drawn(harness.restage(keepConcept(db, starter, spoken(c)).id, by));
 				} else if (fate === "added" && starter !== undefined) {

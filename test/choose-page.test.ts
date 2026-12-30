@@ -156,6 +156,29 @@ test("one describes a picture in words, or only says who is in it and where, for
 	}
 });
 
+test("one who describes a picture finds its people and its place chosen already, and may let go of them", async () => {
+	const app = start();
+	const company = { adult: [2], sibling: [1], place: "école" };
+	const { path, candidates, conceptId } = await app.make("dessiner", { company });
+	const chosen = async (page: string) => {
+		const [, form = ""] = /<dialog id="wish"(.*?)<\/dialog>/s.exec((await app.get(page)).text) ?? [];
+		const people = [...form.matchAll(/name="(adult|sibling)" value="(\d)" checked/g)].map(([, ...one]) =>
+			one.join(" "),
+		);
+		return [...people, /<option value="([^"]+)" selected/.exec(form)?.[1]];
+	};
+	const both = ["adult 2", "sibling 1", "école"];
+	assert.deepEqual(await chosen(path), both, "among the pictures one chooses from");
+	await app.post(`/studio/candidates/${candidates[0]?.id}/approve`);
+	assert.deepEqual(await chosen(`/studio/cards/${activeCards(app.db)[0]?.id}`), both, "and on the card");
+	assert.ok((await app.post(`${path}/imagine`, { wish: "the child draws a cat", place: "" })).status < 400);
+	await app.harness.idle();
+	assert.deepEqual(batchesOf(app.db, conceptId)[0]?.company, {}, "what one sees is what is asked for");
+	assert.ok((await app.post(`${path}/retry`)).status < 400);
+	await app.harness.idle();
+	assert.deepEqual(batchesOf(app.db, conceptId)[0]?.company, company, "other ideas have those of the card");
+});
+
 test("a place is there for each picture to come, and the page asks again only until they are", async () => {
 	const app = start();
 	const { path } = await app.make("jouer");

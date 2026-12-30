@@ -275,6 +275,8 @@ export type StarterConcept = {
 	/** What the place of the scene looks like, for the other scenes that happen there. */
 	place?: string;
 	placeShown?: string;
+	/** The concept of the list that is the place where this scene happens, which it describes in full all the same. */
+	at?: string;
 	/** What it said before, which a bank from then still has, with the picture drawn from it. */
 	former?: Pick<StarterConcept, "scene" | "shown" | "place" | "placeShown">[];
 	picture?: string;

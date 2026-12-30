@@ -1,7 +1,7 @@
 // What the studio's routes share: what every page is drawn with, and what a page shows of the pictures being made.
 
 import { createHash } from "node:crypto";
-import { activeCards, type Card, type Crop, cardsTakenOut } from "../../bank/bank.ts";
+import { activeCards, type Card, type Concept, type Crop, cardsTakenOut } from "../../bank/bank.ts";
 import { Refused } from "../../bank/refused.ts";
 import {
 	type Batch,
@@ -13,6 +13,7 @@ import {
 	toChoose,
 	toReview,
 } from "../../generate/batches.ts";
+import { type Choices, choicesFrom } from "../../generate/company.ts";
 import { starterFits } from "../../generate/likeness.ts";
 import { type Slot, slotsOf } from "../../generate/slots.ts";
 import { currentRecipe, type Recipe, starterConcepts } from "../../recipe/recipes.ts";
@@ -138,11 +139,18 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		};
 	}
 
-	/** Whom a form chose to be with the child, and where. `at` tells the fields of one card of a list from the others'. */
+	/** Whom and where new pictures of a concept may show, as its last ones do until a person says otherwise. */
+	const choicesOf = (c: Context, { id, label }: Pick<Concept, "id" | "label">): Choices =>
+		choicesFrom(db, spoken(c))({ label, company: harness.companyOf(id) });
+
+	/**
+	 * Whom a form chose to be with the child, and where, when it asks: the picture of a place is of that place. `at` tells
+	 * the fields of one card of a list from the others'.
+	 */
 	const companyIn = (form: Record<string, unknown>, at = ""): Company => ({
 		adult: idsOf(form, `adult${at}`),
 		sibling: idsOf(form, `sibling${at}`),
-		place: field(form, `place${at}`),
+		...(form[`place${at}`] !== undefined && { place: field(form, `place${at}`) }),
 	});
 
 	return {
@@ -157,6 +165,7 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 		isStarted,
 		recipeNow,
 		starterView,
+		choicesOf,
 		companyIn,
 	};
 }

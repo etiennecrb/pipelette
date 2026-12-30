@@ -989,6 +989,28 @@ test("another child of the family is there when the words name them or a person 
 	assert.doesNotMatch(draw.asked.map(({ prompt }) => prompt).join(), /Grand frère|Bébé/);
 });
 
+test("a scene written again for a fault stays in its place, even when its writer leaves the place out", async () => {
+	const place = { name: "salon", description: "a living room, with a yellow sofa" };
+	const write = writer({ scene: "The child reads in {place}.", place });
+	write.provider.tighten = async () => ({
+		value: { scene: "The child holds one book.", shown: "L’enfant tient un livre." },
+		cost: 0,
+	});
+	const look = reviewer([checksBut("two_arms_two_hands")]);
+	const { db, harness } = bench({ images: images().provider, writer: write.provider, reviewer: look.provider });
+	const id = harness.order({ label: "lire", by: BY, wanted: 1 });
+	await harness.settled(id);
+	const again = candidatesOf(db, id).find(({ round }) => round === 2) ?? assert.fail();
+	assert.match(
+		again.prompt ?? "",
+		/The child holds one book\. The place is a living room, with a yellow sofa, wherever/,
+	);
+	assert.match(
+		sceneRead(db, "fr", sceneById(db, again.sceneId ?? 0)?.text ?? ""),
+		/^L’enfant tient un livre\. Le lieu/,
+	);
+});
+
 test("a place is described once, and is the same in every scene that happens there", async () => {
 	const [draw, write] = [images(), writer()];
 	const forest = { name: "forêt", description: "a forest, with tall green trees and a wide brown path" };

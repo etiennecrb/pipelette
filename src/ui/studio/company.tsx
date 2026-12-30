@@ -1,7 +1,6 @@
 // Whom of the family a picture shows with the child, and where it happens, as every form that asks for a picture offers
 // it. Nothing has to be chosen: the words of the card then decide, as they do for all the rest.
 
-import type { Company } from "../../generate/batches.ts";
 import type { Choices } from "../../generate/company.ts";
 import { t } from "../../i18n.ts";
 import type { Language } from "../../shared/language.ts";
@@ -9,13 +8,11 @@ import type { Language } from "../../shared/language.ts";
 /** `at` tells the fields of one card of a list from the others': see `companyIn`. */
 export function CompanyFields({
 	at = "",
-	choices: { people, places },
-	chosen = {},
+	choices: { people, places, chosen },
 	language,
 }: {
 	at?: string;
 	choices: Choices;
-	chosen?: Company | undefined;
 	language: Language;
 }) {
 	const id = (name: string) => `company-${name}${at}`;

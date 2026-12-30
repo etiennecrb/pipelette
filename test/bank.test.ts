@@ -357,7 +357,8 @@ test("the starter's concepts make a bank by themselves: no two share a word, and
 	const db = new Database(":memory:");
 	const concepts = starterConcepts("fr");
 	assert.ok(concepts.length >= 25);
-	for (const { label, kind, aliases, picture, crop } of concepts) {
+	for (const { label, kind, aliases, picture, crop, at } of concepts) {
+		assert.ok(at === undefined || concepts.some((one) => one.label === at && one.place !== undefined), label);
 		const { id } = keepConcept(db, { label, kind, aliases }, "fr");
 		const pictureId = keepPicture(db, "starter", starterPicture(picture ?? "sleeping.jpg"));
 		addCard(

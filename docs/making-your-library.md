@@ -25,7 +25,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 - **Adults** are in a picture when your words name them, such as "un câlin à papi", or when you choose them under **People**. When a scene needs an adult and you choose none, the app takes one of them, each in turn.
 - **Other children** are in a picture only when your words name them, or when you choose them. They are never at the pool, where your character is alone.
 - **The clothes** are chosen once, with the child: those of the day, the pyjamas, the coat, the hat, the gloves, and the colour of the suit for the pool. They are then the same in every picture. Let each colour carry one idea, as the ready child does: green to go outside, pink for the cold, purple for the night, orange for the water.
-- **A place** keeps its look from the first time a picture shows it. Change it on **Places**, or describe your own kitchen or your own park there before any picture is drawn. The app finds the place that suits your words, unless you choose one under **Place**.
+- **A place** keeps its look from the first time a picture shows it. Change it on **Places**, or describe your own kitchen or your own park there before any picture is drawn. The app finds the place that suits your words, unless you choose one under **Place**. Some of what comes with the app is in a place too: "boulangerie", "bibliothèque", "la ferme" or "piscine". Describe yours under that name, and it is drawn there from then on, with the picture you chose for it.
 
 **Replace the character** changes nothing until you have chosen the portrait of the new one. Those you had before stay at the bottom of **Family**, and you can go back to any of them.
 
@@ -76,8 +76,8 @@ A try that stopped, or that gave no picture, waits there too: open it to see why
 When none is right, the choices are under the pictures. What you ask for takes a while, so you go on with the next word, and it waits for you under **To review**.
 
 - **Edit a detail**, on one picture: say it in your own words, such as "remove the lamp", "the bowl is blue" or "they are inside, and look at the tables", or select what is wrong. The rest of the picture stays the same, and the one you had is kept.
-- **Create 3 new pictures**: other ideas of the same thing, unlike those you have seen. Without a writer, or with a photo, it is **Create a new picture**: the same scene once more.
-- **Describe a picture**: say what you have in mind, or only choose who is there and where, and one new picture is drawn from it. The names of your family are understood.
+- **Create 3 new pictures**: other ideas of the same thing, unlike those you have seen, with the same people and in the same place. Without a writer, or with a photo, it is **Create a new picture**: the same scene once more.
+- **Describe a picture**: say what you have in mind, or only choose who is there and where, and one new picture is drawn from it. The people and the place it has are chosen already: keep them or change them. The names of your family are understood.
 - **Discard the card**: you want none of them, and the word waits no more.
 
 To crop a picture, open its card once it is in the library: pinch or use the wheel to zoom, and drag it under the frame.
