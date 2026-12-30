@@ -567,10 +567,32 @@ async function bank() {
 	await page.getByText("2 cartes sélectionnées").waitFor();
 	await shoot("26-select");
 	await button("Imprimer").click();
-	await page.locator(".paper-card figcaption").first().waitFor();
-	assert.ok(await page.locator(".paper").evaluate((paper) => paper.checkVisibility({ opacityProperty: true })));
-	await page.screenshot({ path: join(OUT, "27-sheet.png"), fullPage: true });
-	assert.equal(Math.round((await page.locator(".paper-picture").first().boundingBox())?.width ?? 0), 302);
+	await sheets();
+}
+
+/** The sheets as they will come out, with the names of the cards or without. */
+async function sheets() {
+	const names = page.getByLabel("Afficher les noms");
+	const name = page.locator(".paper-name").first();
+	const picture = page.locator(".paper-picture").nth(1);
+	const place = await picture.boundingBox();
+	assert.ok(await name.isVisible());
+	assert.equal(Math.round(place.width), 302);
+	await shoot("27-sheet");
+	await names.uncheck();
+	assert.ok(!(await name.isVisible()));
+	assert.deepEqual(await picture.boundingBox(), place, "no picture moves");
+	await page.reload();
+	assert.ok(!(await names.isChecked()), "one has said that already");
+	await names.check();
+
+	// Nothing of the page around them comes out with the sheets.
+	await page.emulateMedia({ media: "print" });
+	assert.equal(await page.locator(".menu, .bank-row, .selection, .demo").filter({ visible: true }).count(), 0);
+	assert.equal((await page.locator(".paper").first().boundingBox()).y, 0);
+	await page.emulateMedia({ media: null });
+	const paper = await page.pdf({ preferCSSPageSize: true });
+	assert.equal(paper.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, 1);
 }
 
 /** The open card, which is `word`, alone on the whole screen: a touch leaves it there, and one goes back to the card. */

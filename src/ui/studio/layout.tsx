@@ -34,7 +34,7 @@ const SECTIONS = [
 /** The section a page is in. */
 export type At = "/studio" | "/studio/family" | "/studio/settings";
 
-export const STUDIO_SCRIPTS = ["/vendor/htmx.min.js", "/app/crop.js", "/app/studio.js"];
+const STUDIO_SCRIPTS = ["/vendor/htmx.min.js", "/app/crop.js", "/app/studio.js"];
 
 /** What the day has cost, against the most it may. */
 export const spentToday = ({ language, spent: { today, limit } }: Frame): string =>

@@ -223,8 +223,9 @@ test("several cards are taken out, printed or drawn again at once", async () => 
 	assert.deepEqual(tilesOf(page), ["boire", "dormir", "manger"]);
 	assert.match(page, /Select cards.*Done.*Select all/s);
 	const ids = [String(idOf("dormir")), String(idOf("manger"))];
-	const sheet = (await get(`/studio/print/sheet?word=1&card=${ids.join("&card=")}`)).text;
+	const sheet = (await get(`/studio/print/sheet?card=${ids.join("&card=")}`)).text;
 	assert.equal(sheet.match(/class="paper-card"/g)?.length, 2);
+	assert.match(sheet, /2 cards to print.*type="checkbox" checked[^>]*>Show the names.*>manger<.*Change the selection/s);
 
 	const out = await post("/studio/cards/archive", { card: ids });
 	assert.equal(out.headers.get("hx-redirect"), "/studio");
