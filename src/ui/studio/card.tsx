@@ -4,7 +4,7 @@
 import type { Child } from "hono/jsx";
 import { type Card, KINDS, LABEL_MAX } from "../../bank/bank.ts";
 import type { Choices } from "../../generate/company.ts";
-import { t } from "../../i18n.ts";
+import { counted, t } from "../../i18n.ts";
 import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { LiveCard } from "../live.tsx";
@@ -225,7 +225,7 @@ export function CardPanel({
 									<>
 										<button type="button" hx-post={`${concept}/retry`} hx-disabled-elt="this">
 											<Icon name="ideas" />
-											{t(language, more === 1 ? "drawAgain" : "drawMore", { count: more })}
+											{counted(language, "drawAgain", "drawMore", more)}
 										</button>
 										<button type="button" data-open="wish">
 											<Icon name="describe" />

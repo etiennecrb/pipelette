@@ -10,7 +10,7 @@ import type { Order } from "../src/generate/harness.ts";
 import { changePlace, places } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe } from "../src/recipe/recipes.ts";
 import { sceneRead } from "../src/recipe/wording.ts";
-import { BY, bench, drawOne, images, jpeg, writer } from "./fixtures.ts";
+import { BY, bench, drawOne, images, jpeg, refusal, writer } from "./fixtures.ts";
 
 const DAD = "un homme chauve à lunettes, pull marron, pantalon gris";
 const BROTHER = "un garçon de 8 ans aux cheveux roux, pull vert uni, jean bleu";
@@ -215,6 +215,21 @@ test("a picture happens where a person says, whatever place the writer thinks of
 	await harness.settled(id);
 	assert.equal(write.asked[0]?.place, undefined, "a place that is no longer there is not asked for");
 	assert.equal(batchOf(db, id)?.state, "done");
+});
+
+test("without a writer, other pictures are the same scene, with whom and where one asks for", async () => {
+	const { db, harness } = bench({ images: images().provider });
+	const drawn = async (id: number) => {
+		await harness.settled(id);
+		return candidatesOf(db, id).map(({ prompt }) => prompt ?? "");
+	};
+	const { conceptId, prompt: first } = await drawOne({ db, harness }, { label: "jouer" }, true);
+	assert.deepEqual(await drawn(harness.retry(conceptId, BY)), [first], "nobody was asked anything");
+	const [prompt = ""] = await drawn(harness.retry(conceptId, BY, { adult: [2], place: "parc" }));
+	assert.deepEqual(looks(prompt), [undefined, 1, undefined, undefined]);
+	assert.match(prompt, /The place is a playground in a park/);
+	const { conceptId: farm } = await drawOne({ db, harness }, { label: "la ferme" }, true);
+	assert.throws(() => harness.retry(farm, BY, { adult: [2] }), refusal("sceneNeeded"), "nobody is in that one");
 });
 
 test("nobody is drawn where a child never is, and the child is alone at the water", async () => {
