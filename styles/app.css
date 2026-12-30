@@ -946,7 +946,7 @@ input[type="range"].input {
 		@apply flex w-fit max-w-full overflow-hidden rounded-[0.625rem] border border-input bg-card;
 
 		& > * {
-			@apply flex min-h-11 flex-1 cursor-pointer items-center justify-center border-s border-input px-3.5 text-center text-[0.9375rem] leading-tight font-medium outline-none first:border-s-0 hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring has-focus-visible:ring-inset focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset;
+			@apply flex min-h-11 flex-1 cursor-pointer items-center justify-center border-s border-input px-3.5 text-center text-[0.9375rem] leading-tight font-medium outline-none first-of-type:border-s-0 hover:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring has-focus-visible:ring-inset focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset;
 		}
 		& > :is([aria-current], :has(:checked)) {
 			@apply bg-primary font-semibold text-white;
