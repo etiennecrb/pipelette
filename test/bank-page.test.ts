@@ -104,7 +104,7 @@ test("a search looks in everything, whatever the filter is, and leads to a new c
 	await post(`/studio/cards/${idOf("manger")}/archive`);
 	const found = async (query: string) => tilesOf((await get(`/studio?show=place&q=${encodeURIComponent(query)}`)).text);
 	assert.deepEqual(await found("DORMIR"), ["dormir"]);
-	assert.deepEqual(await found("boisson fraiche"), ["boire"], "by its other words, without the accents");
+	assert.deepEqual(await found("fraiche bois"), ["boire"], "by its other words, without the accents, in any order");
 	assert.deepEqual(await found("manger"), ["donner à manger aux poules", "manger"], "one that was taken out, once");
 	assert.match((await get("/studio?q=manger")).text, /Removed.*Restore/s);
 	assert.match((await get("/studio?q=lire")).text, /Suggestion.*lire une histoire/s);

@@ -13,7 +13,7 @@ import { type Match, Matcher } from "../../live/match.ts";
 import { Meaning } from "../../live/meaning.ts";
 import type { Unmatched } from "../../live/unmatched.ts";
 import { ProviderFailed, type Send } from "../../shared/request.ts";
-import { compared, type SpokenLanguage, speech } from "../../shared/speech/index.ts";
+import { compared, finder, type SpokenLanguage, speech } from "../../shared/speech/index.ts";
 import { LivePage, SearchResults, Stage } from "../../ui/live.tsx";
 import { type Env, idOf, page, sendPicture } from "../http.ts";
 
@@ -119,16 +119,11 @@ export function liveRoutes(app: Hono<Env>, services: LiveServices): void {
 	});
 
 	app.get("/live/search", (c) => {
-		const language = c.get("settings").spokenLanguage;
-		const query = compared(c.req.query("q") ?? "", language);
-		const found =
-			query === ""
-				? []
-				: activeCards(db).filter(({ aliases }) =>
-						aliases.some((alias) => ` ${compared(alias, language)}`.includes(` ${query}`)),
-					);
+		const query = c.req.query("q") ?? "";
+		const finds = finder(query, c.get("settings").spokenLanguage);
+		const found = activeCards(db).filter(({ aliases }) => finds(aliases));
 		c.header("Cache-Control", "no-store");
-		return query === ""
+		return query.trim() === ""
 			? c.body("")
 			: c.html(<SearchResults cards={found.slice(0, SEARCH_MAX)} language={c.get("language")} />);
 	});
