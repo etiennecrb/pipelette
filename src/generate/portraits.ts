@@ -31,8 +31,8 @@ export function placePicture(
 	if (place.pictureId !== null || (drawn !== undefined && isIt(drawn))) {
 		return place.pictureId ?? undefined;
 	}
-	return activeCards(db).find((card) => {
-		const origin = card.kind === "place" && isIt(card.label) ? originOf(db, card, language) : undefined;
+	return activeCards(db, "place").find((card) => {
+		const origin = isIt(card.label) ? originOf(db, card, language) : undefined;
 		if (origin === undefined || origin.scene.withCharacter) {
 			return false;
 		}

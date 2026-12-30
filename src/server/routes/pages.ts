@@ -74,9 +74,9 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 	});
 
 	/** The cards an address names, such as those to print, without those that have left the bank since. */
-	function cardsNamed(c: Context): Card[] {
+	function cardsNamed(c: Context, cards = activeCards(db)): Card[] {
 		const ids = new Set((c.req.queries("card") ?? []).map(idOf));
-		return activeCards(db).filter(({ id }) => ids.has(id));
+		return cards.filter(({ id }) => ids.has(id));
 	}
 
 	function shownPicture(id: number | null | undefined): Shown | undefined {
@@ -122,9 +122,9 @@ export function pagesOf({ db, harness, spending, providers }: Services) {
 	}
 
 	/** The concepts that come with the app and that nobody had yet: neither in the bank or out of it, nor being drawn. */
-	function starterView(c: Context): StarterView {
+	function starterView(c: Context, active = activeCards(db)): StarterView {
 		const language = spoken(c);
-		const cards = [...activeCards(db), ...cardsTakenOut(db)];
+		const cards = [...active, ...cardsTakenOut(db)];
 		const words = [...cards.flatMap(({ aliases }) => aliases), ...toReview(db).map(({ label }) => label)];
 		const had = new Set(words.map((word) => compared(word, language)));
 		const left = starterConcepts(language).filter(({ label }) => !had.has(compared(label, language)));

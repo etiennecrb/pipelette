@@ -78,7 +78,7 @@ export function addRoutes(
 		const waits = toReview(db).map((one) => ({ ...one, aliases: conceptOf(db, one.id)?.aliases ?? [] }));
 		const cards = activeCards(db);
 		const out = cardsTakenOut(db);
-		const { ready, redraw } = starterView(c);
+		const { ready, redraw } = starterView(c, cards);
 		const choicesFor = choicesFrom(db, spoken(c));
 		return lines.map((line): Wanted => {
 			// One says "la télé" for a card that is "regarder la télé", and that answers to both.
