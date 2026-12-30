@@ -618,7 +618,7 @@ async function sheets() {
 
 /** The open card, which is `word`, alone on the whole screen: a touch leaves it there, and one goes back to the card. */
 async function shownWhole(word) {
-	await page.locator("#panel [data-open=whole]").first().click();
+	await button("Montrer en grand").click();
 	await open.locator("figcaption", { hasText: word }).waitFor();
 	for (const viewport of Object.values(WIDTHS)) {
 		await page.setViewportSize(viewport);

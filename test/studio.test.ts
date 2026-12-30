@@ -295,9 +295,12 @@ test("an open card is shown to the child as large as the screen, and one that wa
 	const { get, post, db } = start({ adults: starterFamily("en") });
 	await post("/studio/starter", { label: ["dormir"] });
 	const [card] = activeCards(db);
-	const whole = async () =>
-		(await get(`/studio/cards/${card?.id}`)).text.match(/<dialog id="whole".*?<\/dialog>/s)?.[0];
+	const page = async () => (await get(`/studio/cards/${card?.id}`)).text;
+	const whole = async () => (await page()).match(/<dialog id="whole".*?<\/dialog>/s)?.[0];
 	assert.match((await whole()) ?? "", new RegExp(`/studio/pictures/${card?.pictureId}".*<figcaption>dormir<`, "s"));
+	const opens = (await page()).match(/<(\w+)[^>]* data-open="whole".*?<\/\1>/gs) ?? [];
+	assert.equal(opens.length, 1, "its picture is the button");
+	assert.match(opens[0] ?? "", new RegExp(`aria-label="Show full screen".*/studio/pictures/${card?.pictureId}"`, "s"));
 	// The word is under it only when the live display has it too.
 	await post("/studio/settings", { appName: "Pipelette", dailyLimit: "2", spokenLanguage: "fr" });
 	assert.equal(readSettings(db).showWord, false);

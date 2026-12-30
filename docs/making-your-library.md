@@ -100,7 +100,7 @@ On the page:
 
 - **Search** looks in everything at once: the cards, all the words that show them, the pictures that come with the app and the cards you removed. When nothing has the word, one click adds it.
 - **A click on a card** opens it beside the others: its name, its crop, its picture and its keywords. What you change is kept at once.
-- **Show full screen**, or a click on the picture of an open card, shows it alone on a white screen, as the child sees it on the live display. The arrow, Escape or the phone's Back closes it. A touch on the picture does not: a child points at what they see.
+- **A click on the picture of an open card** shows it alone on a white screen, as the child sees it on the live display. The arrow, Escape or the phone's Back closes it. A touch on the picture does not: a child points at what they see.
 - **Manage cards**, at the top, lets you select several cards at once, to have their pictures updated for your family of today, or to remove them from the library. **Print**, beside it or in the menu of a phone, is for [cards on paper](#cards-on-paper).
 - **Undo** shows for a few seconds after a card is added, removed or restored, or given another picture. A card you removed is kept with its words and its pictures, under **Removed**, for as long as you like.
 
