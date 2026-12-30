@@ -8,7 +8,7 @@ import { dollars, LANGUAGES, type Language, locale } from "../../shared/language
 import { SPOKEN_LANGUAGES } from "../../shared/speech/index.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView } from "../picture.tsx";
-import { Check, type Frame, Heading, Studio, spentToday, WordChips, Words } from "./layout.tsx";
+import { Check, FamilyTabs, type Frame, Heading, Studio, spentToday, WordChips, Words } from "./layout.tsx";
 
 /** The cards on A4, 8 cm each, six to a page, with the credit of those that need one. */
 export function PrintSheet({ frame, cards }: { frame: Frame; cards: readonly Card[] }) {
@@ -45,7 +45,7 @@ export function PrintSheet({ frame, cards }: { frame: Frame; cards: readonly Car
 				))}
 			</div>
 			<div class="selection">
-				<a class="btn" data-variant="outline" href={`/studio?select=1&${ids}`}>
+				<a class="btn" data-variant="outline" href={`/studio/print?${ids}`}>
 					{t(language, "printOther")}
 				</a>
 				<button class="btn" type="button" data-print>
@@ -107,14 +107,22 @@ export function SettingsPage({
 }) {
 	const { language, owner } = frame;
 	const disabled = !owner;
+	const title = t(language, "settings");
+	const text = owner ? undefined : t(language, "ownerOnly");
 	const sound = soundText(hearing, language);
 	const section = "grid gap-4";
 	const heading = "text-lg font-semibold";
 	const dayName = (day: string) =>
 		new Intl.DateTimeFormat(locale(language), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(day));
 	return (
-		<Studio frame={frame} title={t(language, "settings")} at="/studio/settings">
-			<Heading title={t(language, "settings")} text={owner ? undefined : t(language, "ownerOnly")} />
+		<Studio frame={frame} title={title} at="/studio/settings">
+			{/* A small screen has this page beside the family's, and a large one has it in the menu. */}
+			<div class="lg:hidden">
+				<Heading title={title} text={text} tabs={<FamilyTabs at="settings" language={language} />} />
+			</div>
+			<div class="max-lg:hidden">
+				<Heading title={title} text={text} />
+			</div>
 			<div class="grid max-w-2xl gap-10">
 				<form class="grid gap-10" hx-post="/studio/settings">
 					<section class={section}>

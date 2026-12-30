@@ -19,7 +19,7 @@ Give each the name the child uses. It stays on your machine. Then describe their
 
 ### Later
 
-**Family and places**, in the menu, has a page for each person and each place.
+**Family and places**, in the menu, has a page for each person and each place. On a phone it is **Family**, and the settings are beside it.
 
 - **A portrait for each person, and a picture for each place.** Press **Create 3 portraits**, or **Create 3 pictures** for a place, and choose one. It then goes with every request that shows them, so they keep the same face, the same clothes and the same furniture from one picture to the next. Without it, the app has only your words, and each picture may differ a little.
 - **Adults** are in a picture when your words name them, such as "un câlin à papi", or when you choose them under **People**. When a scene needs an adult and you choose none, the app takes one of them, each in turn.
@@ -101,7 +101,7 @@ On the page:
 - **Search** looks in everything at once: the cards, all the words that show them, the pictures that come with the app and the cards you removed. When nothing has the word, one click adds it.
 - **A click on a card** opens it beside the others: its name, its crop, its picture and its keywords. What you change is kept at once.
 - **Show full screen**, or a click on the picture of an open card, shows it alone on a white screen, as the child sees it on the live display. The arrow, Escape or the phone's Back closes it. A touch on the picture does not: a child points at what they see.
-- **Manage cards**, at the top, lets you select several cards at once, to print them, to have their pictures updated for your family of today, or to remove them from the library.
+- **Manage cards**, at the top, lets you select several cards at once, to have their pictures updated for your family of today, or to remove them from the library. **Print**, beside it or in the menu of a phone, is for [cards on paper](#cards-on-paper).
 - **Undo** shows for a few seconds after a card is added, removed or restored, or given another picture. A card you removed is kept with its words and its pictures, under **Removed**, for as long as you like.
 
 ## 5. Abstract words, and pictures of your own
@@ -142,4 +142,6 @@ What was said in front of the child without finding a card is proposed in **Add 
 - "On ne va pas à la piscine" shows nothing. When in doubt, the display changes nothing, and the line under the button says **No results**.
 - **Continuous listening** has to be allowed by the owner. It sends only the stretches with speech, shows that it is on, and stops after ten quiet minutes.
 
-**Manage cards**, in the library, lets you select cards, and **Print** then shows the A4 sheets as they will come out, with six cards of 8 cm on each, for the fridge, the bag or school. Untick **Show the names** for the pictures alone.
+### Cards on paper
+
+For the fridge, the bag or school. **Print** is at the top of the library, and in the menu of a phone. Select the cards you want, of any kind: a filter keeps those you have selected. **Show the preview** then shows the A4 sheets as they will come out, with six cards of 8 cm on each. Untick **Show the names** for the pictures alone.

@@ -9,7 +9,7 @@ import { type Language, locale } from "../../shared/language.ts";
 import { Icon } from "../icons.tsx";
 import { PictureView, type Shown } from "../picture.tsx";
 import { bankAddress } from "./bank.tsx";
-import { type At, CheckedForm, ConfirmDialog, type Frame, Heading, Notice, Studio, Tabs } from "./layout.tsx";
+import { type At, CheckedForm, ConfirmDialog, FamilyTabs, type Frame, Heading, Notice, Studio } from "./layout.tsx";
 import { ChildFields, PersonFields, PlaceFields } from "./people.tsx";
 import { type BatchView, NoPicture, Paused } from "./review.tsx";
 
@@ -253,19 +253,6 @@ export function FamilyPage({
 				)}
 			</div>
 		</Studio>
-	);
-}
-
-/** Who is in the pictures, and where they happen. */
-function FamilyTabs({ at, language }: { at: "family" | "places"; language: Language }) {
-	return (
-		<Tabs
-			label={t(language, "familyAndPlaces")}
-			tabs={[
-				{ href: "/studio/family", text: t(language, "family"), here: at === "family" },
-				{ href: "/studio/places", text: t(language, "places"), here: at === "places" },
-			]}
-		/>
 	);
 }
 

@@ -44,7 +44,7 @@ test("no page leaves a value out of what it says", async () => {
 	const { path } = await make("jouer");
 	const pages = [
 		...["/studio", "/studio?q=zzz", "/studio?select=1", "/studio?show=ready", "/studio?show=outdated", "/studio/new"],
-		`/studio/print/sheet?card=${activeCards(db)[0]?.id}`,
+		...["/studio/print", `/studio/print/sheet?card=${activeCards(db)[0]?.id}`],
 		...[path, `/studio/cards/${activeCards(db)[0]?.id}`, "/studio/history", "/studio/history/1", "/studio/settings"],
 		...["/studio/family", "/studio/family/child", "/studio/family/adults/1", "/studio/places", "/studio/places/new"],
 		...["/studio/start?step=pictures", "/studio/start?step=done", "/live", "/live/search?q=zzz", "/nowhere"],

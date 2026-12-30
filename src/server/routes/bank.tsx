@@ -31,6 +31,7 @@ import {
 	isEmpty,
 	isShow,
 	type Show,
+	type Task,
 	type Waiting,
 } from "../../ui/studio/bank.tsx";
 import { CardPanel, type CardWays } from "../../ui/studio/card.tsx";
@@ -103,13 +104,13 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 	}
 
 	/** What the bank shows for what is asked: a search looks in everything, whatever part of the page one is in. */
-	function bankOf(c: Context, waiting: readonly Waiting[], version: string): BankView {
+	function bankOf(c: Context, waiting: readonly Waiting[], version: string, task: Task | undefined): BankView {
 		const language = spoken(c);
 		const query = (c.req.query("q") ?? "").trim();
-		const select = c.req.query("select") === "1";
+		const ticks = task !== undefined;
 		const all = activeCards(db);
 		// Before there is any card, one comes to choose the first.
-		const asked = c.req.query("show") ?? (all.length === 0 && waiting.length > 0 && !select ? "waiting" : "all");
+		const asked = c.req.query("show") ?? (all.length === 0 && waiting.length > 0 && !ticks ? "waiting" : "all");
 		const show: Show = query === "" && isShow(asked) ? asked : "all";
 		const words = compared(query, language);
 		type Named = { label: string; aliases?: readonly string[] };
@@ -131,13 +132,13 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 					: card.kind === show || (show === "outdated" && outdated.has(card.id))),
 		);
 		// What was just added comes first, the latest before the others.
-		const latest = select ? [] : shown.filter(({ id }) => fresh.has(id)).sort((a, b) => b.id - a.id);
+		const latest = ticks ? [] : shown.filter(({ id }) => fresh.has(id)).sort((a, b) => b.id - a.id);
 		/** What of `some`, none of which is in the bank as it is, a search finds, or its own part of the page shows. */
 		const aside = <One extends Named>(one: "ready" | "out", some: readonly One[]) =>
-			!select && (query !== "" || show === one) ? some.filter(found) : [];
+			!ticks && (query !== "" || show === one) ? some.filter(found) : [];
 		return {
-			select,
-			ticked: new Set(select ? cardsNamed(c).map(({ id }) => id) : []),
+			task,
+			ticked: new Set(ticks ? cardsNamed(c).map(({ id }) => id) : []),
 			show,
 			query,
 			counts: {
@@ -152,7 +153,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 				out: out.length,
 			},
 			// The words of a card find the tile that shows it with its new pictures.
-			waiting: !select && (query !== "" || show === "waiting") ? waiting.filter((one) => found(one.card ?? one)) : [],
+			waiting: !ticks && (query !== "" || show === "waiting") ? waiting.filter((one) => found(one.card ?? one)) : [],
 			cards: [...latest, ...shown.filter((card) => !latest.includes(card))],
 			starter: {
 				...starter,
@@ -172,10 +173,13 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 	}
 
 	/**
-	 * The bank's page, with a `card` open beside it, or the dialog that adds some open over it with these `words`. While
-	 * something is drawn it asks whether anything changed.
+	 * The bank's page, with a `card` open beside it, or the dialog that adds some open over it with these `words`, or its
+	 * cards to tick for a `task`. While something is drawn it asks whether anything changed.
 	 */
-	function bankPage(c: Context, { card, words }: { card?: Card; words?: string } = {}): Response | Promise<Response> {
+	function bankPage(
+		c: Context,
+		{ card, words, task }: { card?: Card; words?: string; task?: Task } = {},
+	): Response | Promise<Response> {
 		const waiting = waitingFor(c);
 		const seen = waiting.map(({ id, drawing, slots }) => [
 			id,
@@ -189,7 +193,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		}
 		// A search, and what changes by itself, take the cards of the page and leave its dialogs.
 		const whole = c.req.header("hx-target") === undefined;
-		const view = bankOf(c, waiting, version);
+		const view = bankOf(c, waiting, version, task);
 		if (!whole && isEmpty(view)) {
 			// The page of an empty bank is another one, with no place for cards.
 			return reload(c);
@@ -202,7 +206,9 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		);
 	}
 
-	app.get("/studio", (c) => bankPage(c));
+	app.get("/studio", (c) => bankPage(c, c.req.query("select") === "1" ? { task: "manage" } : {}));
+
+	app.get("/studio/print", (c) => bankPage(c, { task: "print" }));
 
 	app.get("/studio/new", (c) => bankPage(c, { words: c.req.query("label") ?? "" }));
 

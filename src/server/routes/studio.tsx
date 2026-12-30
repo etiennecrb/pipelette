@@ -40,7 +40,6 @@ const HISTORY_FIRST = 30;
 const MOVED = {
 	"/studio/review": "/studio?show=waiting",
 	"/studio/starter": "/studio?show=ready",
-	"/studio/print": "/studio?select=1",
 	"/studio/family/pictures": "/studio?show=outdated",
 	"/studio/upload": "/studio/new",
 };
@@ -128,9 +127,7 @@ export function studioRoutes(
 
 	app.get("/studio/print/sheet", (c) => {
 		const cards = cardsNamed(c);
-		return cards.length === 0
-			? c.redirect("/studio?select=1")
-			: page(c, <PrintSheet frame={frameOf(c)} cards={cards} />);
+		return cards.length === 0 ? c.redirect("/studio/print") : page(c, <PrintSheet frame={frameOf(c)} cards={cards} />);
 	});
 
 	// The settings.
