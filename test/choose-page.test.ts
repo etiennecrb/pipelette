@@ -135,6 +135,8 @@ test("what is asked for there leads on as well, since it takes a while, and show
 	const nothing = await app.post(`${path}/imagine`, { wish: " ", place: "" });
 	assert.equal(nothing.status, 422);
 	assert.match(await nothing.text(), /Add a description/);
+	// The demonstration's reviewer flags a picture by chance, and to put right what it flagged is something to ask.
+	app.db.run("UPDATE candidates SET checks = NULL WHERE id = :id", { id: choices[0] ?? 0 });
 	assert.equal((await app.post(`/studio/candidates/${choices[0]}/fix`, { asked: " " })).status, 422);
 });
 
