@@ -22,8 +22,9 @@ import {
 import { pictureOf } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
 import { takeBack, takeUpAgain, toReview } from "../../generate/batches.ts";
-import { cardFits, originOf, outdatedCards } from "../../generate/likeness.ts";
+import { cardFits, originOf, outdatedCards, placeShown } from "../../generate/likeness.ts";
 import { t } from "../../i18n.ts";
+import { familyPlace } from "../../recipe/places.ts";
 import { compared, finder } from "../../shared/speech/index.ts";
 import {
 	BankPage,
@@ -223,6 +224,8 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 	/** What can be done about the picture of a card. */
 	function waysOf(c: Context, card: Card): CardWays {
 		const origin = originOf(db, card, spoken(c));
+		const shown = placeShown(db, card, spoken(c));
+		const place = shown && familyPlace(db, spoken(c), shown.name);
 		const undecided = openIdeas(c, card.conceptId).ideas.filter(({ shot }) => shot?.shown !== undefined).length;
 		return {
 			known: origin !== undefined,
@@ -232,6 +235,8 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			canDraw: harness.images !== undefined,
 			speaks: services.providers.transcription !== undefined,
 			choices: choicesOf(c, { id: card.conceptId, label: card.label }),
+			// Only the owner opens one of them: the others see them all.
+			place: place && { name: place.name, href: c.get("owner") ? `/studio/places/${place.id}` : "/studio/places" },
 		};
 	}
 

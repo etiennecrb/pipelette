@@ -82,7 +82,7 @@ When none is right, the choices are under the pictures. What you ask for takes a
 
 To crop a picture, open its card once it is in the library: pinch or use the wheel to zoom, and drag it under the frame.
 
-A card that is in the library has the same choices, under **New picture**. The card stays as it is until you replace it.
+A card that is in the library has the same choices, under **New picture**. The card stays as it is until you replace it. Its last line names its place, which opens from there, and **View details** shows the pictures of your family and of the place that were sent to have it drawn.
 
 A scene that works says what each one does and looks at, and the two or three things that make the place known. When the hands do it, it says where each hand is and what it holds, at the start or the end of the gesture, never in its middle: a coat being put on gives a third arm, a zip being pulled up does not.
 

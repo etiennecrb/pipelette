@@ -2,7 +2,10 @@
 // for better. Nothing here is deleted by the app, but a child who was not fully dressed, whose place stays.
 
 import type { Database } from "../db/database.ts";
-import { type About, type Candidate, CLOSED, drawnCandidate, drawnCandidates } from "./batches.ts";
+import { placeIn } from "../recipe/places.ts";
+import { peopleIn } from "../recipe/prompt.ts";
+import { recipeVersion } from "../recipe/recipes.ts";
+import { type About, batchOf, type Candidate, CLOSED, drawnCandidate, drawnCandidates, sceneById } from "./batches.ts";
 import { type Defect, defectsOf } from "./checks.ts";
 
 /**
@@ -74,4 +77,23 @@ export function pastPicture(db: Database, id: number): Past | undefined {
 	const candidate = drawnCandidate(db, id);
 	const batch = candidate && db.get<Origin>(`${ORIGIN} WHERE batches.id = :id`, { id: candidate.batchId });
 	return batch && past(candidate, batch);
+}
+
+/** A picture that went with a request, for the look of whom or of where it shows. The child of the bank has no name. */
+export type Reference = { pictureId: number; name: string | undefined };
+
+/** The pictures of whom and of where that went with the request for one that was drawn. */
+export function referencesOf(db: Database, { batchId, sceneId, referenceId, sent, concept }: Past): Reference[] {
+	if (concept === undefined) {
+		return [];
+	}
+	const scene = sceneById(db, sceneId ?? 0)?.text ?? "";
+	const character = recipeVersion(db, batchOf(db, batchId)?.recipeVersion ?? 0)?.character;
+	const people = character === undefined ? [] : [...peopleIn(scene, character)];
+	const names = new Map(people.map(([word, { name }]) => [word, name]));
+	names.set("place", placeIn(db, scene)?.name ?? "");
+	return [
+		...(referenceId === null ? [] : [{ pictureId: referenceId, name: undefined }]),
+		...Object.entries(sent).map(([word, pictureId]) => ({ pictureId, name: names.get(word) ?? "" })),
+	];
 }
