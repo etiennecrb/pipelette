@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { activeCards } from "../src/bank/bank.ts";
+import { activeCards, keepConcept } from "../src/bank/bank.ts";
 import { pictureOf } from "../src/bank/pictures.ts";
 import { readSettings } from "../src/bank/settings.ts";
 import { appDir } from "../src/config.ts";
-import { batchesOf, batchOf, candidatesOf } from "../src/generate/batches.ts";
+import { batchesOf, batchOf, candidatesOf, leaveAside } from "../src/generate/batches.ts";
 import { pastPictures } from "../src/generate/history.ts";
+import { originOf } from "../src/generate/likeness.ts";
 import { places } from "../src/recipe/places.ts";
 import { addRecipe, currentRecipe, starterConcepts, starterFamily, starterRecipe } from "../src/recipe/recipes.ts";
 import { renewStyle } from "../src/recipe/style.ts";
@@ -87,6 +88,20 @@ test("the menu of a small screen prints, and has the settings beside the family"
 		assert.deepEqual(only(tabs, "small"), ["/studio/settings"]);
 		assert.match(tabs, new RegExp(`aria-current="page"[^>]*>${here}`));
 	}
+});
+
+test("a ready picture is offered until a card has its name, with its article or without it", async () => {
+	const { get, post, db, harness } = start({ adults: starterFamily("en") });
+	const isOffered = async () => (await get("/studio?show=ready")).text.includes('value="la gare"');
+	const { id } = keepConcept(db, { label: "gare", kind: "place", aliases: [] }, "fr");
+	assert.ok(await isOffered(), "a word that was only tried is no card");
+	await harness.settled(harness.restage(id, BY));
+	assert.equal(await isOffered(), false, "its pictures wait");
+	leaveAside(db, id);
+	assert.ok((await post("/studio/starter", { label: "la gare" })).ok);
+	const [card = assert.fail()] = activeCards(db);
+	assert.deepEqual([card.label, card.source, originOf(db, card, "fr")?.starter?.label], ["gare", "starter", "la gare"]);
+	assert.equal(await isOffered(), false);
 });
 
 test("the ready pictures are cards at once for the family they show, and are drawn again for any other", async () => {
@@ -271,7 +286,18 @@ test("a card's words are a few keywords, and no two cards share one", async () =
 	assert.match(page, /name="alias" value="auto"/);
 	await post("/studio/upload/card", { label: "camion", picture });
 	const other = activeCards(db).find(({ label }) => label === "camion")?.id;
-	assert.equal((await post(`/studio/cards/${other}/words`, words)).status, 422);
+	const refused = await post(`/studio/cards/${other}/words`, words);
+	assert.equal(refused.status, 422, "it is the name of the first");
+	assert.match(await refused.text(), /“voiture” already exists/);
+	const moved = told(await post(`/studio/cards/${other}/words`, { alias: ["auto"] }));
+	assert.equal(moved.tell?.text, "“auto” no longer shows “voiture”", "a word is where one last put it");
+	assert.deepEqual(
+		activeCards(db).map(({ label, aliases }) => [label, aliases]),
+		[
+			["camion", ["auto", "camion"]],
+			["voiture", ["voiture"]],
+		],
+	);
 });
 
 test("a card loses only the words someone takes away, even from a page that does not show them all yet", async () => {
@@ -316,10 +342,27 @@ test("a card is given another word on its page, and a ready picture that has one
 	assert.deepEqual(told(await post(`/studio/cards/${id}/name`, { label: "faire dodo" })).card, { was: id, now: id });
 	assert.match((await get(`/studio/cards/${id}`)).text, /name="label" value="faire dodo"/);
 	assert.doesNotMatch((await get("/studio?show=ready")).text, /value="dormir"/);
-	assert.match((await get("/studio/upload/known?label=dormir")).text, /Replaces the picture of “faire dodo”/);
-	const taken = await post(`/studio/cards/${id}/name`, { label: "manger" });
-	assert.equal(taken.status, 422);
+	assert.match((await get("/studio/upload/known?label=Faire%20dodo")).text, /Replaces the picture of “faire dodo”/);
+	assert.equal((await get("/studio/upload/known?label=dormir")).text, "", "it would be a card of its own");
+});
+
+test("a card given the name of another asks before it takes its place, and one click brings both back", async () => {
+	const { post, undo, db } = start({ adults: starterFamily("en") });
+	await post("/studio/starter", { label: ["dormir", "manger"] });
+	const cards = () => activeCards(db).map(({ id, label, pictureId }) => ({ id, label, pictureId }));
+	const [sleep, eat] = cards();
+	const taken = await post(`/studio/cards/${sleep?.id}/name`, { label: "Manger" });
+	assert.equal(taken.status, 409, "the page then offers to ask again, with `replace`");
 	assert.match(await taken.text(), /“manger” already exists/);
+	assert.deepEqual(cards(), [sleep, eat]);
+	const replaced = told(await post(`/studio/cards/${sleep?.id}/name`, { label: "Manger", replace: "1" }));
+	assert.equal(replaced.tell?.text, "Picture of “manger” replaced");
+	const [left, ...others] = cards();
+	assert.deepEqual([left?.label, left?.pictureId, others], ["manger", sleep?.pictureId, []]);
+	assert.deepEqual(replaced.card, { was: sleep?.id, now: left?.id });
+	const back = told(await undo(replaced));
+	assert.deepEqual(back.card, { was: left?.id, now: sleep?.id }, "one is on the card one was on");
+	assert.deepEqual(cards(), [sleep, eat]);
 });
 
 test("a long list fetches a picture only as one comes to it, and a cropped one stays cropped there", async () => {

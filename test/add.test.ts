@@ -135,14 +135,13 @@ test("one button does all of the list, and says what came of it", async () => {
 });
 
 test("cards that are ready are added for nothing, and one click takes them back", async () => {
-	const { type, send, post, db, spending } = adding({ adults: starterFamily("en") });
+	const { type, send, undo, db, spending } = adding({ adults: starterFamily("en") });
 	const list = await type("dormir, boire");
 	assert.match(list.text, /Free Add 2 cards$/);
-	const { tell } = told(await send(list));
+	const added = told(await send(list));
 	assert.equal(activeCards(db).length, 2);
 	assert.equal(spending.today(), 0);
-	const added = tell?.undo?.added ?? assert.fail("it can be taken back");
-	await post("/studio/undo", { added: added.map(String) });
+	await undo(added);
 	assert.equal(activeCards(db).length, 0);
 });
 

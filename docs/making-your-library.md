@@ -126,9 +126,9 @@ The writer says which words are abstract, and it can be wrong: press **Create an
 
 There is nothing to fill in. The words that lead to a card are found for you, and when no card has the words that were said, a model looks for one that means the same: "on va au jardin" shows "parc". That takes about a second, where a word of the card is instant, and it shows nothing when it hesitates.
 
-The word under a picture is the **Card name**: what you say to the child. Change it when you say it another way: what you said before still shows the card.
+The word under a picture is the **Card name**: what you say to the child. Change it when you say it another way: what you said before still shows the card. When another card has that name, **Replace** puts this picture in its place, and one click takes that back.
 
-The **Keywords** of an open card show it too: add a word or two of your family's own, such as the name you give a cuddly toy. One word leads to one card only.
+The **Keywords** of an open card show it too: add a word or two of your family's own, such as the name you give a cuddly toy. One word leads to one card only: a keyword you add leaves the card that had it, and the name of a card is always its own.
 
 What was said in front of the child without finding a card is proposed in **Add cards**, until the app restarts. It is the best list of what to make next, and one press takes one.
 

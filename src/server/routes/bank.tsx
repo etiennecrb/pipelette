@@ -3,12 +3,11 @@
 
 import type { Hono } from "hono";
 import {
-	activeCard,
 	activeCards,
-	archiveCard,
 	type Card,
 	cardOf,
 	cardsTakenOut,
+	cardToReplace,
 	changeAliases,
 	changeCrop,
 	changeKind,
@@ -17,6 +16,8 @@ import {
 	KINDS,
 	renameCard,
 	restoreCard,
+	takeName,
+	takeOutCards,
 } from "../../bank/bank.ts";
 import { pictureOf } from "../../bank/pictures.ts";
 import { Refused } from "../../bank/refused.ts";
@@ -80,7 +81,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 				id,
 				label,
 				drawing,
-				card: activeCard(db, id),
+				card: cardToReplace(db, { id, label }, spoken(c)),
 				slots: slots.length > 0 ? slots : ideas.slice(0, 1),
 				abstract,
 			};
@@ -260,8 +261,17 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 
 	app.post("/studio/cards/:id/name", async (c) => {
 		const { id } = cardAt(c);
-		renameCard(db, id, field(await formOf(c), "label"), spoken(c));
-		return tell(c, { ...saved(c), bank: true, card: { was: id, now: id } });
+		const form = await formOf(c);
+		const name = field(form, "label");
+		if (field(form, "replace") !== "1") {
+			renameCard(db, id, name, spoken(c));
+			return tell(c, { ...saved(c), bank: true, card: { was: id, now: id } });
+		}
+		// Another card has that name, and they said to give it this picture.
+		const { added, label, removed } = takeName(db, id, name, c.get("person"), spoken(c));
+		const text = t(c.get("language"), "toldReplaced", { label });
+		const undo = { added: [added], removed };
+		return tell(c, { tell: { text, undo }, bank: true, card: { was: id, now: added } });
 	});
 
 	app.post("/studio/cards/:id/kind", async (c) => {
@@ -279,8 +289,9 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		// The form says which words go. One it does not know of stays, such as the name the card had a moment ago.
 		const gone = new Set(listOf(form, "aliasGone").map((word) => compared(word, language)));
 		const stay = card.aliases.filter((word) => !gone.has(compared(word, language)));
-		changeAliases(db, card.id, [...stay, ...listOf(form, "alias")], language);
-		return tell(c, saved(c));
+		const taken = changeAliases(db, card.id, [...stay, ...listOf(form, "alias")], language, { mine: true });
+		const moved = taken.map((one) => t(c.get("language"), "toldMoved", one)).join(" · ");
+		return tell(c, moved === "" ? saved(c) : { tell: { text: moved } });
 	});
 
 	app.post("/studio/cards/:id/crop", async (c) => {
@@ -292,7 +303,7 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 	/** Puts a card back: one that was taken out, or an earlier picture in the place of today's. */
 	app.post("/studio/cards/:id/restore", (c) => {
 		const { id, conceptId, label } = cardAt(c);
-		const current = activeCard(db, conceptId);
+		const current = cardToReplace(db, { id: conceptId, label }, spoken(c));
 		restoreCard(db, id, spoken(c), { replace: true });
 		const text = t(c.get("language"), current === undefined ? "toldBack" : "toldPicture", { label });
 		const undo = { restored: [id], removed: current === undefined ? [] : [current.id] };
@@ -305,17 +316,14 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 		if (first === undefined) {
 			throw new Refused("starterNone");
 		}
-		db.transaction(() => {
-			for (const { id } of cards) {
-				archiveCard(db, id);
-			}
-		});
+		const removed = cards.map(({ id }) => id);
+		takeOutCards(db, removed, spoken(c));
 		const count = cards.length;
 		const text =
 			count === 1
 				? t(c.get("language"), "toldOut", { label: first.label })
 				: t(c.get("language"), "toldOutMany", { count });
-		return { text, undo: { removed: cards.map(({ id }) => id) } };
+		return { text, undo: { removed } };
 	}
 
 	app.post("/studio/cards/:id/archive", (c) => {
@@ -372,20 +380,15 @@ export function bankRoutes(app: Hono<Env>, services: Services, adding: Adding): 
 			dropped: idsOf(form, "dropped"),
 		} satisfies Required<Undo>;
 		const again = db.transaction(() => {
-			const added = undo.added.map((id) => takeBack(db, id));
-			for (const id of undo.restored) {
-				archiveCard(db, id);
-			}
+			const waiting = undo.added.flatMap((id) => takeBack(db, id, spoken(c)) ?? []);
+			takeOutCards(db, undo.restored, spoken(c));
 			for (const id of undo.removed) {
 				restoreCard(db, id, spoken(c));
 			}
 			for (const id of undo.dropped) {
 				takeUpAgain(db, id);
 			}
-			return [
-				...added.filter(({ candidateId }) => candidateId !== null).map((card) => card.conceptId),
-				...undo.dropped,
-			];
+			return [...waiting, ...undo.dropped];
 		});
 		if (again[0] !== undefined) {
 			// What one chose among several is chosen again there.

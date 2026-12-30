@@ -6,7 +6,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
-import { Refused } from "../bank/refused.ts";
+import { NameTaken, Refused } from "../bank/refused.ts";
 import { readSettings } from "../bank/settings.ts";
 import { config } from "../config.ts";
 import { t } from "../i18n.ts";
@@ -165,7 +165,9 @@ export function createApp(services: Services, options: AppOptions = {}): Hono<En
 			return c.text(t(languageOf(c), "ownerOnly"), 403);
 		}
 		if (error instanceof Refused) {
-			return c.text(t(languageOf(c), error.text, error.values), 422);
+			// The page then offers to send it again with `replace` (`studio.js`).
+			const status = error instanceof NameTaken ? 409 : 422;
+			return c.text(t(languageOf(c), error.text, error.values), status);
 		}
 		console.error("a request failed", error);
 		return isNavigation(c)

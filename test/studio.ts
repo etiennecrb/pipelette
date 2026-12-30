@@ -51,7 +51,12 @@ export function start({ recipe = true, person = BY, adults = ADULTS, providers =
 		assert.ok(batch !== undefined && conceptId != null);
 		return { path: `/studio/concepts/${conceptId}`, conceptId, batch, candidates: candidatesOf(db, batch.id) };
 	};
-	return { ...services, app, post, get, make };
+	/** Takes back what an answer says was done, as a click on what it says does. */
+	const undo = ({ tell }: Events) => {
+		const ids = Object.entries(tell?.undo ?? assert.fail("nothing can be taken back"));
+		return post("/studio/undo", Object.fromEntries(ids.map(([name, some]) => [name, some.map(String)])));
+	};
+	return { ...services, app, post, get, make, undo };
 }
 
 /** What an answer that draws nothing tells the page, whose body hears each event. */

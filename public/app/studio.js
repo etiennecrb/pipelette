@@ -22,11 +22,15 @@ function show(notice, ms) {
 		notice.hidden = true;
 	}, ms);
 }
+/** What was refused because a card has that name already: a click asks for it again, in the place of that card. */
+let taken;
 /** Says what went wrong: over the page, or in the dialog that hides it, just above what one can do there. */
-function warn(text) {
+function warn(text, request) {
 	const dialog = document.querySelector("dialog[open]");
 	if (dialog === null) {
-		problem.textContent = text;
+		taken = request;
+		problem.querySelector("span").textContent = text;
+		problem.querySelector("button").hidden = request === undefined;
 		show(problem, 9000);
 		return;
 	}
@@ -52,7 +56,9 @@ document.addEventListener("htmx:beforeRequest", ({ target }) => forget(target.cl
 document.addEventListener("close", ({ target }) => forget(target), true);
 
 // htmx swaps no refused answer: what the server says is shown here, as text.
-document.addEventListener("htmx:responseError", ({ detail }) => warn(detail.xhr.responseText));
+document.addEventListener("htmx:responseError", ({ detail: { xhr, requestConfig } }) =>
+	warn(xhr.responseText, xhr.status === 409 ? requestConfig : undefined),
+);
 document.addEventListener("htmx:sendError", () => warn(problem.dataset.offline));
 // So is what another script of the page has to say.
 document.addEventListener("warn", ({ detail }) => warn(detail));
@@ -374,6 +380,12 @@ const ACTIONS = {
 	takeBack() {
 		told.hidden = true;
 		window.htmx.ajax("POST", "/studio/undo", { values: undo, swap: "none" });
+	},
+	replace() {
+		problem.hidden = true;
+		const { path, formData } = taken;
+		formData.set("replace", "1");
+		window.htmx.ajax("POST", path, { values: formData, swap: "none" });
 	},
 	unpick(button) {
 		const input = button.closest(".file-pick").querySelector("input");

@@ -1,9 +1,8 @@
 // The rows of the generation: batches, their scenes and their candidates. The harness (`harness.ts`) moves them on, the
 // studio shows them, and what a person decides is written here.
 
-import type { Card } from "../bank/bank.ts";
-import { addCard, takeBackCard } from "../bank/bank.ts";
-import { Refused } from "../bank/refused.ts";
+import { addCard, type Card, cardToReplace, conceptOf, takeBackCard } from "../bank/bank.ts";
+import { NameTaken, Refused } from "../bank/refused.ts";
 import type { Database } from "../db/database.ts";
 import type { Text } from "../i18n.ts";
 import { changePlace, places } from "../recipe/places.ts";
@@ -283,23 +282,31 @@ export function toReview(db: Database, at: number = Date.now()): ToReview[] {
 /** Those a person can decide on now: nothing more is on its way for them. */
 export const toChoose = (db: Database): ToReview[] => toReview(db).filter(({ drawing }) => !drawing);
 
-/** A person adds a candidate to the bank: `by` is that person. Gives the new card's id. */
+/**
+ * A person adds a candidate to the bank: `by` is that person. When there is a card of that name, which it may have got
+ * since the page was drawn, they are asked before it is `replaced`. Gives that one, and the new card's id.
+ */
 export function approve(
 	db: Database,
 	id: number,
 	{ by, replace }: { by: string; replace: boolean },
 	language: SpokenLanguage,
-): number {
+): { cardId: number; replaced: Card | undefined } {
 	return db.transaction(() => {
 		const chosen = candidateOf(db, id);
 		const batch = chosen === undefined ? undefined : batchOf(db, chosen.batchId);
-		if (chosen?.state !== "ready" || chosen.pictureId === null || batch === undefined || batch.conceptId === null) {
+		const concept = batch?.conceptId == null ? undefined : conceptOf(db, batch.conceptId);
+		if (chosen?.state !== "ready" || chosen.pictureId === null || batch === undefined || concept === undefined) {
 			throw new Refused("gone");
+		}
+		const replaced = cardToReplace(db, concept, language);
+		if (replaced !== undefined && !replace) {
+			throw new NameTaken(replaced.label);
 		}
 		const cardId = addCard(
 			db,
 			{
-				conceptId: batch.conceptId,
+				conceptId: concept.id,
 				pictureId: chosen.pictureId,
 				source: "candidate",
 				candidateId: id,
@@ -313,22 +320,31 @@ export function approve(
 			"UPDATE candidates SET decision = 'approved', reason = NULL, decided_by = :by, decided_at = :now WHERE id = :id",
 			{ id, by, now: now() },
 		);
-		dropPhotos(db, batch.conceptId);
-		return cardId;
+		dropPhotos(db, concept.id);
+		return { cardId, replaced };
 	});
 }
 
-/** Takes back a card a person just added, and gives it as it was. A picture drawn here waits for them again. */
-export function takeBack(db: Database, cardId: number): Card {
+/**
+ * Takes back a card a person just added. A picture drawn here waits for them again, unless it was that of another card
+ * before: gives the concept it was drawn for, or `undefined`.
+ */
+export function takeBack(db: Database, cardId: number, language: SpokenLanguage): number | undefined {
 	return db.transaction(() => {
-		const card = takeBackCard(db, cardId);
-		const { candidateId } = card;
-		db.run(
+		const { candidateId } = takeBackCard(db, cardId, language);
+		const waits = db.run(
 			`UPDATE candidates SET decision = NULL, reason = NULL, decided_by = NULL, decided_at = NULL
-			 WHERE id = :candidateId AND decision = 'approved'`,
+			 WHERE id = :candidateId AND decision = 'approved'
+				AND NOT EXISTS (SELECT 1 FROM cards WHERE candidate_id = :candidateId)`,
 			{ candidateId },
 		);
-		return card;
+		return waits === 0
+			? undefined
+			: db.get<{ conceptId: number }>(
+					`SELECT concept_id AS conceptId FROM candidates JOIN batches ON batches.id = batch_id
+					 WHERE candidates.id = :candidateId`,
+					{ candidateId },
+				)?.conceptId;
 	});
 }
 
