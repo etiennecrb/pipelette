@@ -56,9 +56,12 @@ export type Waiting = {
 	abstract: boolean;
 };
 
+/** What cards are ticked for, several at once: to be changed in the bank, or printed. */
+export type Task = "manage" | "print";
+
 export type BankView = {
-	/** The cards are there to be ticked, several at once, for one thing to do with them all. */
-	select: boolean;
+	/** The cards are there to be ticked. */
+	task: Task | undefined;
 	/** Those that are ticked already, whatever is shown, by their ids. */
 	ticked: ReadonlySet<number>;
 	show: Show;
@@ -244,14 +247,15 @@ export function Empty({ title, children }: { title: string; children: Child }) {
 	);
 }
 
-/** Where the bank shows `show`, or what is searched. */
-export function bankAddress({ show, query, select }: { show?: Show; query?: string; select?: boolean }): string {
+/** Where the bank shows `show`, or what is searched, or has cards to tick for `task`. */
+export function bankAddress({ show, query, task }: { show?: Show; query?: string; task?: Task }): string {
+	const path = task === "print" ? "/studio/print" : "/studio";
 	const asked = new URLSearchParams({
-		...(select ? { select: "1" } : {}),
+		...(task === "manage" ? { select: "1" } : {}),
 		...(show === undefined || show === "all" ? {} : { show }),
 		...(query === undefined || query === "" ? {} : { q: query }),
 	});
-	return asked.size === 0 ? "/studio" : `/studio?${asked}`;
+	return asked.size === 0 ? path : `${path}?${asked}`;
 }
 
 /** The parts of the page, each with how much is in it. One with nothing in it is left out, and so is a choice of one. */
@@ -281,7 +285,7 @@ function Parts({ view: { show, counts, choosing }, language }: { view: BankView;
  * filter sends their form, so that those that are ticked stay so. `children`: for them all.
  */
 function Filters({ view, language, children }: { view: BankView; language: Language; children?: Child }) {
-	const { select, show, counts } = view;
+	const { task, show, counts } = view;
 	const there = (one: Show) => counts[one] > 0 || one === "all" || one === show;
 	const said = (one: (typeof FILTERS)[number]) => (
 		<>
@@ -292,16 +296,16 @@ function Filters({ view, language, children }: { view: BankView; language: Langu
 	return (
 		<div class="bank-filters">
 			<nav id="filters" class="filters" aria-label={t(language, "filters")}>
-				{select
-					? SELECTS.filter(there).map((one) => (
-							<button class="chip" type="submit" name="show" value={one} aria-current={here(one)}>
-								{said(one)}
-							</button>
-						))
-					: FILTERS.filter(there).map((one) => (
+				{task === undefined
+					? FILTERS.filter(there).map((one) => (
 							<a class="chip" href={bankAddress({ show: one })} aria-current={here(one)}>
 								{said(one)}
 							</a>
+						))
+					: SELECTS.filter(there).map((one) => (
+							<button class="chip" type="submit" name="show" value={one} aria-current={here(one)}>
+								{said(one)}
+							</button>
 						))}
 			</nav>
 			{children}
@@ -435,16 +439,56 @@ function Cards({ view, language }: { view: BankView; language: Language }) {
 	);
 }
 
+/** What each task says of how many cards are ticked, and on the button that leaves it. */
+const TASK_TEXT = {
+	manage: { none: "selectNone", one: "selectOne", many: "selectMany", leave: "selectDone" },
+	print: { none: "printNone", one: "printOne", many: "printMany", leave: "cancel" },
+} as const satisfies Record<Task, Record<"none" | "one" | "many" | "leave", Text>>;
+
+/** What changes the cards one ticked. */
+function ManageActs({ canDraw, language }: { canDraw: boolean; language: Language }) {
+	return (
+		<>
+			{canDraw && (
+				<button
+					class="btn"
+					data-variant="outline"
+					type="button"
+					hx-post="/studio/cards/redraw"
+					hx-disabled-elt="this"
+					disabled
+					data-needs-ticks
+				>
+					{t(language, "refreshMany")}
+				</button>
+			)}
+			<button
+				class="btn"
+				data-variant="outline"
+				data-danger
+				type="button"
+				hx-post="/studio/cards/archive"
+				hx-disabled-elt="this"
+				disabled
+				data-needs-ticks
+			>
+				{t(language, "archive")}
+			</button>
+		</>
+	);
+}
+
 /** The cards to tick, several at once, and what to do with them, always in reach at the bottom. */
-function Selection({ frame, view }: { frame: Frame; view: BankView }) {
+function Selection({ frame, view, task }: { frame: Frame; view: BankView; task: Task }) {
 	const { language } = frame;
 	const { show, cards, ticked, canDraw } = view;
+	const { none, one, many, leave } = TASK_TEXT[task];
 	const count = ticked.size;
 	const inSight = new Set(cards.map(({ id }) => id));
 	return (
-		<Studio frame={frame} title={t(language, "selectNone")} at="/studio" wide scripts={["/app/bank.js"]}>
-			<form method="get" action="/studio" data-ticks>
-				<input type="hidden" name="select" value="1" />
+		<Studio frame={frame} title={t(language, none)} at="/studio" wide scripts={["/app/bank.js"]}>
+			<form method="get" action={task === "print" ? "/studio/print" : "/studio"} data-ticks>
+				{task === "manage" && <input type="hidden" name="select" value="1" />}
 				{[...ticked]
 					.filter((id) => !inSight.has(id))
 					.map((id) => (
@@ -454,14 +498,14 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 					<p
 						class="me-auto text-lg leading-tight font-semibold"
 						role="status"
-						data-ticked={t(language, "selectNone")}
-						data-one={t(language, "selectOne")}
-						data-many={t(language, "selectMany")}
+						data-ticked={t(language, none)}
+						data-one={t(language, one)}
+						data-many={t(language, many)}
 					>
-						{t(language, (["selectNone", "selectOne"] as const)[count] ?? "selectMany", { count })}
+						{t(language, [none, one][count] ?? many, { count })}
 					</p>
 					<a class="btn" data-variant="outline" href={bankAddress({ show })}>
-						{t(language, "selectDone")}
+						{t(language, leave)}
 					</a>
 				</div>
 				<Filters view={view} language={language}>
@@ -476,42 +520,13 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 				</div>
 				<Credits cards={cards} />
 				<div class="selection">
-					<button
-						class="btn"
-						data-variant="outline"
-						type="submit"
-						formaction="/studio/print/sheet"
-						disabled
-						data-needs-ticks
-					>
-						<Icon name="print" />
-						{t(language, "print")}
-					</button>
-					{canDraw && (
-						<button
-							class="btn"
-							data-variant="outline"
-							type="button"
-							hx-post="/studio/cards/redraw"
-							hx-disabled-elt="this"
-							disabled
-							data-needs-ticks
-						>
-							{t(language, "refreshMany")}
+					{task === "print" ? (
+						<button class="btn" type="submit" formaction="/studio/print/sheet" disabled data-needs-ticks>
+							{t(language, "printPreview")}
 						</button>
+					) : (
+						<ManageActs canDraw={canDraw} language={language} />
 					)}
-					<button
-						class="btn"
-						data-variant="outline"
-						data-danger
-						type="button"
-						hx-post="/studio/cards/archive"
-						hx-disabled-elt="this"
-						disabled
-						data-needs-ticks
-					>
-						{t(language, "archive")}
-					</button>
 				</div>
 			</form>
 		</Studio>
@@ -519,8 +534,8 @@ function Selection({ frame, view }: { frame: Frame; view: BankView }) {
 }
 
 /** There is nothing in the bank yet, and nothing was asked of it. */
-export const isEmpty = ({ select, show, query, counts, waiting }: BankView): boolean =>
-	!select && show === "all" && query === "" && counts.all + counts.out + waiting.length === 0;
+export const isEmpty = ({ task, show, query, counts, waiting }: BankView): boolean =>
+	task === undefined && show === "all" && query === "" && counts.all + counts.out + waiting.length === 0;
 
 /** The bank, with `children`, the card that is open beside it, if there is one, and the dialog that adds some to it. */
 export function BankPage({
@@ -535,11 +550,11 @@ export function BankPage({
 	children?: Child;
 }) {
 	const { language } = frame;
-	const { select, show, query, counts } = view;
-	if (select) {
-		return <Selection frame={frame} view={view} />;
+	const { task, show, query, counts } = view;
+	if (task !== undefined && counts.all > 0) {
+		return <Selection frame={frame} view={view} task={task} />;
 	}
-	if (isEmpty(view)) {
+	if (task !== undefined || isEmpty(view)) {
 		return (
 			<Studio frame={frame} title={t(language, "bank")} at="/studio" scripts={[...ADD_SCRIPTS, IMPORT_SCRIPT]}>
 				<Empty title={t(language, "bankEmptyTitle")}>
@@ -597,13 +612,24 @@ export function BankPage({
 						</form>
 						<div class="bank-acts">
 							{isIn(SELECTS, show) && counts.all > 0 && (
-								<a class="btn bank-manage" data-variant="outline" href={bankAddress({ show, select: true })}>
-									<Icon name="manage" />
-									<span class="max-sm:hidden">{t(language, "manageCards")}</span>
-									<span class="sm:hidden">{t(language, "manageShort")}</span>
-								</a>
+								<>
+									<a
+										class="btn bank-task"
+										data-variant="outline"
+										data-only="large"
+										href={bankAddress({ show, task: "print" })}
+									>
+										<Icon name="print" />
+										{t(language, "print")}
+									</a>
+									<a class="btn bank-task" data-variant="outline" href={bankAddress({ show, task: "manage" })}>
+										<Icon name="manage" />
+										<span class="@max-2xl:hidden">{t(language, "manageCards")}</span>
+										<span class="@2xl:hidden">{t(language, "manageShort")}</span>
+									</a>
+								</>
 							)}
-							<a class="btn bank-add" href="/studio/new">
+							<a class="btn" data-only="large" href="/studio/new">
 								<Icon name="add" />
 								{t(language, "addCard")}
 							</a>

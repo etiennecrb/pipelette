@@ -92,7 +92,7 @@ input[type="range"].input {
 	}
 }
 @media (width < 64rem) {
-	.menu :is(.menu-home, .menu-long, .gauge) {
+	.menu :is(.menu-home, .menu-long, .gauge, [data-only="large"]) {
 		display: none;
 	}
 	.menu > nav {
@@ -105,7 +105,7 @@ input[type="range"].input {
 			& > svg {
 				@apply size-6;
 			}
-			&[aria-current] {
+			&:is([aria-current], [data-has-page]) {
 				@apply font-bold text-primary;
 			}
 			&[data-main] {
@@ -731,9 +731,9 @@ input[type="range"].input {
 	}
 
 	/* The search, which looks in everything, and what one does with the cards: they stay while the cards go by. Where there
-	   is no room for both, the search has a line of its own. */
+	   is no room for both, the search has a line of its own. The room is that of the row, which an open card is beside. */
 	.bank-row {
-		@apply sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2.5 bg-desk px-4 pb-2 md:-mx-8 md:px-8;
+		@apply @container sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2.5 bg-desk px-4 pb-2 md:-mx-8 md:px-8;
 		padding-top: max(0.625rem, env(safe-area-inset-top));
 
 		@media (width >= 64rem) {
@@ -743,12 +743,12 @@ input[type="range"].input {
 			@apply h-12 rounded-xl px-3.5 text-base font-semibold;
 		}
 	}
-	/* The menu of a small screen has the button for a new card. The box around the two then counts for nothing, so that it
-	   leaves no gap beside the search where there is nothing to print either. */
+	/* The menu of a small screen has those that print and add. The box around them all then counts for nothing, so that it
+	   leaves no gap beside the search where there is nothing to manage either. */
 	.bank-acts {
 		@apply contents gap-2.5 lg:flex;
 
-		& > .bank-add {
+		& > [data-only="large"] {
 			@apply hidden lg:inline-flex;
 		}
 	}
@@ -774,7 +774,7 @@ input[type="range"].input {
 	}
 	/* A search looks in everything, so nothing else is chosen meanwhile. */
 	main:has(.search > input[type="search"]:not(:placeholder-shown)) {
-		& :is(#parts, .bank-filters, .bank-manage) {
+		& :is(#parts, .bank-filters, .bank-task) {
 			display: none;
 		}
 		& #cards {
@@ -960,6 +960,9 @@ input[type="range"].input {
 		}
 		& > :is([aria-current], :has(:checked)) {
 			@apply bg-primary font-semibold text-white;
+		}
+		& > [data-only="small"] {
+			@apply lg:hidden;
 		}
 		& > a > span {
 			@apply ms-1.5 tabular-nums;

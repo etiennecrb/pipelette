@@ -552,36 +552,47 @@ async function bank() {
 	await button("Effacer la recherche").click();
 	await page.waitForFunction(() => document.querySelectorAll("#cards a").length > 1);
 
-	// Several cards at once, of several kinds, then a sheet of them to print. The way there is beside the button that adds, or beside the
-	// search on a phone, whose menu has that button, and in one word there.
+	// What one does with the cards is on one line, over them. A phone has the rest in its menu.
 	const line = async (one) => (await one.boundingBox()).y;
-	assert.equal(await line(link("Gérer les cartes")), await line(link("Ajouter des cartes")));
+	const acts = ["Imprimer", "Gérer les cartes", "Ajouter des cartes"];
+	const lines = await Promise.all([page.locator(".search"), ...acts.map(link)].map(line));
+	assert.equal(new Set(lines).size, 1, `${lines}`);
 	await page.setViewportSize(WIDTHS.phone);
 	assert.equal(await line(link("Gérer")), await line(page.locator(".search")));
 	await page.setViewportSize(WIDTHS.desktop);
+
+	// Several cards at once.
 	await link("Gérer les cartes").click();
+	const boxes = page.locator("[name=card]");
+	assert.ok(await button("Retirer de l’imagier").isDisabled());
+	await boxes.first().check();
+	await boxes.last().check();
+	await page.getByText("2 cartes sélectionnées").waitFor();
+	await shoot("26-select");
+	await link("Terminer").click();
+	await page.waitForURL("**/studio");
+	await sheets();
+}
+
+/** Cards to print, chosen among several kinds, then seen as they will come out, with their names or without. */
+async function sheets() {
+	await link("Imprimer").click();
+	await page.waitForURL("**/studio/print");
 	const boxes = page.locator("input[type=checkbox][name=card]");
-	assert.ok(await button("Imprimer").isDisabled());
+	assert.ok(await button("Voir l’aperçu").isDisabled());
 	await boxes.first().check();
 	await boxes.last().check();
 	await page.locator("#filters").getByRole("button", { name: "Lieux" }).click();
-	await page.waitForURL("**/studio?*show=place*");
-	await page.getByText("2 cartes sélectionnées").waitFor();
+	await page.waitForURL("**/studio/print?*show=place*");
+	await page.getByText("2 cartes à imprimer").waitFor();
 	await boxes.first().check();
-	await page.getByText("3 cartes sélectionnées").waitFor();
-	await shoot("26-select");
-	await button("Imprimer").click();
-	await sheets();
-	await link("Modifier la sélection").click();
-	await page.getByText("3 cartes sélectionnées").waitFor();
-	assert.equal(await boxes.and(page.locator(":checked")).count(), 3);
-}
+	await page.getByText("3 cartes à imprimer").waitFor();
+	await shoot("26-to-print");
+	await button("Voir l’aperçu").click();
 
-/** The sheets as they will come out, with the names of the cards or without. */
-async function sheets() {
 	const names = page.getByLabel("Afficher les noms");
 	const name = page.locator(".paper-name").first();
-	const picture = page.locator(".paper-picture").nth(1);
+	const picture = page.locator(".paper-picture").nth(2);
 	const place = await picture.boundingBox();
 	assert.ok(await name.isVisible());
 	assert.equal(Math.round(place.width), 302);
@@ -589,7 +600,10 @@ async function sheets() {
 	await names.uncheck();
 	assert.ok(!(await name.isVisible()));
 	assert.deepEqual(await picture.boundingBox(), place, "no picture moves");
-	await page.reload();
+	await link("Modifier la sélection").click();
+	await page.getByText("3 cartes à imprimer").waitFor();
+	assert.equal(await boxes.and(page.locator(":checked")).count(), 3);
+	await button("Voir l’aperçu").click();
 	assert.ok(!(await names.isChecked()), "one has said that already");
 	await names.check();
 
@@ -860,9 +874,25 @@ async function rest() {
 	await page.locator("#history a.tile").first().click();
 	await page.waitForURL("**/studio/history/*");
 	await shoot("29-past");
-	// On a phone, the menu is at the bottom, with a button of its own for a new card.
+	// On a phone, the menu is at the bottom, with what adds cards and prints them, around what the app is for. The settings
+	// are beside the family.
+	const menu = page.getByRole("navigation", { name: "Menu" });
+	const entries = (size) => menu.locator(`.menu-${size}`).filter({ visible: true }).allTextContents();
+	await page.setViewportSize(WIDTHS.desktop);
+	assert.deepEqual(await entries("long"), ["Imagier", "Montrer à l’enfant", "Famille et lieux", "Réglages"]);
 	await page.setViewportSize(WIDTHS.phone);
-	await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Ajouter" }).click();
+	assert.deepEqual(await entries("short"), ["Imagier", "Ajouter", "Montrer", "Imprimer", "Famille"]);
+	const middle = await menu.getByRole("link", { name: "Montrer" }).boundingBox();
+	assert.equal(middle.x + middle.width / 2, WIDTHS.phone.width / 2);
+	await menu.getByRole("link", { name: "Imprimer" }).click();
+	await page.waitForURL("**/studio/print");
+	await link("Annuler").click();
+	await page.waitForURL("**/studio");
+	await menu.getByRole("link", { name: "Famille" }).click();
+	await link("Réglages").click();
+	await page.waitForURL("**/studio/settings");
+	assert.deepEqual(await page.locator("nav.segments a").allInnerTexts(), ["Famille", "Lieux", "Réglages"]);
+	await menu.getByRole("link", { name: "Ajouter" }).click();
 	await page.waitForURL("**/studio/new");
 	await adding.getByRole("button", { name: "Retour" }).click();
 	// It is over the bank, which stays.

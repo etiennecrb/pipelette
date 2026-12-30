@@ -70,6 +70,25 @@ test("the daily limit reached among the first portraits is raised, and they go o
 	assert.equal(batchOf(db, 1)?.state, "done");
 });
 
+test("the menu of a small screen prints, and has the settings beside the family", async () => {
+	const { get } = start();
+	const only = (html: string, on: string) =>
+		[...html.matchAll(new RegExp(`<a href="([^"]+)"[^>]* data-only="${on}"`, "g"))].map(([, href]) => href);
+	for (const [path, here] of [
+		["/studio/family", "Family"],
+		["/studio/places", "Places"],
+		["/studio/settings", "Settings"],
+	] as const) {
+		const { text } = await get(path);
+		const [, menu = "", tabs = ""] =
+			/<header class="menu">(.*?)<\/header>.*<nav class="segments"(.*?)<\/nav>/s.exec(text) ?? [];
+		assert.deepEqual(only(menu, "small"), ["/studio/new", "/studio/print"]);
+		assert.deepEqual(only(menu, "large"), ["/studio/settings"]);
+		assert.deepEqual(only(tabs, "small"), ["/studio/settings"]);
+		assert.match(tabs, new RegExp(`aria-current="page"[^>]*>${here}`));
+	}
+});
+
 test("the ready pictures are cards at once for the family they show, and are drawn again for any other", async () => {
 	const { get, post, db, harness } = start({ adults: starterFamily("en") });
 	assert.match((await get("/studio?show=ready")).text, /Select all.*se laver les mains.*lire une histoire/s);

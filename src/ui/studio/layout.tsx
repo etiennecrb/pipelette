@@ -20,17 +20,22 @@ export type Frame = {
 	fakes: boolean;
 };
 
+/** What only a large screen has, or only a small one: they have the menu at two places, with room for other things. */
+type Only = "large" | "small";
+
 /**
  * Where one goes from anywhere: along the top of a large screen, and at the bottom of a small one, in reach of the thumb,
- * with what the app is for in the middle. The short name is the small one's, which has a button for a new card too.
+ * with what the app is for in the middle. The short name is the small one's. It has the bank's buttons too, those that
+ * add and print, and room for five: the settings, which one opens least, are beside the family there (`FamilyTabs`).
  */
-const SECTIONS = [
+const SECTIONS: readonly { href: string; name: Text; short: Text; icon: IconName; only?: Only }[] = [
 	{ href: "/studio", name: "bank", short: "bank", icon: "bank" },
-	{ href: "/studio/new", name: "addCard", short: "add", icon: "addRound" },
+	{ href: "/studio/new", name: "addCard", short: "add", icon: "addRound", only: "small" },
 	{ href: "/live", name: "live", short: "liveShort", icon: "show" },
+	{ href: "/studio/print", name: "print", short: "print", icon: "print", only: "small" },
 	{ href: "/studio/family", name: "familyAndPlaces", short: "family", icon: "family" },
-	{ href: "/studio/settings", name: "settings", short: "settings", icon: "settings" },
-] as const satisfies readonly { href: string; name: Text; short: Text; icon: IconName }[];
+	{ href: "/studio/settings", name: "settings", short: "settings", icon: "settings", only: "large" },
+];
 /** The section a page is in. */
 export type At = "/studio" | "/studio/family" | "/studio/settings";
 
@@ -92,12 +97,13 @@ function Menu({ frame, at }: { frame: Frame; at: At }) {
 				{appName}
 			</a>
 			<nav aria-label={t(language, "menu")}>
-				{SECTIONS.map(({ href, name, short, icon }) => (
+				{SECTIONS.map(({ href, name, short, icon, only }) => (
 					<a
 						href={href}
 						aria-current={href === at ? "page" : undefined}
 						data-main={href === "/live" ? "true" : undefined}
-						data-only={href === "/studio/new" ? "small" : undefined}
+						data-only={only}
+						data-has-page={href === "/studio/family" && at === "/studio/settings" ? "true" : undefined}
 					>
 						<Icon name={icon} />
 						<span class="menu-long">{t(language, name)}</span>
@@ -169,16 +175,31 @@ export function Tabs({
 		count?: number;
 		/** Something in it waits for a person: its number stands out, as the one in the menu does. */
 		asks?: boolean;
+		only?: Only;
 	}[];
 }) {
 	return (
 		<nav class="segments" aria-label={label}>
-			{tabs.map(({ href, text, here, count, asks = false }) => (
-				<a href={href} aria-current={here ? "page" : undefined}>
+			{tabs.map(({ href, text, here, count, asks = false, only }) => (
+				<a href={href} aria-current={here ? "page" : undefined} data-only={only}>
 					{text} {count !== undefined && <span class={asks ? "count" : undefined}>{count}</span>}
 				</a>
 			))}
 		</nav>
+	);
+}
+
+/** Who is in the pictures, and where they happen. A small screen has the settings here, which its menu has no room for. */
+export function FamilyTabs({ at, language }: { at: "family" | "places" | "settings"; language: Language }) {
+	return (
+		<Tabs
+			label={t(language, "familyAndPlaces")}
+			tabs={[
+				{ href: "/studio/family", text: t(language, "family"), here: at === "family" },
+				{ href: "/studio/places", text: t(language, "places"), here: at === "places" },
+				{ href: "/studio/settings", text: t(language, "settings"), here: at === "settings", only: "small" },
+			]}
+		/>
 	);
 }
 
